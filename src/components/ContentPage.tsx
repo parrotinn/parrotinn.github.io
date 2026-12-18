@@ -1,0 +1,1245 @@
+import { useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  MapPin,
+  Phone,
+  Star,
+} from 'lucide-react';
+import { NAV_CATEGORIES } from '../data/initialData';
+import type {
+  FaqCategoryId,
+  InnDataStore,
+  MediaAsset,
+  NavCategoryId,
+  ProductCategory,
+} from '../types/inn';
+import { classifySwipeGesture } from '../utils/pricing';
+import { BoardingCalculator } from './BoardingCalculator';
+import { DailySchedule } from './DailySchedule';
+
+interface ContentPageProps {
+  categoryId: NavCategoryId;
+  subItemId: string;
+  faqCategoryId?: FaqCategoryId | null;
+  dataStore: InnDataStore;
+  onSelectPage: (
+    categoryId: NavCategoryId,
+    subItemId: string,
+    faqCategoryId?: FaqCategoryId | null,
+  ) => void;
+  onPrevCategory: () => void;
+  onNextCategory: () => void;
+  onGoHome: () => void;
+}
+
+const SHOP_SUB_TO_CATEGORY: Record<string, ProductCategory> = {
+  'shop-toys': '玩具小舖',
+  'shop-beds': '睡袋小舖',
+  'shop-bowls': '鋼杯小舖',
+  'shop-food': '飼料小舖',
+  'shop-cages': '鳥籠小舖',
+};
+
+const FAQ_CATEGORIES: {
+  id: FaqCategoryId;
+  label: string;
+  summary: string;
+}[] = [
+  {
+    id: 'first-time',
+    label: '第一次住宿問題？',
+    summary: '預約提供資料、應備與自由攜帶物品、自備飼料與自備鳥籠建議、適應行為整理。',
+  },
+  {
+    id: 'common-boarding',
+    label: '住宿常見問題？',
+    summary: '易受驚適應、室內活動、攝影機服務、空調溫度說明、預約制原因、環境與收費標準。',
+  },
+  {
+    id: 'services-flow',
+    label: '服務及流程說明',
+    summary: '硬裝與軟裝設備特色、住宿／換水／水果下午茶／洗籠與深度清理流程。',
+  },
+  {
+    id: 'cage-sizes-faq',
+    label: '鳥籠尺寸說明',
+    summary: '鳥籠尺寸及建議配置、籠位安排原則，以及小籠至大籠／大站台與保溫箱實拍對照。',
+  },
+  {
+    id: 'feed-guide',
+    label: '提供的飼料說明',
+    summary: '中大型／小型鳥有殼與無殼綜合飼料成份，以及需自行準備之配方與品項。',
+  },
+  {
+    id: 'care-reminders',
+    label: '照顧鸚鵡的其他問題？',
+    summary: '前輩們的小提醒：餵奶篇、安全進食篇、室內／室外活動篇、鳥籠篇、洗澡篇、才藝篇。',
+  },
+];
+
+const CARE_SUBTOPICS = [
+  '全部',
+  '餵奶篇',
+  '安全進食篇',
+  '室內活動篇',
+  '室外活動篇',
+  '鳥籠篇',
+  '洗澡篇',
+  '才藝篇',
+] as const;
+
+const CAGE_SHOP_ZONES = [
+  '全部',
+  '大籠專區',
+  '中籠專區',
+  '中小籠專區',
+  '小籠專區',
+  '外出籠 / 站架',
+] as const;
+
+function MediaCard({
+  asset,
+  className = '',
+}: {
+  asset: MediaAsset;
+  className?: string;
+}) {
+  if (!asset.url) return null;
+  return (
+    <figure
+      className={`overflow-hidden rounded-2xl border border-[#28221B]/10 bg-white ${className}`}
+    >
+      <img
+        src={asset.url}
+        alt={asset.alt}
+        className="block h-auto w-full"
+        referrerPolicy="no-referrer"
+      />
+    </figure>
+  );
+}
+
+export function ContentPage({
+  categoryId,
+  subItemId,
+  faqCategoryId = null,
+  dataStore,
+  onSelectPage,
+  onPrevCategory,
+  onNextCategory,
+  onGoHome,
+}: ContentPageProps) {
+  const [careSubTopic, setCareSubTopic] = useState<(typeof CARE_SUBTOPICS)[number]>('全部');
+  const [cageZoneFilter, setCageZoneFilter] = useState<(typeof CAGE_SHOP_ZONES)[number]>('全部');
+  const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
+  const swipeRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
+
+  const toggleFaqItem = (id: string) => {
+    setOpenFaqIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const category = NAV_CATEGORIES.find((c) => c.id === categoryId) ?? NAV_CATEGORIES[0];
+  const block =
+    dataStore.contentBlocks.find((b) => b.subItemId === subItemId) ??
+    dataStore.contentBlocks.find((b) => b.categoryId === category.id);
+
+  if (!block) return null;
+
+  const mediaMap = new Map(dataStore.media.map((m) => [m.id, m]));
+  const blockMedia = (block.mediaIds ?? [])
+    .map((id) => mediaMap.get(id))
+    .filter((m): m is MediaAsset & { url: string } => Boolean(m && m.url));
+  const activeShopCategory = SHOP_SUB_TO_CATEGORY[subItemId] ?? '玩具小舖';
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    const ignored = Boolean(
+      target?.closest('.snap-x, input, textarea, select, table, button'),
+    );
+    const t = e.touches[0];
+    if (!t) return;
+    swipeRef.current = { x: t.clientX, y: t.clientY, ignored };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || start.ignored) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    const dir = classifySwipeGesture(t.clientX - start.x, t.clientY - start.y);
+    if (dir === 'next') onNextCategory();
+    else if (dir === 'prev') onPrevCategory();
+  };
+
+  const renderParagraphList = (paragraphs: string[]) => (
+    <div className="space-y-2.5 rounded-2xl border border-[#28221B]/10 bg-white p-4 sm:p-5">
+      {paragraphs.map((p, idx) => (
+        <p
+          key={idx}
+          className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-[15px]"
+        >
+          {p}
+        </p>
+      ))}
+    </div>
+  );
+
+  const hasMedia = blockMedia.length > 0;
+  const hasParagraphs = block.paragraphs.length > 0;
+  const useCompactSideImage =
+    block.id === 'cb-shop-toys' || block.id === 'cb-shop-food';
+
+  return (
+    <section
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="mx-auto w-full max-w-5xl px-4 pb-20 pt-6 sm:px-6 md:px-8"
+    >
+      {/* Breadcrumb */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#736657]">
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="inline-flex items-center gap-1 font-medium text-[#4F463B] hover:text-[#3D2B1F]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            模型首頁
+          </button>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <span>{category.label}</span>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <span className="font-semibold text-[#3D2B1F]">{block.title}</span>
+        </div>
+      </div>
+
+      {/* Sibling Sub-category Tabs */}
+      <div className="mb-5 flex flex-wrap gap-2 border-b border-[#28221B]/10 pb-3">
+        {category.subItems.map((sub) => {
+          const isActive = sub.id === subItemId;
+          return (
+            <button
+              key={sub.id}
+              type="button"
+              disabled={sub.disabled}
+              onClick={() => onSelectPage(category.id, sub.id)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                sub.disabled
+                  ? 'cursor-not-allowed bg-[#EFECE5] text-[#9A9083]'
+                  : isActive
+                    ? 'bg-[#3D2B1F] text-[#FAF5EE] shadow-sm'
+                    : 'bg-white text-[#4A4136] border border-[#28221B]/12 hover:border-[#3D2B1F] hover:text-[#3D2B1F]'
+              }`}
+            >
+              {sub.label}
+              {sub.disabled ? '（規劃中）' : ''}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Page Heading with Left/Right Object Navigation Arrows */}
+      <header className="relative mb-5 space-y-2 rounded-2xl border border-transparent">
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold tracking-tight text-[#28221B] sm:text-3xl">
+            {block.title}
+          </h1>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onPrevCategory}
+              aria-label="上一個物件介紹"
+              data-testid="prev-object-btn"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#28221B]/15 bg-white text-[#28221B] shadow-sm transition-colors hover:border-[#3D2B1F] hover:bg-[#3D2B1F] hover:text-[#FAF5EE]"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={onNextCategory}
+              aria-label="下一個物件介紹"
+              data-testid="next-object-btn"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#28221B]/15 bg-white text-[#28221B] shadow-sm transition-colors hover:border-[#3D2B1F] hover:bg-[#3D2B1F] hover:text-[#FAF5EE]"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        {block.subtitle && (
+          <p className="text-sm leading-relaxed text-[#625648] sm:text-base">
+            {block.subtitle}
+          </p>
+        )}
+      </header>
+
+      {/* Top Callout when viewing unified 住宿服務 so important notices appear first */}
+      {block.callout && block.specialWidget === 'boarding-service-unified' && (
+        <div
+          data-testid="important-notice-top"
+          className={`mb-6 rounded-2xl border p-5 ${
+            block.callout.tone === 'warm'
+              ? 'border-[#C97B55]/35 bg-[#FCF3EC]'
+              : 'border-[#28221B]/12 bg-[#F5F1E8]'
+          }`}
+        >
+          <h3 className="text-base font-bold text-[#3D2B1F]">{block.callout.title}</h3>
+          <ul className="mt-2.5 space-y-1.5 text-sm leading-6 text-[#4F463B]">
+            {block.callout.items.map((item, idx) => (
+              <li key={idx}>• {item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Main Intro: Balanced layout minimizing whitespace without cropping any image */}
+      {(hasMedia || hasParagraphs) && (
+        <div className="mb-6 space-y-4">
+          {blockMedia.length === 1 && hasParagraphs ? (
+            <div
+              className={`grid gap-5 md:grid-cols-12 ${
+                block.id === 'cb-cny-adjustment' ? 'items-start' : 'items-center'
+              }`}
+            >
+              <div className={useCompactSideImage ? 'md:col-span-4' : 'md:col-span-5'}>
+                <MediaCard asset={blockMedia[0]} />
+              </div>
+              <div className={useCompactSideImage ? 'md:col-span-8' : 'md:col-span-7'}>
+                {renderParagraphList(block.paragraphs)}
+              </div>
+            </div>
+          ) : (
+            <>
+              {hasParagraphs && renderParagraphList(block.paragraphs)}
+              {hasMedia && (
+                <div
+                  className={
+                    block.id === 'cb-business-info'
+                      ? 'grid items-center gap-4 sm:grid-cols-12'
+                      : blockMedia.length === 1
+                        ? 'max-w-xl'
+                        : blockMedia.length === 2
+                          ? 'grid items-center gap-4 sm:grid-cols-2'
+                          : 'grid items-center gap-4 sm:grid-cols-2 lg:grid-cols-3'
+                  }
+                >
+                  {blockMedia.map((item, idx) => {
+                    const businessSpan =
+                      block.id === 'cb-business-info'
+                        ? idx === 0
+                          ? 'sm:col-span-3'
+                          : idx === 1
+                            ? 'sm:col-span-5'
+                            : 'sm:col-span-4'
+                        : '';
+                    return (
+                      <MediaCard
+                        key={item.id}
+                        asset={item}
+                        className={businessSpan}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Highlights */}
+      {block.highlights && block.highlights.length > 0 && (
+        <div className="mb-6 grid gap-3 sm:grid-cols-3">
+          {block.highlights.map((h, idx) => (
+            <div
+              key={idx}
+              className="rounded-2xl border border-[#28221B]/10 bg-[#FCF9F3] p-4"
+            >
+              <p className="text-xs font-medium text-[#7A6D5E]">{h.label}</p>
+              <p className="mt-1 text-sm font-bold text-[#28221B]">{h.value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Standard Callout for non-unified blocks */}
+      {block.callout && block.specialWidget !== 'boarding-service-unified' && (
+        <div
+          className={`mb-6 rounded-2xl border p-5 ${
+            block.callout.tone === 'warm'
+              ? 'border-[#C97B55]/30 bg-[#FCF3EC]'
+              : 'border-[#28221B]/12 bg-[#F5F1E8]'
+          }`}
+        >
+          <h3 className="text-sm font-bold text-[#28221B]">{block.callout.title}</h3>
+          <ul className="mt-2 space-y-1.5 text-sm text-[#4F463B]">
+            {block.callout.items.map((item, idx) => (
+              <li key={idx}>• {item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Special Interactive Widgets */}
+      {block.specialWidget === 'boarding-service-unified' && (
+        <div className="space-y-8">
+          {/* Merged Daily Schedule */}
+          <section className="space-y-4 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6">
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold text-[#28221B]">每日住宿日程表</h2>
+              <p className="text-xs leading-relaxed text-[#625648]">
+                09:00 森林環境音晨喚｜10:00 整理飲食及住宿環境｜14:00 水果下午茶｜16:00 輕音樂午睡｜20:00 整理飲食及住宿環境｜21:00 舒眠音樂助眠｜22:00 寂靜柔光睡眠
+              </p>
+            </div>
+            <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
+            {mediaMap.get('schedule-chart')?.url && (
+              <div className="max-w-xs pt-2">
+                <MediaCard asset={mediaMap.get('schedule-chart')!} />
+              </div>
+            )}
+          </section>
+
+          {/* Merged Boarding Pricing */}
+          <section className="space-y-5 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6">
+            <div className="space-y-2">
+              <h2 className="text-xl font-bold text-[#28221B]">住宿價格</h2>
+              <p className="text-sm leading-7 text-[#4F463B]">
+                本店可使用現金或銀行轉帳的方式付款，收款帳號：國泰世華 013 帳號 2187 0009 3935，匯款成功後，請幫我們上傳匯款明細到鸚鵡客棧的粉專私訊，以核對付款資料，謝謝您的配合！
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {dataStore.priceTiers.map((tier) => (
+                <div
+                  key={tier.id}
+                  className="flex flex-col justify-between rounded-2xl border border-[#28221B]/12 bg-white p-5"
+                >
+                  <div>
+                    <h3 className="text-base font-bold text-[#28221B]">{tier.label}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#5B5043]">
+                      {tier.description}
+                    </p>
+                  </div>
+                  <p className="mt-4 text-2xl font-extrabold text-[#B84A2A]">
+                    NT$ {tier.nightlyRate}
+                    <span className="ml-1 text-xs font-medium text-[#756859]">／隻／晚</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3] p-5">
+              <h3 className="text-base font-bold text-[#3D2B1F]">住宿加價購</h3>
+              <ul className="mt-3 divide-y divide-[#28221B]/10 text-sm text-[#3F372E]">
+                <li className="flex items-center justify-between py-2.5">
+                  <span>過年期間</span>
+                  <span className="font-bold text-[#B84A2A]">加 50 元</span>
+                </li>
+                <li className="flex items-center justify-between py-2.5">
+                  <span>使用保溫箱</span>
+                  <span className="font-bold text-[#B84A2A]">加 100 元</span>
+                </li>
+                <li className="flex items-center justify-between py-2.5">
+                  <span>簡易餵食服務</span>
+                  <span className="font-bold text-[#B84A2A]">加 100 元起</span>
+                </li>
+                <li className="flex items-center justify-between py-2.5">
+                  <span>繁瑣餵食服務</span>
+                  <span className="font-bold text-[#B84A2A]">加 150 元起</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="grid items-center gap-4 sm:grid-cols-12">
+              {['pricing-poster', 'payment-qr']
+                .map((id) => mediaMap.get(id))
+                .filter((m): m is MediaAsset & { url: string } => Boolean(m && m.url))
+                .map((item) => (
+                  <MediaCard
+                    key={item.id}
+                    asset={item}
+                    className={
+                      item.id === 'pricing-poster' ? 'sm:col-span-5' : 'sm:col-span-7'
+                    }
+                  />
+                ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {block.specialWidget === 'daily-schedule' && (
+        <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
+      )}
+
+      {block.specialWidget === 'pricing-tiers' && (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {dataStore.priceTiers.map((tier) => (
+              <div
+                key={tier.id}
+                className="flex flex-col justify-between rounded-2xl border border-[#28221B]/12 bg-white p-5"
+              >
+                <div>
+                  <h3 className="text-base font-bold text-[#28221B]">{tier.label}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#5B5043]">{tier.description}</p>
+                </div>
+                <p className="mt-4 text-2xl font-extrabold text-[#B84A2A]">
+                  NT$ {tier.nightlyRate}
+                  <span className="ml-1 text-xs font-medium text-[#756859]">／隻／晚</span>
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3] p-5">
+            <h3 className="text-base font-bold text-[#3D2B1F]">住宿加價購</h3>
+            <ul className="mt-3 divide-y divide-[#28221B]/10 text-sm text-[#3F372E]">
+              <li className="flex items-center justify-between py-2.5">
+                <span>過年期間</span>
+                <span className="font-bold text-[#B84A2A]">加 50 元</span>
+              </li>
+              <li className="flex items-center justify-between py-2.5">
+                <span>使用保溫箱</span>
+                <span className="font-bold text-[#B84A2A]">加 100 元</span>
+              </li>
+              <li className="flex items-center justify-between py-2.5">
+                <span>簡易餵食服務</span>
+                <span className="font-bold text-[#B84A2A]">加 100 元起</span>
+              </li>
+              <li className="flex items-center justify-between py-2.5">
+                <span>繁瑣餵食服務</span>
+                <span className="font-bold text-[#B84A2A]">加 150 元起</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'cage-equipment' && (
+        <div className="grid gap-5 md:grid-cols-3">
+          {dataStore.cageEquipment.map((cage) => {
+            const media = cage.mediaId ? mediaMap.get(cage.mediaId) : undefined;
+            return (
+              <article
+                key={cage.id}
+                className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
+              >
+                {media?.url && (
+                  <MediaCard
+                    asset={media}
+                    className="rounded-none border-0 border-b border-[#28221B]/10"
+                  />
+                )}
+                <div className="space-y-2 p-4">
+                  <p className="text-xs font-semibold text-[#B84A2A]">{cage.dimensions}</p>
+                  <h3 className="text-base font-bold text-[#28221B]">{cage.name}</h3>
+                  <p className="text-xs text-[#5E5346]">{cage.material}</p>
+                  <p className="text-xs leading-relaxed text-[#4F463B]">
+                    {cage.recommendedNote}
+                  </p>
+                  <ul className="space-y-1 border-t border-[#28221B]/10 pt-2 text-xs text-[#6A5E4F]">
+                    {cage.includedItems.map((it, idx) => (
+                      <li key={idx}>• {it}</li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {block.specialWidget === 'calculator' && (
+        <BoardingCalculator dataStore={dataStore} />
+      )}
+
+      {block.specialWidget === 'boarding-notices' && (
+        <div className="space-y-5 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6">
+          <div className="space-y-2.5 rounded-xl bg-[#FCF5EE] p-4 text-sm leading-7 text-[#3F342A]">
+            <h3 className="text-base font-bold text-[#3D2B1F]">本店須知</h3>
+            {dataStore.boardingNotices
+              .filter((n) => n.isHeader)
+              .map((n) => (
+                <p key={n.id} className="font-medium">
+                  {n.text}
+                </p>
+              ))}
+          </div>
+          <div className="space-y-3">
+            <h3 className="text-base font-bold text-[#3D2B1F]">住宿政策</h3>
+            <ol className="space-y-3">
+              {dataStore.boardingNotices
+                .filter((n) => !n.isHeader)
+                .map((n) => (
+                  <li
+                    key={n.id}
+                    className="flex gap-3 border-b border-[#28221B]/8 pb-3 text-sm leading-7 text-[#3D352C] last:border-b-0 last:pb-0"
+                  >
+                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F2E9DA] text-xs font-bold text-[#B84A2A]">
+                      {n.index}
+                    </span>
+                    <span>{n.text}</span>
+                  </li>
+                ))}
+            </ol>
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'faq' && (
+        <div className="space-y-5">
+          {!faqCategoryId ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#3D2B1F]/15 bg-[#FCF9F3] p-4">
+                <p className="text-sm font-bold text-[#3D2B1F]">
+                  鸚鵡客棧 Parrot Inn 常見問題｜請選擇問題分類瀏覽
+                </p>
+                <p className="mt-1 text-xs text-[#6B5F50]">
+                  點選下方各分類卡片後，即可進入查看完整 Q&A 說明與注意事項。
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {FAQ_CATEGORIES.map((cat, idx) => {
+                  const count = dataStore.faqs.filter((f) => f.categoryId === cat.id).length;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setCareSubTopic('全部');
+                        setOpenFaqIds([]);
+                        onSelectPage('tools', 'boarding-faq', cat.id);
+                      }}
+                      className="flex flex-col justify-between rounded-2xl border border-[#28221B]/12 bg-white p-5 text-left transition-colors hover:border-[#3D2B1F] hover:bg-[#FCF9F3]"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex h-6 items-center rounded-md bg-[#EFE6DA] px-2 text-[11px] font-bold text-[#3D2B1F]">
+                            0{idx + 1}
+                          </span>
+                          <span className="text-xs font-medium text-[#7D7161]">
+                            {count} 則說明
+                          </span>
+                        </div>
+                        <h3 className="mt-3 text-base font-bold text-[#28221B]">{cat.label}</h3>
+                        <p className="mt-1.5 text-xs leading-6 text-[#5E5346]">{cat.summary}</p>
+                      </div>
+                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#B84A2A]">
+                        進入查看 Q&A
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenFaqIds([]);
+                    onSelectPage('tools', 'boarding-faq', null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#3D2B1F] hover:bg-[#F2EAE0]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  返回常見問題分類
+                </button>
+                <span className="text-xs font-semibold text-[#6B5F50]">
+                  目前分類：{FAQ_CATEGORIES.find((c) => c.id === faqCategoryId)?.label}
+                </span>
+              </div>
+
+              {/* Quick 3rd-level category switcher */}
+              <div className="flex flex-wrap gap-2">
+                {FAQ_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setCareSubTopic('全部');
+                      setOpenFaqIds([]);
+                      onSelectPage('tools', 'boarding-faq', cat.id);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      faqCategoryId === cat.id
+                        ? 'bg-[#3D2B1F] text-[#FAF5EE]'
+                        : 'border border-[#28221B]/12 bg-white text-[#5B5043] hover:border-[#3D2B1F]'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Sub-topic tabs specifically inside 照顧鸚鵡的其他問題？ */}
+              {faqCategoryId === 'care-reminders' && (
+                <div className="flex flex-wrap gap-1.5 rounded-xl bg-[#EFE7D8]/70 p-2.5">
+                  {CARE_SUBTOPICS.map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => {
+                        setCareSubTopic(topic);
+                        setOpenFaqIds([]);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        careSubTopic === topic
+                          ? 'bg-[#B84A2A] text-white'
+                          : 'bg-white text-[#4A4136] hover:bg-[#FAF6EE]'
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-xs font-medium text-[#756859]">
+                點擊下方問題即可展開詳細內容說明。
+              </p>
+
+              <div className="space-y-3">
+                {dataStore.faqs
+                  .filter(
+                    (f) =>
+                      f.categoryId === faqCategoryId &&
+                      (faqCategoryId !== 'care-reminders' ||
+                        careSubTopic === '全部' ||
+                        f.subTopic === careSubTopic),
+                  )
+                  .map((faq) => {
+                    const isOpen = openFaqIds.includes(faq.id);
+                    const faqMedia = (faq.mediaIds ?? [])
+                      .map((id) => mediaMap.get(id))
+                      .filter((m): m is MediaAsset => Boolean(m));
+                    return (
+                      <div
+                        key={faq.id}
+                        className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleFaqItem(faq.id)}
+                          aria-expanded={isOpen}
+                          className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors hover:bg-[#FCF9F3]"
+                        >
+                          <div>
+                            <h3 className="text-sm font-bold text-[#28221B]">
+                              Q：{faq.question}
+                            </h3>
+                          </div>
+                          {isOpen ? (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#3D2B1F]" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#7D7161]" />
+                          )}
+                        </button>
+                        {isOpen && (
+                          <div className="border-t border-[#28221B]/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
+                            <p className="whitespace-pre-line text-sm leading-7 text-[#4F463B]">
+                              {faq.answer}
+                            </p>
+                            {faqMedia.some((m) => m.url) && (
+                              <div className="grid items-center gap-4 sm:grid-cols-3">
+                                {faqMedia
+                                  .filter((item) => item.url)
+                                  .map((item) => (
+                                    <MediaCard key={item.id} asset={item} />
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {block.specialWidget === 'custom-services' && (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {dataStore.customServices
+              .filter((s) => s.active)
+              .map((svc) => (
+                <article
+                  key={svc.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-[#28221B]/12 bg-white p-5"
+                >
+                  <div>
+                    <h3 className="text-base font-bold text-[#28221B]">{svc.name}</h3>
+                    <p className="mt-2 text-sm leading-6 text-[#4F463B]">
+                      {svc.description}
+                    </p>
+                  </div>
+                  <div className="border-t border-[#28221B]/10 pt-3">
+                    <p className="text-sm font-bold text-[#B84A2A]">
+                      收費標準：{svc.unitLabel}加收 {svc.price} 元
+                    </p>
+                  </div>
+                </article>
+              ))}
+          </div>
+
+          <div className="rounded-2xl border border-[#C97B55]/35 bg-[#FCF3EC] p-5">
+            <h3 className="text-sm font-bold text-[#3D2B1F]">加價服務備註與預約提醒</h3>
+            <p className="mt-2 text-sm leading-7 text-[#4F463B]">
+              第三至第六點部分需要自備備品。以下列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與商家確認您的住宿需求，以提供更符合您需求的服務項目。
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3] p-5">
+            <h3 className="text-sm font-bold text-[#3D2B1F]">合作醫院服務：鸚鵡指甲修剪</h3>
+            <p className="mt-2 text-sm leading-7 text-[#4F463B]">
+              與逗號寵物醫院合作，提供鸚鵡指甲修剪服務，費用約為 350 元（每次掛號費 0 至 100 元＋診療費 100 元＋每隻診察費 100 至 150 元＋代為服務費 100 元）。
+            </p>
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'overtime-reception' && (
+        <div className="space-y-6">
+          {/* （免費）自助接待服務 */}
+          <div className="space-y-5 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6">
+            <div className="border-b border-[#28221B]/10 pb-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-lg font-bold text-[#28221B]">（免費）自助接待服務</h2>
+                <span className="inline-block rounded-md bg-[#EFE6DA] px-2.5 py-0.5 text-xs font-bold text-[#3D2B1F]">
+                  免費服務
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-7 text-[#5C5144]">
+                如果您需要在非營業時間內接送寵物，請使用我們的自助接待系統，具體操作如下：
+              </p>
+            </div>
+
+            <section className="space-y-2">
+              <h3 className="text-base font-bold text-[#3D2B1F]">一、影片介紹</h3>
+              <p className="text-sm leading-7 text-[#4F463B]">暫時不提供影片介紹。</p>
+            </section>
+
+            <section className="space-y-2.5">
+              <h3 className="text-base font-bold text-[#3D2B1F]">二、操作須知</h3>
+              <ol className="space-y-3 text-sm leading-7 text-[#4F463B]">
+                <li>
+                  <p>1. 我們會在一天前與您確認，外出籠樣式、攜帶物品及付款資訊。</p>
+                  <p className="mt-0.5 pl-4">
+                    • 此功能僅限一次開關鐵捲門，請提前準備好所有攜帶物品（如睡袋、站棍、玩具、飼料等）。
+                  </p>
+                  <p className="pl-4">
+                    • 如您是接回寵物，會請您在一天前以匯款方式支付住宿費用。
+                  </p>
+                </li>
+                <li>
+                  <p>2. 請按下門鈴，鐵捲門將在稍後自動開啟。</p>
+                </li>
+                <li>
+                  <p>
+                    3. 若為送交寵物：請依音響系統引導，將鳥寶的外出籠放置於檯面上並上鎖。／若為接回寵物：音響系統會引導您領取外出籠，並請務必於取回後將鎖頭歸還至指定位置。
+                  </p>
+                  <p className="mt-0.5 pl-4">
+                    • 此空間僅作短暫等待使用，因此不提供水與飼料。
+                  </p>
+                </li>
+                <li>
+                  <p>
+                    4. 離開前請確保，送交的外出籠已鎖妥／接回的鎖頭已歸還，並勿放置於地面或不安全位置，確保寵物安全。
+                  </p>
+                </li>
+                <li>
+                  <p>5. 一切皆妥當後，請按下門鈴，鐵捲門將自動關閉。</p>
+                  <p className="mt-0.5 pl-4">
+                    • 在您使用自助服務期間，我們對寵物的安全不負責，請飼主多加留意。
+                  </p>
+                </li>
+                <li>
+                  <p>6. 請勿進入管制區域（如柵欄門或鐵門內），亦請勿偷竊或破壞任何設備。</p>
+                  <p className="mt-0.5 pl-4">
+                    • 此處已設置監控鏡頭，如因進入管制區域觸發警報或造成影響，我們將依法追究法律責任。
+                  </p>
+                </li>
+                <li>
+                  <p>7. 工作人員將在數分鐘至數小時內抵達現場提供服務，請您放心使用該服務。</p>
+                </li>
+              </ol>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-base font-bold text-[#3D2B1F]">三、緊急聯絡方式</h3>
+              <p className="text-sm leading-7 text-[#4F463B]">
+                如果有任何問題，請致電{' '}
+                <span className="font-bold text-[#28221B]">0955199588 / 0936991996</span>
+                ，感謝您的配合！
+              </p>
+            </section>
+          </div>
+
+          {/* （付費）人工接待服務 */}
+          <div className="space-y-4 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6">
+            <div className="border-b border-[#28221B]/10 pb-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-lg font-bold text-[#28221B]">（付費）人工接待服務</h2>
+                <span className="inline-block rounded-md bg-[#FBF1EC] px-2.5 py-0.5 text-xs font-bold text-[#B84A2A]">
+                  付費服務
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-7 text-[#5C5144]">
+                適合希望鳥寶立即享有完整照顧者，由專人接待並直接入住正式住宿環境（含水與飼料提供）。
+              </p>
+            </div>
+
+            <section className="space-y-3">
+              <h3 className="text-base font-bold text-[#3D2B1F]">
+                費用計算（不適用任何折扣）
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#28221B]/12 bg-[#FCF9F3] p-4">
+                  <p className="text-xs font-semibold text-[#7A6D5E]">2小時內</p>
+                  <p className="mt-1 text-sm font-bold text-[#28221B]">收取半日住宿費用。</p>
+                </div>
+                <div className="rounded-xl border border-[#28221B]/12 bg-[#FCF9F3] p-4">
+                  <p className="text-xs font-semibold text-[#7A6D5E]">2–4小時內</p>
+                  <p className="mt-1 text-sm font-bold text-[#28221B]">收取一日住宿費用。</p>
+                </div>
+                <div className="rounded-xl border border-[#28221B]/12 bg-[#F5F1E8] p-4">
+                  <p className="text-xs font-semibold text-[#7A6D5E]">超過4小時</p>
+                  <p className="mt-1 text-sm font-bold text-[#4A4136]">恕不提供接待服務。</p>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'shuttle-rates' && (
+        <div className="space-y-6">
+          {/* Table 1: Distance rates */}
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-[#3D2B1F]">單趟距離對照金額表</h3>
+            <div className="overflow-x-auto rounded-2xl border border-[#28221B]/12 bg-white">
+              <table className="w-full min-w-[520px] text-left text-sm">
+                <thead className="border-b border-[#28221B]/10 bg-[#3D2B1F] text-xs font-semibold text-[#FAF5EE]">
+                  <tr>
+                    <th className="px-4 py-3">單趟距離</th>
+                    <th className="px-4 py-3">機車單趟</th>
+                    <th className="px-4 py-3">機車雙趟</th>
+                    <th className="px-4 py-3">汽車單趟</th>
+                    <th className="px-4 py-3">汽車雙趟</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#28221B]/8">
+                  {dataStore.shuttleRates
+                    .filter((r) => r.tableType === 'distance')
+                    .map((row) => (
+                      <tr key={row.id}>
+                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.label}</td>
+                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoOneWay}</td>
+                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoRoundTrip}</td>
+                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.carOneWay}</td>
+                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.carRoundTrip}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Table 2: Landmark rates */}
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-[#3D2B1F]">周邊地標距離金額參考</h3>
+            <div className="overflow-x-auto rounded-2xl border border-[#28221B]/12 bg-white">
+              <table className="w-full min-w-[600px] text-left text-sm">
+                <thead className="border-b border-[#28221B]/10 bg-[#3D2B1F] text-xs font-semibold text-[#FAF5EE]">
+                  <tr>
+                    <th className="px-4 py-3">地點</th>
+                    <th className="px-4 py-3">距離</th>
+                    <th className="px-4 py-3">機車單趟</th>
+                    <th className="px-4 py-3">機車雙趟</th>
+                    <th className="px-4 py-3">汽車單趟</th>
+                    <th className="px-4 py-3">汽車雙趟</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#28221B]/8">
+                  {dataStore.shuttleRates
+                    .filter((r) => r.tableType === 'landmark')
+                    .map((row) => (
+                      <tr key={row.id}>
+                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.label}</td>
+                        <td className="px-4 py-3 font-medium text-[#4F463B]">
+                          {row.distance ?? '—'}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoOneWay}</td>
+                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoRoundTrip}</td>
+                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.carOneWay}</td>
+                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.carRoundTrip}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'shops' && (
+        <div className="space-y-5">
+          {activeShopCategory === '鳥籠小舖' && (
+            <div className="space-y-2.5 rounded-2xl border border-[#28221B]/10 bg-[#FCF9F3] p-4">
+              <p className="text-xs font-bold text-[#3D2B1F]">
+                請問要到哪個專區呢？（大籠 / 中籠 / 小籠專區、外出籠 / 站架）
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {CAGE_SHOP_ZONES.map((zone) => (
+                  <button
+                    key={zone}
+                    type="button"
+                    onClick={() => setCageZoneFilter(zone)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      cageZoneFilter === zone
+                        ? 'bg-[#3D2B1F] text-[#FAF5EE]'
+                        : 'border border-[#28221B]/15 bg-white text-[#4A4136] hover:border-[#3D2B1F]'
+                    }`}
+                  >
+                    {zone}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeShopCategory === '鳥籠小舖' && cageZoneFilter === '外出籠 / 站架' ? (
+            <div className="rounded-2xl border border-dashed border-[#28221B]/20 bg-[#F8F3E8] p-8 text-center">
+              <p className="text-sm font-semibold text-[#4A4136]">外出籠 / 站架專區</p>
+              <p className="mt-1 text-xs text-[#6E6253]">
+                目前無線上刊登品項，歡迎來店現場挑選或私訊粉絲專頁洽詢。
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {dataStore.products
+                .filter((p) => {
+                  if (p.category !== activeShopCategory) return false;
+                  if (activeShopCategory !== '鳥籠小舖' || cageZoneFilter === '全部') {
+                    return true;
+                  }
+                  return p.cageZone === cageZoneFilter;
+                })
+                .map((product) => {
+                  const media = product.mediaId ? mediaMap.get(product.mediaId) : undefined;
+                  return (
+                    <article
+                      key={product.id}
+                      className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
+                    >
+                      {media?.url && (
+                        <MediaCard
+                          asset={media}
+                          className="rounded-none border-0 border-b border-[#28221B]/10"
+                        />
+                      )}
+                      <div className="space-y-1.5 p-4">
+                        {product.cageZone && (
+                          <span className="inline-block rounded-md bg-[#EFE6DA] px-2 py-0.5 text-[11px] font-semibold text-[#3D2B1F]">
+                            {product.cageZone}
+                          </span>
+                        )}
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-sm font-bold text-[#28221B]">{product.name}</h3>
+                          <span className="shrink-0 text-xs font-medium text-[#7D7161]">
+                            {product.category === '鳥籠小舖'
+                              ? `數量：${product.availability}`
+                              : product.availability}
+                          </span>
+                        </div>
+                        {product.dimensions && (
+                          <p className="text-xs font-semibold text-[#4E3829]">
+                            尺寸：{product.dimensions}
+                          </p>
+                        )}
+                        <p className="text-xs leading-relaxed text-[#5C5144]">
+                          {product.description}
+                        </p>
+                        <p className="pt-2 text-lg font-extrabold text-[#B84A2A]">
+                          NT$ {product.price.toLocaleString()}
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {block.specialWidget === 'google-reviews' && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#28221B]/12 bg-white p-5">
+            <div>
+              <p className="text-xs text-[#6E6253]">{dataStore.googleReviews.source}</p>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-3xl font-extrabold text-[#28221B]">
+                  {dataStore.googleReviews.ratingAverage.toFixed(1)}
+                </span>
+                <div className="flex text-[#D48A29]">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-4 w-4 fill-current" />
+                  ))}
+                </div>
+                <span className="text-xs text-[#6E6253]">
+                  共 {dataStore.googleReviews.totalReviews} 則評價
+                </span>
+              </div>
+            </div>
+            <p className="text-xs text-[#7D7161]">
+              最後更新：{dataStore.googleReviews.lastUpdated}
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {dataStore.googleReviews.reviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="rounded-2xl border border-[#28221B]/10 bg-white p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold text-[#28221B]">{rev.author}</p>
+                  <span className="text-xs text-[#8A7D6D]">{rev.date}</span>
+                </div>
+                <p className="mt-2.5 text-sm leading-6 text-[#4F463B]">{rev.comment}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'donations' && (
+        <div className="space-y-4">
+          {dataStore.donations.map((don) => {
+            const proof = don.mediaId ? mediaMap.get(don.mediaId) : undefined;
+            return (
+              <div
+                key={don.id}
+                className={`rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-5 ${
+                  proof?.url ? 'grid items-center gap-5 sm:grid-cols-12' : ''
+                }`}
+              >
+                {proof?.url && (
+                  <div className="sm:col-span-5">
+                    <MediaCard asset={proof} />
+                  </div>
+                )}
+                <div className={`flex flex-col justify-center ${proof?.url ? 'sm:col-span-7' : ''}`}>
+                  <p className="text-xs text-[#7D7161]">{don.date}</p>
+                  <h3 className="mt-1 text-base font-bold text-[#28221B]">
+                    {don.organization}
+                  </h3>
+                  <p className="mt-1 text-xl font-extrabold text-[#B84A2A]">
+                    NT$ {don.amount.toLocaleString()}
+                  </p>
+                  <p className="mt-2 text-sm text-[#4F463B]">{don.note}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {block.specialWidget === 'business-contact' && (
+        <div className="grid gap-4 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:grid-cols-2 sm:p-6">
+          <div className="space-y-3 text-sm text-[#3F372E]">
+            <p className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#B84A2A]" />
+              <span>
+                <strong>地址：</strong>
+                {dataStore.brand.address}
+              </span>
+            </p>
+            <p className="flex items-start gap-2">
+              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#B84A2A]" />
+              <span>
+                <strong>預約電話：</strong>
+                {dataStore.brand.phones.join('、')}
+              </span>
+            </p>
+            <p>
+              <strong>鄰近停車：</strong>
+              {dataStore.brand.parkingName}
+            </p>
+            <p>
+              <strong>營業時間：</strong>
+              {dataStore.brand.businessHours}
+            </p>
+            <p>
+              <strong>登記名稱／統編：</strong>
+              {dataStore.brand.registrationName}（{dataStore.brand.registrationNumber}）
+            </p>
+          </div>
+          <div className="flex flex-col justify-between gap-4 rounded-xl bg-[#FAF6EE] p-4 sm:p-5">
+            <div className="space-y-3 text-xs leading-6 text-[#3F372E] sm:text-sm sm:leading-6">
+              <div>
+                <p className="font-bold text-[#3D2B1F]">如需住宿，請於粉專私訊提供：</p>
+                <ol className="mt-1 space-y-0.5 text-[#4F463B]">
+                  <li>1. 聯絡電話及名稱</li>
+                  <li>2. 居住地區</li>
+                  <li>3. 鳥寶的品種、名字和鳥籠需求</li>
+                  <li>4. 住宿期間</li>
+                  <li>5. 住宿原因</li>
+                </ol>
+              </div>
+              <div>
+                <p className="font-bold text-[#3D2B1F]">
+                  如需住宿幼鳥，請攜帶湯匙或針筒、奶粉，並於粉專私訊提供：
+                </p>
+                <ul className="mt-1 space-y-0.5 text-[#4F463B]">
+                  <li>• 鳥寶年齡</li>
+                  <li>• 餵奶方式（包含奶水比例、餵奶技巧、餵奶時間）</li>
+                </ul>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={dataStore.brand.facebookUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#3D2B1F] px-3.5 py-2 text-xs font-semibold text-[#FAF5EE] hover:bg-[#4E3829]"
+              >
+                Facebook 專頁
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href={dataStore.brand.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#3D2B1F]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#3D2B1F] hover:border-[#3D2B1F]"
+              >
+                Instagram
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {block.specialWidget === 'env-disabled-tour' && (
+        <div className="rounded-2xl border border-dashed border-[#28221B]/20 bg-[#F8F3E8] p-8 text-center">
+          <p className="text-base font-semibold text-[#5A4F42]">3D 導覽功能規劃中</p>
+          <p className="mt-1.5 text-sm text-[#7D7161]">
+            目前您仍可於首頁透過互動式空間模型認識各區域位置與服務介紹。
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

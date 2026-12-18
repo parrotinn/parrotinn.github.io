@@ -1,0 +1,2626 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FLOOR_DIMS, INTERACTIVE_OBJECTS } from '../data/initialData';
+import type { InteractiveObjectId } from '../types/inn';
+import {
+  createBalconyFloorTexture,
+  createBalconyWaveWallTexture,
+  createBoardingFloorTexture,
+  createContactShadowTexture,
+  createGrassTurfTexture,
+  createKnitFabricTexture,
+  createMusicNoteTexture,
+  createRoadTexture,
+  createSignFallbackTexture,
+  createWhiteBrickTexture,
+  createWireGridTexture,
+} from './textures';
+import {
+  buildShuffledSmallParrotColors,
+  getSmallCageFacingYaw,
+  LARGE_CAGE_SPECIES,
+  type ParrotSpecies,
+} from './parrotDistribution';
+import type { ShuttleCarMotionState } from './shuttleCar';
+
+export interface StaffRig {
+  group: THREE.Group;
+  leftLeg: THREE.Mesh;
+  rightLeg: THREE.Mesh;
+  leftArm: THREE.Mesh;
+  rightArm: THREE.Mesh;
+  waypoints: THREE.Vector3[];
+  segmentIndex: number;
+  segmentT: number;
+  speed: number;
+  bobOffset: number;
+  pauseTimer: number;
+  pauseDuration: number;
+  yieldTimer: number;
+  direction: 1 | -1;
+}
+
+export interface DogRig {
+  group: THREE.Group;
+  tail: THREE.Mesh;
+  legs: THREE.Mesh[];
+  waypoints: THREE.Vector3[];
+  segmentIndex: number;
+  segmentT: number;
+  speed: number;
+  bobOffset: number;
+  pauseTimer: number;
+  yieldTimer: number;
+  direction: 1 | -1;
+}
+
+export interface BuiltParrotInnScene {
+  root: THREE.Group;
+  interactables: THREE.Object3D[];
+  hotspotAnchors: Map<InteractiveObjectId, THREE.Object3D>;
+  carGroup: THREE.Group;
+  carState: ShuttleCarMotionState & {
+    wheels: THREE.Mesh[];
+  };
+  staffRigs: StaffRig[];
+  dogRigs: DogRig[];
+  update: (dt: number, elapsedSec: number, cameraQuaternion?: THREE.Quaternion) => void;
+  dispose: () => void;
+}
+
+function tagInteractive(obj: THREE.Object3D, objectId: InteractiveObjectId) {
+  obj.userData.interactiveObjectId = objectId;
+  obj.traverse((child) => {
+    child.userData.interactiveObjectId = objectId;
+  });
+}
+
+function addContactShadow(
+  parent: THREE.Object3D,
+  tex: THREE.CanvasTexture,
+  w: number,
+  d: number,
+  y = 0.014,
+) {
+  const geo = new THREE.PlaneGeometry(w, d);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.72,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  parent.add(mesh);
+  return mesh;
+}
+
+function mergeStaticGroupByMaterial(
+  sourceGroup: THREE.Group,
+  objectId?: InteractiveObjectId,
+): THREE.Group {
+  sourceGroup.updateMatrixWorld(true);
+  const buckets = new Map<
+    string,
+    {
+      material: THREE.Material;
+      castShadow: boolean;
+      receiveShadow: boolean;
+      geos: THREE.BufferGeometry[];
+    }
+  >();
+  const sourceGeos = new Set<THREE.BufferGeometry>();
+
+  sourceGroup.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) return;
+    const mat = child.material;
+    const geo = child.geometry;
+    sourceGeos.add(geo);
+
+    const baked = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (!baked.getAttribute('uv')) {
+      const count = baked.getAttribute('position').count;
+      baked.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    baked.applyMatrix4(child.matrixWorld);
+
+    const key = `${mat.uuid}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        material: mat,
+        castShadow: child.castShadow,
+        receiveShadow: child.receiveShadow,
+        geos: [],
+      };
+      buckets.set(key, bucket);
+    }
+    bucket.geos.push(baked);
+  });
+
+  const mergedGroup = new THREE.Group();
+  for (const bucket of buckets.values()) {
+    if (bucket.geos.length === 1) {
+      const mesh = new THREE.Mesh(bucket.geos[0], bucket.material);
+      mesh.castShadow = bucket.castShadow;
+      mesh.receiveShadow = bucket.receiveShadow;
+      mergedGroup.add(mesh);
+    } else {
+      const mergedGeo = mergeGeometries(bucket.geos, false);
+      bucket.geos.forEach((g) => g.dispose());
+      if (mergedGeo) {
+        const mesh = new THREE.Mesh(mergedGeo, bucket.material);
+        mesh.castShadow = bucket.castShadow;
+        mesh.receiveShadow = bucket.receiveShadow;
+        mergedGroup.add(mesh);
+      }
+    }
+  }
+
+  sourceGeos.forEach((g) => g.dispose());
+  if (objectId) {
+    tagInteractive(mergedGroup, objectId);
+  }
+  return mergedGroup;
+}
+
+interface ParrotMaterialSet {
+  bodyMat: THREE.MeshStandardMaterial;
+  breastMat: THREE.MeshStandardMaterial;
+  wingMat: THREE.MeshStandardMaterial;
+  tailMat: THREE.MeshStandardMaterial;
+  beakMat: THREE.MeshStandardMaterial;
+  cheekMat?: THREE.MeshStandardMaterial;
+  crestMat?: THREE.MeshStandardMaterial;
+}
+
+function createParrotMesh(
+  species: ParrotSpecies,
+  matCache?: Map<ParrotSpecies, ParrotMaterialSet>,
+  sharedBeakMat?: THREE.MeshStandardMaterial,
+): THREE.Group {
+  const parrot = new THREE.Group();
+  const beakMat = sharedBeakMat ?? new THREE.MeshStandardMaterial({ color: 0x262628, roughness: 0.45 });
+
+  let bodyColor = 0x469c42;
+  let breastColor = 0xaed49c;
+  let wingColor = 0x327532;
+  let tailColor = 0x2b662b;
+  let beakColor = 0x262628;
+  let scale = 1.0;
+  let hasCrest = false;
+  let tailLen = 0.12;
+  let hasWhiteCheek = false;
+
+  if (species === 'small-yellow') {
+    bodyColor = 0xf2c633;
+    breastColor = 0xfbe47a;
+    wingColor = 0xd9a41e;
+    tailColor = 0xc79216;
+  } else if (species === 'small-blue') {
+    bodyColor = 0x3785cc;
+    breastColor = 0xb8d7ef;
+    wingColor = 0x2665a3;
+    tailColor = 0x1e5388;
+  } else if (species === 'small-grey') {
+    bodyColor = 0x84898f;
+    breastColor = 0xc2c6ca;
+    wingColor = 0x646970;
+    tailColor = 0x55595e;
+  } else if (species === 'small-white') {
+    bodyColor = 0xf5f4ef;
+    breastColor = 0xffffff;
+    wingColor = 0xe0dfd8;
+    tailColor = 0xd6d4cc;
+  } else if (species === 'small-black') {
+    bodyColor = 0x26282c;
+    breastColor = 0x3b3f45;
+    wingColor = 0x191b1e;
+    tailColor = 0x141518;
+  } else if (species === 'small-brown') {
+    bodyColor = 0x8d5b3a;
+    breastColor = 0xc99f7c;
+    wingColor = 0x6b4228;
+    tailColor = 0x593620;
+  } else if (species === 'small-orange') {
+    bodyColor = 0xeb7426;
+    breastColor = 0xf7a454;
+    wingColor = 0xc95516;
+    tailColor = 0xb04812;
+  } else if (species === 'small-red') {
+    bodyColor = 0xd6342c;
+    breastColor = 0xea645a;
+    wingColor = 0xa8211b;
+    tailColor = 0x911a15;
+  } else if (species === 'small-pink') {
+    bodyColor = 0xe88ba8;
+    breastColor = 0xf7bfd1;
+    wingColor = 0xc96987;
+    tailColor = 0xb55976;
+  } else if (species === 'small-purple') {
+    bodyColor = 0x7d5eb8;
+    breastColor = 0xcbc0e3;
+    wingColor = 0x5e4296;
+    tailColor = 0x4e3580;
+  } else if (species === 'grey') {
+    // African Grey Parrot: charcoal grey body + iconic bright red tail
+    bodyColor = 0x7a7f85;
+    breastColor = 0x9aa0a6;
+    wingColor = 0x5e6369;
+    tailColor = 0xc8372d;
+    scale = 1.48;
+    tailLen = 0.11;
+  } else if (species === 'macaw') {
+    // Blue-and-Gold Macaw: royal blue back/wings + golden yellow breast + long tail
+    bodyColor = 0x2b75c4;
+    breastColor = 0xf2b72b;
+    wingColor = 0x1d589c;
+    tailColor = 0x1d589c;
+    hasWhiteCheek = true;
+    scale = 1.62;
+    tailLen = 0.24;
+  } else if (species === 'cockatoo') {
+    // Sulphur-Crested Cockatoo: pure white body + yellow crest
+    bodyColor = 0xf2f2ef;
+    breastColor = 0xf7f7f4;
+    wingColor = 0xe4e4de;
+    tailColor = 0xe8e6dc;
+    hasCrest = true;
+    scale = 1.54;
+    tailLen = 0.13;
+  } else if (species === 'eclectus') {
+    // Male Eclectus: vivid emerald green + bright orange-red beak
+    bodyColor = 0x2f9b49;
+    breastColor = 0x36ad52;
+    wingColor = 0x255fa3;
+    tailColor = 0x267f3c;
+    beakColor = 0xe0582c;
+    scale = 1.46;
+    tailLen = 0.13;
+  }
+
+  let mats = matCache?.get(species);
+  if (!mats) {
+    mats = {
+      bodyMat: new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.72 }),
+      breastMat: new THREE.MeshStandardMaterial({ color: breastColor, roughness: 0.76 }),
+      wingMat: new THREE.MeshStandardMaterial({ color: wingColor, roughness: 0.74 }),
+      tailMat: new THREE.MeshStandardMaterial({ color: tailColor, roughness: 0.72 }),
+      beakMat:
+        beakColor === 0x262628
+          ? beakMat
+          : new THREE.MeshStandardMaterial({ color: beakColor, roughness: 0.42 }),
+      cheekMat: hasWhiteCheek
+        ? new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.8 })
+        : undefined,
+      crestMat: hasCrest
+        ? new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.68 })
+        : undefined,
+    };
+    matCache?.set(species, mats);
+  }
+  const { bodyMat, breastMat, wingMat, tailMat, beakMat: activeBeakMat, cheekMat, crestMat } = mats;
+
+  const pBody = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), bodyMat);
+  pBody.scale.set(0.84, 1.18, 0.9);
+  pBody.position.set(0, 0.068, 0);
+  parrot.add(pBody);
+
+  // Characteristic chest / belly plumage patch
+  const pBreast = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), breastMat);
+  pBreast.scale.set(0.82, 1.05, 0.65);
+  pBreast.position.set(0, 0.068, 0.028);
+  parrot.add(pBreast);
+
+  const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.039, 10, 8), bodyMat);
+  pHead.position.set(0, 0.142, 0.015);
+  parrot.add(pHead);
+
+  if (hasWhiteCheek && cheekMat) {
+    for (const sx of [-1, 1]) {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), cheekMat);
+      cheek.position.set(sx * 0.025, 0.142, 0.036);
+      parrot.add(cheek);
+    }
+  }
+
+  if (hasCrest && crestMat) {
+    for (let c = 0; c < 3; c++) {
+      const feather = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.065, 5), crestMat);
+      feather.position.set((c - 1) * 0.012, 0.19, 0.002 - c * 0.006);
+      feather.rotation.x = -0.35 - c * 0.12;
+      parrot.add(feather);
+    }
+  }
+
+  const pBeak = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.036, 6), activeBeakMat);
+  pBeak.rotation.x = Math.PI * 0.62;
+  pBeak.position.set(0, 0.136, 0.056);
+  parrot.add(pBeak);
+
+  const pTail = new THREE.Mesh(new THREE.ConeGeometry(0.022, tailLen, 6), tailMat);
+  pTail.rotation.x = -Math.PI * 0.86;
+  pTail.position.set(0, 0.012 - (tailLen - 0.12) * 0.35, -0.045 - (tailLen - 0.12) * 0.25);
+  parrot.add(pTail);
+
+  for (const sx of [-1, 1]) {
+    const pWing = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), wingMat);
+    pWing.scale.set(0.42, 1.15, 0.82);
+    pWing.position.set(sx * 0.043, 0.072, -0.008);
+    parrot.add(pWing);
+
+    const pEye = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 6), beakMat);
+    pEye.position.set(sx * 0.021, 0.15, 0.045);
+    parrot.add(pEye);
+  }
+
+  parrot.scale.setScalar(scale);
+  return parrot;
+}
+
+/**
+ * Builds a realistic stainless steel parrot cage group (multi-part composite mesh).
+ */
+function createSteelCage(
+  w: number,
+  d: number,
+  h: number,
+  steelMat: THREE.Material,
+  wireMat: THREE.Material,
+  trayMat: THREE.Material,
+  perchMat: THREE.Material,
+  species: ParrotSpecies,
+  yaw = 0,
+  parrotMatCache?: Map<ParrotSpecies, ParrotMaterialSet>,
+  sharedBeakMat?: THREE.MeshStandardMaterial,
+): THREE.Group {
+  const g = new THREE.Group();
+
+  // Recessed rectangular saucer tray (~0.5cm low center plate + ~5cm raised four-sided rim)
+  const trayW = w - 0.01;
+  const trayD = d - 0.01;
+  const trayBaseY = 0.002;
+  const trayFloorH = 0.005;
+  const trayRimH = 0.05;
+  const trayRimT = 0.012;
+
+  const trayFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(trayW - trayRimT * 2, trayFloorH, trayD - trayRimT * 2),
+    trayMat,
+  );
+  trayFloor.position.y = trayBaseY + trayFloorH / 2;
+  trayFloor.receiveShadow = true;
+  g.add(trayFloor);
+
+  const rimFBGeo = new THREE.BoxGeometry(trayW, trayRimH, trayRimT);
+  const rimLRGeo = new THREE.BoxGeometry(trayRimT, trayRimH, trayD - trayRimT * 2);
+  const rimCenterY = trayBaseY + trayRimH / 2;
+
+  for (const sz of [-1, 1]) {
+    const rim = new THREE.Mesh(rimFBGeo, trayMat);
+    rim.position.set(0, rimCenterY, sz * (trayD / 2 - trayRimT / 2));
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    g.add(rim);
+  }
+  for (const sx of [-1, 1]) {
+    const rim = new THREE.Mesh(rimLRGeo, trayMat);
+    rim.position.set(sx * (trayW / 2 - trayRimT / 2), rimCenterY, 0);
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    g.add(rim);
+  }
+
+  // Slimmer vertical corner posts
+  const postGeo = new THREE.CylinderGeometry(0.0065, 0.0065, h, 6);
+  const corners = [
+    [-w / 2 + 0.008, -d / 2 + 0.008],
+    [w / 2 - 0.008, -d / 2 + 0.008],
+    [-w / 2 + 0.008, d / 2 - 0.008],
+    [w / 2 - 0.008, d / 2 - 0.008],
+  ];
+  for (const [cx, cz] of corners) {
+    const post = new THREE.Mesh(postGeo, steelMat);
+    post.position.set(cx, h / 2, cz);
+    g.add(post);
+  }
+
+  // Unified single-piece four-sided wire mesh body rising seamlessly from 5cm tray rim to top
+  const bodyBottom = trayBaseY + trayRimH;
+  const bodyH = h - bodyBottom;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.012, bodyH, d - 0.012), wireMat);
+  body.position.y = bodyBottom + bodyH / 2;
+  g.add(body);
+
+  // Wooden perch inside (lowered 15cm from previous height)
+  const perchY = Math.max(0.08, (h + 0.1) * 0.56 - 0.15);
+  const perch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, w * 0.86, 8),
+    perchMat,
+  );
+  perch.rotation.z = Math.PI / 2;
+  perch.position.set(0, perchY, 0);
+  g.add(perch);
+
+  // Species-specific parrot perched cleanly inside cage (no crystal toys)
+  const parrot = createParrotMesh(species, parrotMatCache, sharedBeakMat);
+  parrot.position.set(0, perchY + 0.01, 0);
+  parrot.rotation.y = yaw;
+  g.add(parrot);
+
+  return g;
+}
+
+/**
+ * Builds white slotted steel rack (A: 152x51x119cm) holding stainless cages.
+ */
+function createSlottedRackA(
+  whiteFrameMat: THREE.Material,
+  woodShelfMat: THREE.Material,
+  steelMat: THREE.Material,
+  wireMat: THREE.Material,
+  trayMat: THREE.Material,
+  perchMat: THREE.Material,
+  withWheels: boolean,
+  withIncubator?: boolean,
+  emptyStorage?: boolean,
+  cageSpecies: ParrotSpecies[] = ['small-green', 'small-yellow', 'small-blue', 'small-grey'],
+  facingYaw = 0,
+  parrotMatCache?: Map<ParrotSpecies, ParrotMaterialSet>,
+  sharedBeakMat?: THREE.MeshStandardMaterial,
+  sharedWheelMat?: THREE.MeshStandardMaterial,
+): THREE.Group {
+  const g = new THREE.Group();
+  const w = 1.52;
+  const d = 0.51;
+  const h = 1.19;
+  const legStart = withWheels ? 0.08 : 0;
+
+  // 4 slotted upright posts
+  const postGeo = new THREE.BoxGeometry(0.045, h - legStart, 0.045);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const post = new THREE.Mesh(postGeo, whiteFrameMat);
+      post.position.set(sx * (w / 2 - 0.025), legStart + (h - legStart) / 2, sz * (d / 2 - 0.025));
+      post.castShadow = true;
+      g.add(post);
+
+      if (withWheels) {
+        const wheel = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.036, 0.036, 0.028, 10),
+          sharedWheelMat ?? new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.7 }),
+        );
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(sx * (w / 2 - 0.04), 0.04, sz * (d / 2 - 0.04));
+        g.add(wheel);
+      }
+    }
+  }
+
+  // Two shelves
+  const shelfGeo = new THREE.BoxGeometry(w - 0.04, 0.035, d - 0.03);
+  const lowShelf = new THREE.Mesh(shelfGeo, woodShelfMat);
+  lowShelf.position.y = withWheels ? 0.2 : 0.14;
+  lowShelf.receiveShadow = true;
+  g.add(lowShelf);
+
+  const midShelf = new THREE.Mesh(shelfGeo, woodShelfMat);
+  midShelf.position.y = 0.74;
+  midShelf.receiveShadow = true;
+  g.add(midShelf);
+
+  // Leave rack empty if designated for general storage (beside PC desk)
+  if (emptyStorage) {
+    return g;
+  }
+
+  // Two cages on top shelf facing the adjacent wide aisle (lowered 10cm to 0.56m)
+  let sIdx = 0;
+  for (let i = 0; i < 2; i++) {
+    const species = cageSpecies[sIdx++] ?? 'small-green';
+    const cage = createSteelCage(
+      0.62,
+      0.44,
+      0.56,
+      steelMat,
+      wireMat,
+      trayMat,
+      perchMat,
+      species,
+      facingYaw,
+      parrotMatCache,
+      sharedBeakMat,
+    );
+    cage.position.set(i === 0 ? -0.36 : 0.36, 0.755, 0);
+    g.add(cage);
+  }
+
+  // Lower tier: either 2 cages or 1 incubator + 1 cage (lowered 10cm)
+  const lowCageH = withWheels ? 0.4 : 0.45;
+  if (withIncubator) {
+    // Hollow wood cabinet incubator facing -Z (toward the south walkway)
+    const incW = 0.64;
+    const incH = 0.50;
+    const incD = 0.42;
+    const boardT = 0.024;
+    const incX = -0.36;
+    const incBaseY = lowShelf.position.y + 0.018;
+    const incWoodMat = new THREE.MeshStandardMaterial({ color: 0xe3cfa9, roughness: 0.64 });
+    const incInnerMat = new THREE.MeshStandardMaterial({ color: 0xd6be94, roughness: 0.72 });
+    const incPadMat = new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.88 });
+    const incPanelMat = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.42, metalness: 0.2 });
+    const incLedMat = new THREE.MeshStandardMaterial({
+      color: 0x4cd97b,
+      emissive: 0x2fb35a,
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+    });
+    const incSwitchRedMat = new THREE.MeshStandardMaterial({
+      color: 0xd6453a,
+      emissive: 0x8a221b,
+      emissiveIntensity: 0.4,
+      roughness: 0.35,
+    });
+    const incSwitchBlueMat = new THREE.MeshStandardMaterial({
+      color: 0x5aa6d6,
+      roughness: 0.38,
+    });
+    const incWarmBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xffdf9e,
+      emissive: 0xffbe55,
+      emissiveIntensity: 0.7,
+      roughness: 0.2,
+    });
+    const acrylicDoorMat = new THREE.MeshStandardMaterial({
+      color: 0xdcf1f7,
+      roughness: 0.08,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const incMetalTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xbac2c7,
+      roughness: 0.32,
+      metalness: 0.7,
+    });
+
+    const incGroup = new THREE.Group();
+    incGroup.position.set(incX, incBaseY, 0);
+
+    // Outer 5-sided hollow wooden board shell (top, bottom, left, right, back; open front toward -Z)
+    const botBoard = new THREE.Mesh(new THREE.BoxGeometry(incW, boardT, incD), incWoodMat);
+    botBoard.position.y = boardT / 2;
+    botBoard.castShadow = true;
+    botBoard.receiveShadow = true;
+    incGroup.add(botBoard);
+
+    const topBoard = new THREE.Mesh(new THREE.BoxGeometry(incW, boardT, incD), incWoodMat);
+    topBoard.position.y = incH - boardT / 2;
+    topBoard.castShadow = true;
+    topBoard.receiveShadow = true;
+    incGroup.add(topBoard);
+
+    const innerH = incH - boardT * 2;
+    const innerW = incW - boardT * 2;
+    for (const sx of [-1, 1]) {
+      const sideBoard = new THREE.Mesh(new THREE.BoxGeometry(boardT, innerH, incD), incWoodMat);
+      sideBoard.position.set(sx * (incW / 2 - boardT / 2), incH / 2, 0);
+      sideBoard.castShadow = true;
+      sideBoard.receiveShadow = true;
+      incGroup.add(sideBoard);
+    }
+
+    const backBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(innerW, innerH, boardT),
+      incInnerMat,
+    );
+    backBoard.position.set(0, incH / 2, incD / 2 - boardT / 2);
+    backBoard.receiveShadow = true;
+    incGroup.add(backBoard);
+
+    // Soft interior floor pad & small ceramic heat bulb visible inside the hollow cavity
+    const innerPad = new THREE.Mesh(
+      new THREE.BoxGeometry(innerW - 0.04, 0.016, incD - boardT - 0.06),
+      incPadMat,
+    );
+    innerPad.position.set(0, boardT + 0.008, 0.01);
+    incGroup.add(innerPad);
+
+    const innerBulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), incWarmBulbMat);
+    innerBulb.position.set(0.16, incH - boardT - 0.04, 0.08);
+    incGroup.add(innerBulb);
+
+    // Front (-Z walkway side): Top 1/4 temperature display & switch control panel
+    const panelH = innerH * 0.25;
+    const doorH = innerH - panelH;
+    const frontZ = -incD / 2 + 0.012;
+    const panelY = incH - boardT - panelH / 2;
+
+    const topPanelBacking = new THREE.Mesh(
+      new THREE.BoxGeometry(innerW, panelH, 0.022),
+      incWoodMat,
+    );
+    topPanelBacking.position.set(0, panelY, frontZ);
+    incGroup.add(topPanelBacking);
+
+    // Digital temperature display bezel + glowing LED readout
+    const tempScreenBezel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.17, panelH * 0.56, 0.012),
+      incPanelMat,
+    );
+    tempScreenBezel.position.set(-0.13, panelY, frontZ - 0.012);
+    incGroup.add(tempScreenBezel);
+
+    const tempLedDisplay = new THREE.Mesh(
+      new THREE.BoxGeometry(0.13, panelH * 0.34, 0.006),
+      incLedMat,
+    );
+    tempLedDisplay.position.set(-0.13, panelY, frontZ - 0.017);
+    incGroup.add(tempLedDisplay);
+
+    // Tactile power & thermostat toggle switches on right half of top 1/4 panel
+    const switchPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, panelH * 0.52, 0.01),
+      incPanelMat,
+    );
+    switchPlate.position.set(0.13, panelY, frontZ - 0.011);
+    incGroup.add(switchPlate);
+
+    const switch1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.026, 0.012), incSwitchRedMat);
+    switch1.position.set(0.08, panelY, frontZ - 0.017);
+    incGroup.add(switch1);
+
+    const switch2 = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.026, 0.012), incSwitchBlueMat);
+    switch2.position.set(0.145, panelY, frontZ - 0.017);
+    incGroup.add(switch2);
+
+    const knobDial = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.016, 0.014, 12),
+      incMetalTrimMat,
+    );
+    knobDial.rotation.x = Math.PI / 2;
+    knobDial.position.set(0.2, panelY, frontZ - 0.017);
+    incGroup.add(knobDial);
+
+    // Bottom 3/4: Transparent acrylic double doors with visible center gap, edge trims & handles
+    const doorY = boardT + doorH / 2;
+    const doorGap = 0.012;
+    const doorW = (innerW - doorGap) / 2;
+    for (const sx of [-1, 1]) {
+      const dx = sx * (doorW / 2 + doorGap / 2);
+      const acrylicPane = new THREE.Mesh(
+        new THREE.BoxGeometry(doorW - 0.006, doorH - 0.008, 0.012),
+        acrylicDoorMat,
+      );
+      acrylicPane.position.set(dx, doorY, frontZ);
+      incGroup.add(acrylicPane);
+
+      // Subtle inner edge frame around each acrylic leaf so the double-door seam reads clearly
+      const innerStile = new THREE.Mesh(
+        new THREE.BoxGeometry(0.01, doorH - 0.008, 0.016),
+        incMetalTrimMat,
+      );
+      innerStile.position.set(sx * (doorGap / 2 + 0.005), doorY, frontZ);
+      incGroup.add(innerStile);
+
+      // Vertical door handle flanking the center split
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.007, 0.007, 0.068, 8),
+        incMetalTrimMat,
+      );
+      handle.position.set(sx * (doorGap / 2 + 0.024), doorY, frontZ - 0.014);
+      incGroup.add(handle);
+
+      // Top & bottom corner hinges on outer edge
+      for (const hy of [-doorH * 0.36, doorH * 0.36]) {
+        const hinge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.014, 0.024, 0.018),
+          incMetalTrimMat,
+        );
+        hinge.position.set(sx * (innerW / 2 - 0.007), doorY + hy, frontZ - 0.003);
+        incGroup.add(hinge);
+      }
+    }
+
+    g.add(incGroup);
+
+
+    const lowCageSpecies = cageSpecies[sIdx++] ?? 'small-yellow';
+    const lowCage = createSteelCage(
+      0.62,
+      0.44,
+      lowCageH,
+      steelMat,
+      wireMat,
+      trayMat,
+      perchMat,
+      lowCageSpecies,
+      facingYaw,
+      parrotMatCache,
+      sharedBeakMat,
+    );
+    lowCage.position.set(0.36, lowShelf.position.y + 0.018, 0);
+    g.add(lowCage);
+  } else {
+    for (let i = 0; i < 2; i++) {
+      const species = cageSpecies[sIdx++] ?? 'small-blue';
+      const cage = createSteelCage(
+        0.62,
+        0.44,
+        lowCageH,
+        steelMat,
+        wireMat,
+        trayMat,
+        perchMat,
+        species,
+        facingYaw,
+        parrotMatCache,
+        sharedBeakMat,
+      );
+      cage.position.set(i === 0 ? -0.36 : 0.36, lowShelf.position.y + 0.018, 0);
+      g.add(cage);
+    }
+  }
+
+  return g;
+}
+
+/**
+ * Builds natural wooden branch play stand (F: 60x60x120cm).
+ */
+function createBranchStand(woodMat: THREE.Material, matFloorColor = 0x564d44): THREE.Group {
+  const g = new THREE.Group();
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.78, metalness: 0.15 });
+  const forkMat = new THREE.MeshStandardMaterial({ color: 0x43484e, roughness: 0.5, metalness: 0.55 });
+  const wheelLift = 0.08;
+
+  // 4 black caster wheels matching exact central slotted rack wheel size (radius 0.036, width 0.028)
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.028, 12), tireMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(sx * 0.24, 0.036, sz * 0.24);
+      wheel.castShadow = true;
+      g.add(wheel);
+
+      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.044, 0.038), forkMat);
+      fork.position.set(sx * 0.24, 0.058, sz * 0.24);
+      g.add(fork);
+    }
+  }
+
+  const pad = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.025, 0.62),
+    new THREE.MeshStandardMaterial({ color: matFloorColor, roughness: 0.85 }),
+  );
+  pad.position.y = wheelLift + 0.0125;
+  pad.receiveShadow = true;
+  pad.castShadow = true;
+  g.add(pad);
+
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.048, 1.05, 8), woodMat);
+  trunk.position.set(0, wheelLift + 0.54, 0);
+  trunk.rotation.z = 0.08;
+  trunk.castShadow = true;
+  g.add(trunk);
+
+  const branches = [
+    { pos: [0.14, 0.78, 0.05], rot: [0.2, 0, -1.0], len: 0.46 },
+    { pos: [-0.15, 0.88, -0.06], rot: [-0.15, 0.3, 1.1], len: 0.42 },
+    { pos: [0.05, 1.04, -0.14], rot: [-0.9, 0.2, 0.15], len: 0.36 },
+    { pos: [-0.05, 0.62, 0.14], rot: [0.85, -0.1, -0.25], len: 0.34 },
+  ];
+  for (const b of branches) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.024, b.len, 7), woodMat);
+    br.position.set(b.pos[0], wheelLift + b.pos[1], b.pos[2]);
+    br.rotation.set(b.rot[0], b.rot[1], b.rot[2]);
+    br.castShadow = true;
+    g.add(br);
+  }
+
+  return g;
+}
+
+/**
+ * Builds Q-version staff character strictly adhering to PRD attire:
+ * Male: light grey sleeveless shirt, black shorts, white shoes + white socks.
+ * Female: white short-sleeve tee, light denim jeans, white shoes.
+ */
+function createChibiStaff(
+  variant: 'male' | 'female',
+  shadowTex: THREE.CanvasTexture,
+  waypoints: THREE.Vector3[],
+): StaffRig {
+  const group = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4cfb0, roughness: 0.68 });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: variant === 'male' ? 0x2a231f : 0x3b2a22,
+    roughness: 0.75,
+  });
+  const shirtMat = new THREE.MeshStandardMaterial({
+    color: variant === 'male' ? 0xc8ccd0 : 0xf7f7f5,
+    roughness: 0.82,
+  });
+  const bottomMat = new THREE.MeshStandardMaterial({
+    color: variant === 'male' ? 0x232528 : 0x7ea6c8,
+    roughness: 0.8,
+  });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.55 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.3 });
+
+  addContactShadow(group, shadowTex, 0.5, 0.5, 0.015);
+
+  // Legs
+  const legGeo = new THREE.CylinderGeometry(0.048, 0.042, variant === 'male' ? 0.28 : 0.34, 10);
+  const leftLeg = new THREE.Mesh(legGeo, variant === 'male' ? skinMat : bottomMat);
+  leftLeg.position.set(-0.08, 0.2, 0);
+  leftLeg.castShadow = true;
+  group.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(legGeo, variant === 'male' ? skinMat : bottomMat);
+  rightLeg.position.set(0.08, 0.2, 0);
+  rightLeg.castShadow = true;
+  group.add(rightLeg);
+
+  // White socks + shoes attached to each leg
+  for (const leg of [leftLeg, rightLeg]) {
+    if (variant === 'male') {
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.044, 0.09, 8), shoeMat);
+      sock.position.y = -0.1;
+      leg.add(sock);
+    }
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.16), shoeMat);
+    shoe.position.set(0, -0.16, 0.03);
+    leg.add(shoe);
+  }
+
+  // Shorts / Jeans hip
+  const hip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.2), bottomMat);
+  hip.position.y = 0.42;
+  hip.castShadow = true;
+  group.add(hip);
+
+  // Torso (Q-version slightly rounded)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.36, 12), shirtMat);
+  torso.position.y = 0.67;
+  torso.castShadow = true;
+  group.add(torso);
+
+  // Arms
+  const armGeo = new THREE.CylinderGeometry(0.036, 0.034, 0.28, 8);
+  const leftArm = new THREE.Mesh(armGeo, skinMat);
+  leftArm.position.set(-0.19, 0.68, 0);
+  leftArm.castShadow = true;
+  group.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeo, skinMat);
+  rightArm.position.set(0.19, 0.68, 0);
+  rightArm.castShadow = true;
+  group.add(rightArm);
+
+  if (variant === 'female') {
+    const sleeveGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.11, 8);
+    const lSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
+    lSleeve.position.y = 0.08;
+    leftArm.add(lSleeve);
+    const rSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
+    rSleeve.position.y = 0.08;
+    rightArm.add(rSleeve);
+  }
+
+  // Chibi Head (oversized for cute Q-version silhouette)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), skinMat);
+  head.position.y = 1.07;
+  head.castShadow = true;
+  group.add(head);
+
+  // Hair cap
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.232, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    hairMat,
+  );
+  hair.position.set(0, 1.09, -0.015);
+  group.add(hair);
+
+  if (variant === 'female') {
+    // Ponytail
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 8), hairMat);
+    tail.position.set(0, 1.02, -0.24);
+    tail.rotation.x = -0.5;
+    group.add(tail);
+  }
+
+  // Cute eyes facing +Z
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
+    eye.position.set(sx * 0.075, 1.06, 0.195);
+    group.add(eye);
+  }
+
+  group.position.copy(waypoints[0]);
+
+  return {
+    group,
+    leftLeg,
+    rightLeg,
+    leftArm,
+    rightArm,
+    waypoints,
+    segmentIndex: 0,
+    segmentT: 0,
+    speed: variant === 'male' ? 0.62 : 0.5,
+    bobOffset: variant === 'male' ? 0 : Math.PI,
+    pauseTimer: 0,
+    pauseDuration: variant === 'male' ? 1.5 : 1.9,
+    yieldTimer: 0,
+    direction: 1,
+  };
+}
+
+/**
+ * Builds a rounded compact white hatchback (matching user's Nissan March reference photo).
+ */
+function createShuttleCar(shadowTex: THREE.CanvasTexture) {
+  const carGroup = new THREE.Group();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xf7f5f0,
+    roughness: 0.24,
+    metalness: 0.22,
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0b0e12,
+    roughness: 0.08,
+    metalness: 0.32,
+  });
+  const grilleMat = new THREE.MeshStandardMaterial({ color: 0x2d3033, roughness: 0.65 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x232528, roughness: 0.85 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.28, metalness: 0.85 });
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8dc,
+    emissive: 0xffe8b0,
+    emissiveIntensity: 0.6,
+    roughness: 0.15,
+  });
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: 0xd63628,
+    emissive: 0xb02218,
+    emissiveIntensity: 0.45,
+    roughness: 0.2,
+  });
+
+  addContactShadow(carGroup, shadowTex, 1.8, 2.85, 0.02);
+
+  // Smooth rounded hatchback side profile extruded along X with generous bevels
+  const shape = new THREE.Shape();
+  shape.moveTo(-1.05, 0.24);
+  shape.quadraticCurveTo(-1.14, 0.42, -1.04, 0.66); // Rounded rear bumper
+  shape.quadraticCurveTo(-0.92, 1.0, -0.56, 1.08);  // Curved rear hatch
+  shape.lineTo(0.14, 1.09);                          // Smooth roofline
+  shape.quadraticCurveTo(0.45, 1.06, 0.64, 0.72);   // Sloped windshield
+  shape.quadraticCurveTo(1.04, 0.66, 1.12, 0.42);   // Cute rounded hood & nose
+  shape.quadraticCurveTo(1.14, 0.24, 0.98, 0.24);   // Lower front bumper
+  shape.lineTo(-1.05, 0.24);
+
+  const bodyGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.94,
+    bevelEnabled: true,
+    bevelSegments: 5,
+    steps: 1,
+    bevelSize: 0.13,
+    bevelThickness: 0.14,
+  });
+  // Center along Z and rotate so +Z is the car front (+X in shape -> +Z in world)
+  bodyGeo.translate(0, 0, -0.47);
+  bodyGeo.rotateY(-Math.PI / 2);
+  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  carGroup.add(bodyMesh);
+
+  // Rounded dark window band extruded slightly proud of cabin sides
+  const winShape = new THREE.Shape();
+  winShape.moveTo(-0.82, 0.7);
+  winShape.quadraticCurveTo(-0.74, 0.96, -0.48, 0.99);
+  winShape.lineTo(0.1, 0.99);
+  winShape.quadraticCurveTo(0.36, 0.97, 0.54, 0.7);
+  winShape.lineTo(-0.82, 0.7);
+
+  const winGeo = new THREE.ExtrudeGeometry(winShape, {
+    depth: 1.08,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: 0.03,
+    bevelThickness: 0.075,
+  });
+  winGeo.translate(0, 0, -0.54);
+  winGeo.rotateY(-Math.PI / 2);
+  const winMesh = new THREE.Mesh(winGeo, glassMat);
+  carGroup.add(winMesh);
+
+  // Rounded front grille
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.06), grilleMat);
+  grille.position.set(0, 0.37, 1.22);
+  carGroup.add(grille);
+
+  // Teardrop rounded headlights & smooth taillights
+  for (const sx of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), headlightMat);
+    hl.scale.set(1.05, 0.72, 0.85);
+    hl.position.set(sx * 0.42, 0.52, 1.13);
+    carGroup.add(hl);
+
+    const tl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), taillightMat);
+    tl.scale.set(0.85, 1.05, 0.65);
+    tl.position.set(sx * 0.42, 0.62, -1.16);
+    carGroup.add(tl);
+
+    // Cute rounded side mirrors
+    const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), bodyMat);
+    mirror.scale.set(1.25, 0.75, 0.9);
+    mirror.position.set(sx * 0.64, 0.74, 0.36);
+    carGroup.add(mirror);
+  }
+
+  // Explicit deep-black front & rear windshield panels seated clearly OUTSIDE the beveled curved cabin faces
+  const frontWindshield = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.38, 0.1), glassMat);
+  frontWindshield.position.set(0, 0.89, 0.67);
+  frontWindshield.rotation.x = -0.68;
+  carGroup.add(frontWindshield);
+
+  const rearWindshield = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.38, 0.12), glassMat);
+  rearWindshield.position.set(0, 0.86, -1.03);
+  rearWindshield.rotation.x = 0.42;
+  carGroup.add(rearWindshield);
+
+  // Antenna removed per user feedback (avoid looking like a black line connecting the hotspot label to the car)
+
+  // Rounded wheels + alloy rims
+  const wheels: THREE.Mesh[] = [];
+  const wheelPositions: [number, number, number][] = [
+    [-0.56, 0.22, 0.68],
+    [0.56, 0.22, 0.68],
+    [-0.56, 0.22, -0.68],
+    [0.56, 0.22, -0.68],
+  ];
+  for (const [wx, wy, wz] of wheelPositions) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.16, 18), tireMat);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(wx, wy, wz);
+    wheel.castShadow = true;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.175, 12), rimMat);
+    wheel.add(rim);
+    carGroup.add(wheel);
+    wheels.push(wheel);
+  }
+
+  return { carGroup, wheels };
+}
+
+export function buildParrotInnScene(
+  renderer: THREE.WebGLRenderer,
+  onLogoLoaded?: () => void,
+): BuiltParrotInnScene {
+  const root = new THREE.Group();
+  const interactables: THREE.Object3D[] = [];
+  const hotspotAnchors = new Map<InteractiveObjectId, THREE.Object3D>();
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+  const textures: THREE.Texture[] = [];
+  const trackTex = <T extends THREE.Texture>(t: T): T => {
+    textures.push(t);
+    return t;
+  };
+
+  const boardingFloorTex = trackTex(createBoardingFloorTexture(maxAniso));
+  const balconyFloorTex = trackTex(createBalconyFloorTexture(maxAniso));
+  const brickTex = trackTex(createWhiteBrickTexture(maxAniso));
+  const waveWallTex = trackTex(createBalconyWaveWallTexture(maxAniso));
+  const turfTex = trackTex(createGrassTurfTexture(maxAniso));
+  const roadTex = trackTex(createRoadTexture(maxAniso));
+  const wireTex = trackTex(createWireGridTexture(maxAniso));
+  const shadowTex = trackTex(createContactShadowTexture());
+  const signFallbackTex = trackTex(createSignFallbackTexture(maxAniso));
+
+  // Shared PBR Materials
+  const wallCreamMat = new THREE.MeshStandardMaterial({ color: 0xeae1b8, roughness: 0.88 });
+  const wallBrickMat = new THREE.MeshStandardMaterial({ map: brickTex, color: 0xffffff, roughness: 0.82 });
+  const wallBalconyMat = new THREE.MeshStandardMaterial({ map: waveWallTex, color: 0xffffff, roughness: 0.8 });
+  const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xeaeef0, roughness: 0.78 });
+  const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x3a2c24, roughness: 0.5, metalness: 0.2 });
+  const whiteFrameMat = new THREE.MeshStandardMaterial({ color: 0xecedeb, roughness: 0.52, metalness: 0.12 });
+  const glassDoorMat = new THREE.MeshStandardMaterial({
+    color: 0xc2d5d8,
+    roughness: 0.12,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const woodShelfMat = new THREE.MeshStandardMaterial({ color: 0xc7a882, roughness: 0.72 });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x73523a, roughness: 0.88 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xcfd6db, roughness: 0.28, metalness: 0.82 });
+  const wireMat = new THREE.MeshStandardMaterial({
+    map: wireTex,
+    color: 0xffffff,
+    roughness: 0.35,
+    metalness: 0.75,
+    transparent: true,
+    alphaTest: 0.18,
+    side: THREE.DoubleSide,
+  });
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x456b5b, roughness: 0.62 });
+  const yellowBasketMat = new THREE.MeshStandardMaterial({ color: 0xe5be3a, roughness: 0.6 });
+
+  const { totalWidth, boardingWidth, balconyWidth, depth, wallHeight, floorThickness, halfW, halfD, dividerX } = FLOOR_DIMS;
+  const floorTopY = floorThickness;
+  const floorCenterY = floorThickness / 2;
+
+  // --- GROUND & UNIFIED 10 CM FLOOR SLABS (flush at top = 0.10m, bottom = 0.00m) ---
+  const exteriorGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshStandardMaterial({ color: 0xe7dfd0, roughness: 0.96 }),
+  );
+  exteriorGround.rotation.x = -Math.PI / 2;
+  exteriorGround.position.y = -0.004;
+  exteriorGround.receiveShadow = true;
+  root.add(exteriorGround);
+
+  // Exterior front porch dimensions (1.5x previous 1.05m width = 1.575m)
+  const t = 0.14;
+  const porchW = 1.05 * 1.5;
+  const porchSpanW = porchW + t;
+
+  // Boarding room floor (688 x 460 cm, unified 10 cm slab)
+  const boardingFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(boardingWidth, floorThickness, depth),
+    new THREE.MeshStandardMaterial({ map: boardingFloorTex, color: 0xf4e8d2, roughness: 0.44, metalness: 0.04 }),
+  );
+  boardingFloor.position.set(-halfW + boardingWidth / 2, floorCenterY, 0);
+  boardingFloor.receiveShadow = true;
+  root.add(boardingFloor);
+
+  // Balcony floor (260 x 460 cm, unified 10 cm slab)
+  const balconyFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(balconyWidth, floorThickness, depth),
+    new THREE.MeshStandardMaterial({ map: balconyFloorTex, color: 0xe6ecee, roughness: 0.46, metalness: 0.05 }),
+  );
+  balconyFloor.position.set(dividerX + balconyWidth / 2, floorCenterY, 0);
+  balconyFloor.receiveShadow = true;
+  root.add(balconyFloor);
+
+  // --- EXTERIOR WALLS ---
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x5d5346, roughness: 0.8 });
+
+  // Boarding North (Top) brick wall with real open window cutouts & consistent world-space brick UVs
+  const addNorthWallSeg = (xMin: number, xMax: number, yMin: number, yMax: number, mat: THREE.Material) => {
+    const w = xMax - xMin;
+    const h = yMax - yMin;
+    const geo = new THREE.BoxGeometry(w, h, t);
+    // Align UVs in world meters so brick size & mortar lines match across pillars, sills, and lintels
+    const brickScaleX = 0.38;
+    const brickScaleY = 0.55;
+    const uvAttr = geo.attributes.uv;
+    const normAttr = geo.attributes.normal;
+    const posAttr = geo.attributes.position;
+    const cx = (xMin + xMax) / 2;
+    const cy = (yMin + yMax) / 2;
+    for (let i = 0; i < uvAttr.count; i++) {
+      const nz = Math.abs(normAttr.getZ(i));
+      const nx = Math.abs(normAttr.getX(i));
+      if (nz > 0.5) {
+        const wx = cx + posAttr.getX(i);
+        const wy = cy + posAttr.getY(i);
+        uvAttr.setXY(i, (wx + halfW) * brickScaleX, wy * brickScaleY);
+      } else if (nx > 0.5) {
+        const wz = posAttr.getZ(i);
+        const wy = cy + posAttr.getY(i);
+        uvAttr.setXY(i, wz * brickScaleX, wy * brickScaleY);
+      }
+    }
+    uvAttr.needsUpdate = true;
+    const seg = new THREE.Mesh(geo, mat);
+    seg.position.set(cx, cy, -halfD - t / 2);
+    seg.castShadow = true;
+    seg.receiveShadow = true;
+    root.add(seg);
+  };
+  // Cutouts for windows at wx = -2.55 (width 1.17 -> -3.135..-1.965) & wx = 0.22 (-0.365..0.805), y = 0.98..2.06
+  addNorthWallSeg(-halfW, -3.135, 0, wallHeight, wallBrickMat);
+  addNorthWallSeg(-3.135, -1.965, 0, 0.98, wallBrickMat);
+  addNorthWallSeg(-3.135, -1.965, 2.06, wallHeight, wallBrickMat);
+  addNorthWallSeg(-1.965, -0.365, 0, wallHeight, wallBrickMat);
+  addNorthWallSeg(-0.365, 0.805, 0, 0.98, wallBrickMat);
+  addNorthWallSeg(-0.365, 0.805, 2.06, wallHeight, wallBrickMat);
+  addNorthWallSeg(0.805, dividerX, 0, wallHeight, wallBrickMat);
+
+  const northBoardingCap = new THREE.Mesh(new THREE.BoxGeometry(boardingWidth + 0.02, 0.04, t + 0.02), capMat);
+  northBoardingCap.position.set(-halfW + boardingWidth / 2, wallHeight + 0.02, -halfD - t / 2);
+  root.add(northBoardingCap);
+
+  // Two dark-brown windows on north brick wall (117cm each per blueprint)
+  // Non-overlapping layered frame/glass/mullion construction prevents exterior z-fighting flicker
+  const exhaustFanMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.5 });
+  const exhaustHoodMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.48, metalness: 0.08 });
+  const exhaustDarkMat = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.62 });
+  const exhaustBladeMat = new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.42, metalness: 0.35 });
+  const fanRotors: THREE.Group[] = [];
+  const windWisps: {
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    swayAmpX: number;
+    swayAmpY: number;
+    travelDist: number;
+    riseY: number;
+    speed: number;
+    phase: number;
+    rollSpeed: number;
+    maxOpacity: number;
+  }[] = [];
+
+  // Flush in the upper-right corner of each north window frame (top inner edge y=1.98, right inner edge wx+0.505)
+  const fanSize = 0.26;
+  const fanY = 1.98 - fanSize / 2; // 1.85 -> flush with top frame bottom edge
+  for (const wx of [-2.55, 0.22]) {
+    const winGroup = new THREE.Group();
+    // Outer frame extends cleanly past wall front/back faces
+    const topF = new THREE.Mesh(new THREE.BoxGeometry(1.17, 0.08, 0.22), darkFrameMat);
+    topF.position.y = 0.5;
+    winGroup.add(topF);
+    const botF = new THREE.Mesh(new THREE.BoxGeometry(1.17, 0.08, 0.22), darkFrameMat);
+    botF.position.y = -0.5;
+    winGroup.add(botF);
+    const leftF = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.22), darkFrameMat);
+    leftF.position.x = -0.545;
+    winGroup.add(leftF);
+    const rightF = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.22), darkFrameMat);
+    rightF.position.x = 0.545;
+    winGroup.add(rightF);
+    // Recessed glass pane (does not overlap frame faces)
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(1.01, 0.92, 0.05), glassDoorMat);
+    winGroup.add(pane);
+    // Center mullion sits proud of glass
+    const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.92, 0.14), darkFrameMat);
+    winGroup.add(mullion);
+    winGroup.position.set(wx, 1.52, -halfD - t / 2);
+    root.add(winGroup);
+
+    // Uniform square through-window exhaust fan flush in the upper-right corner (no round sleeve)
+    const fanX = wx + 0.505 - fanSize / 2; // wx + 0.375 -> flush with right frame inner edge
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(fanX, fanY, -halfD - t / 2);
+
+    // Uniform 0.26 x 0.26 square through-window duct walls spanning indoor (+0.095) to outdoor (-0.145)
+    const housingDepth = 0.24;
+    const wallT = 0.018;
+    const sqHorizGeo = new THREE.BoxGeometry(fanSize, wallT, housingDepth);
+    const sqVertGeo = new THREE.BoxGeometry(wallT, fanSize - wallT * 2, housingDepth);
+    for (const sy of [-1, 1]) {
+      const hBar = new THREE.Mesh(sqHorizGeo, exhaustHoodMat);
+      hBar.position.set(0, sy * (fanSize / 2 - wallT / 2), -0.025);
+      hBar.castShadow = true;
+      fanGroup.add(hBar);
+    }
+    for (const sx of [-1, 1]) {
+      const vBar = new THREE.Mesh(sqVertGeo, exhaustHoodMat);
+      vBar.position.set(sx * (fanSize / 2 - wallT / 2), 0, -0.025);
+      vBar.castShadow = true;
+      fanGroup.add(vBar);
+    }
+
+    // Inner dark square throat backing behind slats/blades
+    const squareThroat = new THREE.Mesh(
+      new THREE.BoxGeometry(fanSize - wallT * 2 - 0.004, fanSize - wallT * 2 - 0.004, 0.02),
+      exhaustDarkMat,
+    );
+    squareThroat.position.z = -0.02;
+    fanGroup.add(squareThroat);
+
+    // Slim square indoor bezel + protective slats (+Z room side)
+    const indoorBezel = new THREE.Mesh(new THREE.BoxGeometry(fanSize, fanSize, 0.024), exhaustFanMat);
+    indoorBezel.position.z = 0.09;
+    fanGroup.add(indoorBezel);
+
+    for (const sy of [-0.06, 0, 0.06]) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.012, 0.01), exhaustFanMat);
+      slat.position.set(0, sy, 0.106);
+      fanGroup.add(slat);
+    }
+
+    // Slim square outdoor trim & rain lip (-Z exterior face, exact same 0.26 x 0.26 footprint)
+    const exteriorTrim = new THREE.Mesh(new THREE.BoxGeometry(fanSize, fanSize, 0.028), exhaustFanMat);
+    exteriorTrim.position.z = -0.145;
+    exteriorTrim.castShadow = true;
+    fanGroup.add(exteriorTrim);
+
+    const rainLip = new THREE.Mesh(new THREE.BoxGeometry(fanSize + 0.01, 0.016, 0.065), exhaustFanMat);
+    rainLip.position.set(0, fanSize / 2 + 0.004, -0.15);
+    rainLip.rotation.x = 0.18;
+    fanGroup.add(rainLip);
+
+    const rearAperture = new THREE.Mesh(
+      new THREE.BoxGeometry(fanSize - wallT * 2, fanSize - wallT * 2, 0.026),
+      exhaustDarkMat,
+    );
+    rearAperture.position.z = -0.152;
+    fanGroup.add(rearAperture);
+
+    for (const ly of [-0.06, 0, 0.06]) {
+      const louver = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.013, 0.022), exhaustFanMat);
+      louver.position.set(0, ly, -0.168);
+      louver.rotation.x = 0.3;
+      fanGroup.add(louver);
+    }
+
+    // Compact 5-blade rotor inside square frame
+    const rotor = new THREE.Group();
+    rotor.position.z = -0.136;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.028, 12), exhaustBladeMat);
+    hub.rotation.x = Math.PI / 2;
+    rotor.add(hub);
+    for (let b = 0; b < 5; b++) {
+      const angle = (b / 5) * Math.PI * 2;
+      const bladePivot = new THREE.Group();
+      bladePivot.rotation.z = angle;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.03, 0.006), exhaustBladeMat);
+      blade.position.x = 0.048;
+      blade.rotation.x = 0.35;
+      bladePivot.add(blade);
+      rotor.add(bladePivot);
+    }
+    fanGroup.add(rotor);
+    fanRotors.push(rotor);
+
+    root.add(fanGroup);
+
+    // Finer, light-blue pig-tail corkscrew airflow spirals (count halved: 2 per fan)
+    const extStartZ = -halfD - t - 0.14;
+    const wispPalette = [0x5eb8f5, 0x7cc8fa];
+    const streamOffsets = [
+      { ox: -0.045, oy: 0.035, travel: 0.64, rise: 0.12, speed: 0.36, phase: 0.0, len: 0.34, rad: 0.0098, curlR: 0.036, turns: 2.0, dir: 1, roll: 2.8, op: 0.88 },
+      { ox: 0.048, oy: -0.025, travel: 0.6, rise: 0.08, speed: 0.32, phase: 0.48, len: 0.32, rad: 0.0092, curlR: 0.033, turns: 1.85, dir: -1, roll: -2.5, op: 0.84 },
+    ];
+    for (let si = 0; si < streamOffsets.length; si++) {
+      const cfg = streamOffsets[si];
+      const pts: THREE.Vector3[] = [];
+      const segs = 22;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const theta = u * Math.PI * 2 * cfg.turns * cfg.dir;
+        const r = cfg.curlR * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.72);
+        pts.push(
+          new THREE.Vector3(
+            Math.cos(theta) * r,
+            Math.sin(theta) * r + u * 0.025,
+            -u * cfg.len,
+          ),
+        );
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const streamGeo = new THREE.TubeGeometry(curve, 26, cfg.rad, 6, false);
+      const streamMat = new THREE.MeshBasicMaterial({
+        color: wispPalette[si % wispPalette.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const streamMesh = new THREE.Mesh(streamGeo, streamMat);
+      const bx = fanX + cfg.ox;
+      const by = fanY + cfg.oy;
+      streamMesh.position.set(bx, by, extStartZ);
+      root.add(streamMesh);
+      windWisps.push({
+        mesh: streamMesh,
+        mat: streamMat,
+        baseX: bx,
+        baseY: by,
+        baseZ: extStartZ,
+        swayAmpX: 0.024 * cfg.dir,
+        swayAmpY: 0.018,
+        travelDist: cfg.travel,
+        riseY: cfg.rise,
+        speed: cfg.speed,
+        phase: cfg.phase,
+        rollSpeed: cfg.roll,
+        maxOpacity: cfg.op,
+      });
+    }
+  }
+
+  // Round matte knit wall speaker centered between the two windows, lowered 10cm to y = 2.12 (no front ring)
+  const speakerX = (-1.965 + -0.365) / 2;
+  const speakerY = 2.12;
+  const speakerGroup = new THREE.Group();
+  speakerGroup.position.set(speakerX, speakerY, -halfD);
+
+  const knitTex = trackTex(createKnitFabricTexture(maxAniso));
+  const speakerMountMat = new THREE.MeshStandardMaterial({
+    color: 0xd5cec4,
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  const speakerKnitMat = new THREE.MeshStandardMaterial({
+    map: knitTex,
+    bumpMap: knitTex,
+    bumpScale: 0.012,
+    color: 0xfbf8f2,
+    roughness: 0.98,
+    metalness: 0.0,
+  });
+
+  // Thin flush wall mount collar
+  const spkCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.088, 0.09, 0.006, 24),
+    speakerMountMat,
+  );
+  spkCollar.rotation.x = Math.PI / 2;
+  spkCollar.position.z = 0.003;
+  speakerGroup.add(spkCollar);
+
+  // Clean smooth round matte knit hemisphere speaker (no ring on face)
+  const spkDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.086, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    speakerKnitMat,
+  );
+  spkDome.rotation.x = Math.PI / 2;
+  spkDome.position.z = 0.005;
+  spkDome.castShadow = true;
+  speakerGroup.add(spkDome);
+
+  root.add(speakerGroup);
+
+  // Halved count (3 notes) in light-coffee to light-grey tones, spreading farther & wider, never below horizontal
+  const NOTE_LIFESPAN = 3.6;
+  const notePalette = ['#a6866a', '#9e978e', '#a9aeb3'];
+  const noteTextures = notePalette.map((hex, idx) =>
+    trackTex(createMusicNoteTexture(idx % 2 === 0 ? 'single' : 'double', hex, maxAniso)),
+  );
+  const notePlaneGeo = new THREE.PlaneGeometry(0.28, 0.28);
+  const noteEmitterOrigin = new THREE.Vector3(speakerX, speakerY + 0.02, -halfD + 0.1);
+  const noteTrajectories = [
+    { driftX: -0.76, driftZ: 0.46, riseY: 0.18, phase: 0.3 },
+    { driftX: 0.04, driftZ: 0.88, riseY: 0.52, phase: 2.3 },
+    { driftX: 0.74, driftZ: 0.5, riseY: 0.26, phase: 4.4 },
+  ];
+  const floatingNotes: {
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    age: number;
+    driftX: number;
+    driftZ: number;
+    riseY: number;
+    phase: number;
+  }[] = [];
+
+  for (let ni = 0; ni < noteTrajectories.length; ni++) {
+    const traj = noteTrajectories[ni];
+    const mat = new THREE.MeshBasicMaterial({
+      map: noteTextures[ni % noteTextures.length],
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const noteMesh = new THREE.Mesh(notePlaneGeo, mat);
+    noteMesh.position.copy(noteEmitterOrigin);
+    root.add(noteMesh);
+    floatingNotes.push({
+      mesh: noteMesh,
+      mat,
+      age: (ni / noteTrajectories.length) * NOTE_LIFESPAN,
+      driftX: traj.driftX,
+      driftZ: traj.driftZ,
+      riseY: traj.riseY,
+      phase: traj.phase,
+    });
+  }
+
+  // West (Left) boarding wall with 落地門 大門 (156cm at bottom)
+  const westUpperWall = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 3.04), wallCreamMat);
+  westUpperWall.position.set(-halfW - t / 2, wallHeight / 2, -halfD + 1.52);
+  westUpperWall.castShadow = true;
+  westUpperWall.receiveShadow = true;
+  root.add(westUpperWall);
+
+  const westCap = new THREE.Mesh(new THREE.BoxGeometry(t + 0.02, 0.04, 3.06), capMat);
+  westCap.position.set(-halfW - t / 2, wallHeight + 0.02, -halfD + 1.52);
+  root.add(westCap);
+
+  // Entrance sliding door frame
+  const entranceFrame = new THREE.Group();
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 1.56), darkFrameMat);
+  topBar.position.y = 2.16;
+  entranceFrame.add(topBar);
+  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 1.48), glassDoorMat);
+  doorGlass.position.y = 1.06;
+  entranceFrame.add(doorGlass);
+  const postS = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.2, 0.1), darkFrameMat);
+  postS.position.set(0, 1.1, 0.74);
+  entranceFrame.add(postS);
+  const postN = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.2, 0.1), darkFrameMat);
+  postN.position.set(0, 1.1, -0.74);
+  entranceFrame.add(postN);
+  entranceFrame.position.set(-halfW - t / 2, 0, halfD - 0.78);
+  root.add(entranceFrame);
+
+  // Shared green artificial turf material (used by entrance doormat, computer rack B, and ceiling foliage)
+  const turfMat = new THREE.MeshStandardMaterial({ map: turfTex, color: 0xffffff, roughness: 0.94 });
+
+  // Missing wall header above main entrance door frame (closes gap up to wallHeight)
+  const westDoorHeader = new THREE.Mesh(
+    new THREE.BoxGeometry(t, 0.34, 1.56),
+    wallCreamMat,
+  );
+  westDoorHeader.position.set(-halfW - t / 2, 2.38, halfD - 0.78);
+  westDoorHeader.castShadow = true;
+  westDoorHeader.receiveShadow = true;
+  root.add(westDoorHeader);
+
+  const westDoorHeaderCap = new THREE.Mesh(
+    new THREE.BoxGeometry(t + 0.02, 0.04, 1.58),
+    capMat,
+  );
+  westDoorHeaderCap.position.set(-halfW - t / 2, wallHeight + 0.02, halfD - 0.78);
+  root.add(westDoorHeaderCap);
+
+  // Artificial grass doormat right inside the main entrance doorway (flush on 10cm floor)
+  const entryDoormat = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.016, 1.35),
+    turfMat,
+  );
+  entryDoormat.position.set(-halfW + 0.52, floorTopY + 0.008, halfD - 0.78);
+  entryDoormat.receiveShadow = true;
+  root.add(entryDoormat);
+
+  // Potted green plant on the RIGHT side when entering (+Z side), height matching a 2-tier rack (~1.19 m)
+  const entryPlantGroup = new THREE.Group();
+  const entryPot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.15, 0.4, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.78 }),
+  );
+  entryPot.position.y = 0.2;
+  entryPot.castShadow = true;
+  entryPlantGroup.add(entryPot);
+  const entrySoil = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.95 }),
+  );
+  entrySoil.position.y = 0.39;
+  entryPlantGroup.add(entrySoil);
+  const entryLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7d3c, roughness: 0.72 });
+  // Lower ring of broad leaves
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2;
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.62, 6), entryLeafMat);
+    leaf.position.set(Math.cos(angle) * 0.12, 0.68, Math.sin(angle) * 0.12);
+    leaf.rotation.set(Math.sin(angle) * 0.48, angle, -Math.cos(angle) * 0.48);
+    leaf.castShadow = true;
+    entryPlantGroup.add(leaf);
+  }
+  // Tall crown leaves reaching ~1.19 m (matching 2-tier rack A height)
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2 + 0.35;
+    const tallLeaf = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.78, 6), entryLeafMat);
+    tallLeaf.position.set(Math.cos(angle) * 0.07, 0.84, Math.sin(angle) * 0.07);
+    tallLeaf.rotation.set(Math.sin(angle) * 0.24, angle, -Math.cos(angle) * 0.24);
+    tallLeaf.castShadow = true;
+    entryPlantGroup.add(tallLeaf);
+  }
+  entryPlantGroup.position.set(-halfW + 0.39, floorTopY, halfD - 0.28);
+  root.add(entryPlantGroup);
+
+  // South (Front) wall completely removed for unobstructed cutaway viewing
+
+  // Divider wall between Boarding Room & Balcony with sliding glass side door (落地門側門)
+  const divUpper = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.05), wallWhiteMat);
+  divUpper.position.set(dividerX, wallHeight / 2, -halfD + 0.525);
+  divUpper.castShadow = true;
+  root.add(divUpper);
+
+  const divLower = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.15), wallWhiteMat);
+  divLower.position.set(dividerX, wallHeight / 2, halfD - 0.575);
+  divLower.castShadow = true;
+  root.add(divLower);
+
+  const divHeader = new THREE.Mesh(new THREE.BoxGeometry(t, 0.42, 2.4), wallWhiteMat);
+  divHeader.position.set(dividerX, wallHeight - 0.21, -0.05);
+  root.add(divHeader);
+
+  // Dark-brown framed 3-panel sliding glass side door connecting boarding room & balcony
+  const sideDoor = new THREE.Group();
+  sideDoor.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.12, 2.36), glassDoorMat));
+  const sdTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 2.4), darkFrameMat);
+  sdTop.position.y = 1.04;
+  sideDoor.add(sdTop);
+  const sdBot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 2.4), darkFrameMat);
+  sdBot.position.y = -1.04;
+  sideDoor.add(sdBot);
+  // 2 intermediate vertical mullions dividing door into 3 glass panels
+  for (const mz of [-0.39, 0.39]) {
+    const mull = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.075), darkFrameMat);
+    mull.position.z = mz;
+    sideDoor.add(mull);
+  }
+  sideDoor.position.set(dividerX, 1.06, -0.05);
+  root.add(sideDoor);
+
+  // Balcony North wall with real full-height cutout above sink (x: 3.28..4.70, y: 1.05..2.55)
+  addNorthWallSeg(dividerX, 3.28, 0, wallHeight, wallWhiteMat);
+  addNorthWallSeg(3.28, halfW, 0, 1.05, wallWhiteMat);
+  addNorthWallSeg(4.7, halfW, 1.05, wallHeight, wallWhiteMat);
+
+  // Balcony North window above sink extending all the way to ceiling (y=1.05..2.55) with clear transparent glass
+  const nbWinGroup = new THREE.Group();
+  const nbTop = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 0.2), whiteFrameMat);
+  nbTop.position.y = 0.71;
+  nbWinGroup.add(nbTop);
+  const nbBot = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 0.2), whiteFrameMat);
+  nbBot.position.y = -0.71;
+  nbWinGroup.add(nbBot);
+  const nbLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.34, 0.2), whiteFrameMat);
+  nbLeft.position.x = -0.67;
+  nbWinGroup.add(nbLeft);
+  const nbRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.34, 0.2), whiteFrameMat);
+  nbRight.position.x = 0.67;
+  nbWinGroup.add(nbRight);
+  const nbGlass = new THREE.Mesh(new THREE.BoxGeometry(1.26, 1.34, 0.045), glassDoorMat);
+  nbWinGroup.add(nbGlass);
+  const nbMull = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.34, 0.11), whiteFrameMat);
+  nbWinGroup.add(nbMull);
+  nbWinGroup.position.set(dividerX + 1.85, 1.8, -halfD - t / 2);
+  root.add(nbWinGroup);
+
+  // Balcony East (Right) wall with grey wavy baseboard mural + 3 sliding frosted windows (153cm each)
+  const balconyGroup = new THREE.Group();
+  const eastBalWall = new THREE.Mesh(new THREE.BoxGeometry(t, 1.05, depth), wallBalconyMat);
+  eastBalWall.position.set(halfW + t / 2, 0.525, 0);
+  eastBalWall.castShadow = true;
+  eastBalWall.receiveShadow = true;
+  balconyGroup.add(eastBalWall);
+
+  // Three full-height sliding frosted windows extending cleanly from lower wall (y=1.05) to ceiling (y=2.55)
+  // Non-overlapping frame/glass/mullion layers eliminate exterior flickering
+  for (let i = 0; i < 3; i++) {
+    const wz = -halfD + 0.765 + i * 1.53;
+    const ewGroup = new THREE.Group();
+    const ewTop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.52), whiteFrameMat);
+    ewTop.position.y = 0.71;
+    ewGroup.add(ewTop);
+    const ewBot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.52), whiteFrameMat);
+    ewBot.position.y = -0.71;
+    ewGroup.add(ewBot);
+    const ewL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.34, 0.075), whiteFrameMat);
+    ewL.position.z = -0.7225;
+    ewGroup.add(ewL);
+    const ewR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.34, 0.075), whiteFrameMat);
+    ewR.position.z = 0.7225;
+    ewGroup.add(ewR);
+    const ewGlass = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.34, 1.37), glassDoorMat);
+    ewGroup.add(ewGlass);
+    const ewMull = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.34, 0.055), whiteFrameMat);
+    ewGroup.add(ewMull);
+    ewGroup.position.set(halfW + t / 2, 1.8, wz);
+    balconyGroup.add(ewGroup);
+  }
+
+  // Balcony recessed double sink E (131 x 85 x 85 cm) — hollow basins instead of solid tabletop
+  const sinkGroup = new THREE.Group();
+  const basinInnerMat = new THREE.MeshStandardMaterial({ color: 0x6b757d, roughness: 0.3, metalness: 0.8 });
+
+  // Four stainless legs + lower storage shelf
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.6, 8), steelMat);
+      leg.position.set(sx * 0.56, 0.3, sz * 0.32);
+      leg.castShadow = true;
+      sinkGroup.add(leg);
+    }
+  }
+  const sinkShelf = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.03, 0.68), steelMat);
+  sinkShelf.position.y = 0.22;
+  sinkGroup.add(sinkShelf);
+
+  // Recessed basin bottom plate
+  const basinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 0.7), basinInnerMat);
+  basinFloor.position.y = 0.59;
+  sinkGroup.add(basinFloor);
+
+  // Hollow perimeter rim walls + center divider creating two recessed wash basins
+  const rimFront = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.28, 0.06), steelMat);
+  rimFront.position.set(0, 0.72, 0.35);
+  rimFront.castShadow = true;
+  sinkGroup.add(rimFront);
+
+  const rimBack = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.38, 0.08), steelMat);
+  rimBack.position.set(0, 0.77, -0.34);
+  rimBack.castShadow = true;
+  sinkGroup.add(rimBack);
+
+  const rimLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.76), steelMat);
+  rimLeft.position.set(-0.59, 0.72, 0);
+  sinkGroup.add(rimLeft);
+
+  const rimRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.76), steelMat);
+  rimRight.position.set(0.59, 0.72, 0);
+  sinkGroup.add(rimRight);
+
+  // Large single recessed sink basin (大單槽) — no center divider
+
+  // Tall sink faucet + spout
+  const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.32, 8), steelMat);
+  faucet.position.set(0, 1.06, -0.3);
+  sinkGroup.add(faucet);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.22, 8), steelMat);
+  spout.rotation.x = Math.PI / 2;
+  spout.position.set(0, 1.2, -0.2);
+  sinkGroup.add(spout);
+
+  sinkGroup.position.set(dividerX + 1.35, floorTopY, -halfD + 0.45);
+  balconyGroup.add(sinkGroup);
+
+  // Hanging staghorn fern (鹿角蕨) mounted on the balcony north window above the sink
+  const fernGroup = new THREE.Group();
+  const mountDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10),
+    new THREE.MeshStandardMaterial({ color: 0x7c5333, roughness: 0.88 }),
+  );
+  mountDisc.rotation.x = Math.PI / 2;
+  fernGroup.add(mountDisc);
+  const fernMat = new THREE.MeshStandardMaterial({ color: 0x457d3e, roughness: 0.75 });
+  for (let i = 0; i < 6; i++) {
+    const spread = (i - 2.5) * 0.26;
+    const frond = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.34, 5), fernMat);
+    frond.position.set(Math.sin(spread) * 0.12, -0.14 - (i % 2) * 0.04, 0.08);
+    frond.rotation.set(0.35 + Math.PI, 0, spread * 0.9);
+    fernGroup.add(frond);
+  }
+  fernGroup.position.set(dividerX + 1.48, 1.62, -halfD + 0.08);
+  balconyGroup.add(fernGroup);
+
+  // Three hanging balcony ceiling & window-top green plants (matching user's IMG_0416 reference photo)
+  const balPotMat = new THREE.MeshStandardMaterial({ color: 0x3f4649, roughness: 0.72 });
+  const balLeafMatA = new THREE.MeshStandardMaterial({ color: 0x2f7539, roughness: 0.76 });
+  const balLeafMatB = new THREE.MeshStandardMaterial({ color: 0x4b8f50, roughness: 0.74 });
+  const makeHangingPlant = (fronds: number, length: number, radius: number, mat: THREE.Material) => {
+    const g = new THREE.Group();
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.065, 0.12, 10), balPotMat);
+    g.add(pot);
+    for (let i = 0; i < fronds; i++) {
+      const a = (i / fronds) * Math.PI * 2;
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(radius, length, 5), i % 2 === 0 ? mat : balLeafMatB);
+      frond.position.set(Math.cos(a) * 0.09, -length * 0.42 - (i % 3) * 0.04, Math.sin(a) * 0.09);
+      frond.rotation.set(Math.sin(a) * 0.38 + Math.PI, a, -Math.cos(a) * 0.38);
+      g.add(frond);
+    }
+    return g;
+  };
+  // 1. Center hanging plant moved to the middle-rightmost East window edge
+  const balPlantCenter = makeHangingPlant(10, 0.52, 0.05, balLeafMatA);
+  balPlantCenter.position.set(halfW - 0.14, 2.28, -0.01);
+  balconyGroup.add(balPlantCenter);
+  // 2. Middle hanging plant shifted ~15cm left from previous offset
+  const balPlantMidRight = makeHangingPlant(9, 0.5, 0.048, balLeafMatB);
+  balPlantMidRight.position.set(halfW - 0.59, 2.28, -0.08);
+  balconyGroup.add(balPlantMidRight);
+  // 3. Bottom hanging plant shifted ~15cm left from previous offset
+  const balPlantSouthRight = makeHangingPlant(8, 0.48, 0.045, balLeafMatA);
+  balPlantSouthRight.position.set(halfW - 0.59, 2.28, 1.35);
+  balconyGroup.add(balPlantSouthRight);
+
+  // Two balcony tall storage racks D (76 x 46 x 181 cm) rotated longitudinally (along Z) flanking the sink
+  for (const dx of [dividerX + 0.36, halfW - 0.36]) {
+    const dRack = new THREE.Group();
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.036, 1.78, 0.036), steelMat);
+        post.position.set(sx * 0.34, 0.89, sz * 0.2);
+        dRack.add(post);
+      }
+    }
+    for (const sy of [0.22, 0.72, 1.22, 1.72]) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.03, 0.44), woodShelfMat);
+      sh.position.y = sy;
+      dRack.add(sh);
+    }
+    // Yellow storage baskets ONLY on the right-hand rack beside the sink (left rack stays empty)
+    if (dx === halfW - 0.36) {
+      for (const by of [0.83, 1.33]) {
+        const basket = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.36), yellowBasketMat);
+        basket.position.y = by;
+        dRack.add(basket);
+      }
+    }
+    dRack.rotation.y = Math.PI / 2;
+    dRack.position.set(dx, floorTopY, -halfD + 0.44);
+    balconyGroup.add(dRack);
+  }
+
+  // Clear PVC strip curtain placed HORIZONTALLY along X axis, 30 cm away from bottom wall
+  const curtainMat = new THREE.MeshStandardMaterial({
+    color: 0xeaf4f7,
+    roughness: 0.14,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.36,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const curtainZ = halfD - 0.3; // exactly 30 cm from bottom wall
+  const curtainWall = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.2), curtainMat);
+  curtainWall.position.set(halfW - 0.725, floorTopY + 1.1, curtainZ);
+  balconyGroup.add(curtainWall);
+
+  const curtainTrack = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.06), steelMat);
+  curtainTrack.position.set(halfW - 0.725, floorTopY + 2.22, curtainZ);
+  balconyGroup.add(curtainTrack);
+
+  // Stainless steel ladder (48cm wide, 25cm from dividing wall) leaning toward bottom wall (+Z)
+  const ladder = new THREE.Group();
+  for (const lx of [-0.24, 0.24]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.65, 8), steelMat);
+    rail.position.set(lx, 1.3, 0);
+    ladder.add(rail);
+  }
+  for (let r = 0; r < 7; r++) {
+    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.48, 8), steelMat);
+    rung.rotation.z = Math.PI / 2;
+    rung.position.y = 0.28 + r * 0.35;
+    ladder.add(rung);
+  }
+  ladder.rotation.x = 0.22;
+  ladder.position.set(dividerX + 0.49, floorTopY, halfD - 0.56);
+  balconyGroup.add(ladder);
+
+  const mergedBalcony = mergeStaticGroupByMaterial(balconyGroup, 'obj-03-balcony');
+  root.add(mergedBalcony);
+  interactables.push(mergedBalcony);
+
+  // --- OBJECT 02: CAGES (7 Large C + Center 2x2 A + South Wall 4x A + North-West 1x A) ---
+  const cageCluster = new THREE.Group();
+  const parrotMatCache = new Map<ParrotSpecies, ParrotMaterialSet>();
+  const sharedBeakMat = new THREE.MeshStandardMaterial({ color: 0x262628, roughness: 0.45 });
+  const sharedWheelMat = new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.7 });
+
+  // 7 Large stainless cages (C: 65x65x120cm, lowered 10cm) along north brick wall facing North wide aisle (+Z):
+  // Ordered left-to-right per user spec: rightmost is Macaw, then leftward Macaw, Cockatoo, Grey, Grey, Grey, Eclectus
+  for (let i = 0; i < LARGE_CAGE_SPECIES.length; i++) {
+    const cx = -2.85 + i * 0.78;
+    const cage = createSteelCage(
+      0.65,
+      0.65,
+      1.2,
+      steelMat,
+      wireMat,
+      trayMat,
+      darkWoodMat,
+      LARGE_CAGE_SPECIES[i],
+      0,
+      parrotMatCache,
+      sharedBeakMat,
+    );
+    cage.position.set(cx, floorTopY, -halfD + 0.42);
+    cageCluster.add(cage);
+  }
+
+  // Shuffled 11-color distribution across all 31 smaller cages, all facing the 2 wide aisles
+  const smallColorPlan = buildShuffledSmallParrotColors(31);
+  let smallIdx = 0;
+
+  // Center island: 2x2 mobile white slotted racks (A)
+  // North row (iz = -0.18) faces -Z (North wide aisle); South row (iz = +0.36) faces +Z (South wide aisle)
+  const islandCoords: [number, number][] = [
+    [-1.92, -0.18],
+    [-0.36, -0.18],
+    [-1.92, 0.36],
+    [-0.36, 0.36],
+  ];
+  for (const [ix, iz] of islandCoords) {
+    const rackSpecies = smallColorPlan.slice(smallIdx, smallIdx + 4);
+    smallIdx += 4;
+    const yaw = getSmallCageFacingYaw(iz < 0 ? 'island-north' : 'island-south');
+    const rack = createSlottedRackA(
+      whiteFrameMat,
+      woodShelfMat,
+      steelMat,
+      wireMat,
+      trayMat,
+      darkWoodMat,
+      true,
+      false,
+      false,
+      rackSpecies,
+      yaw,
+      parrotMatCache,
+      sharedBeakMat,
+      sharedWheelMat,
+    );
+    rack.position.set(ix, floorTopY, iz);
+    cageCluster.add(rack);
+  }
+
+  // Bottom wall row: 4 racks (A) facing -Z into the South wide aisle
+  const southRackXs = [-3.35, -1.82, -0.29, 1.24];
+  const southYaw = getSmallCageFacingYaw('south-wall');
+  southRackXs.forEach((rx, i) => {
+    const hasInc = i === 0;
+    const needed = hasInc ? 3 : 4;
+    const rackSpecies = smallColorPlan.slice(smallIdx, smallIdx + needed);
+    smallIdx += needed;
+    const rack = createSlottedRackA(
+      whiteFrameMat,
+      woodShelfMat,
+      steelMat,
+      wireMat,
+      trayMat,
+      darkWoodMat,
+      false,
+      hasInc, // Incubator box closest to right-hand side of entrance door matching IMG_0396!
+      false,
+      rackSpecies,
+      southYaw,
+      parrotMatCache,
+      sharedBeakMat,
+      sharedWheelMat,
+    );
+    rack.position.set(rx, floorTopY, halfD - 0.32);
+    cageCluster.add(rack);
+  });
+
+  // Top-left wall rack A beside computer desk — empty storage rack (no cages per user note)
+  const westRackA = createSlottedRackA(
+    whiteFrameMat,
+    woodShelfMat,
+    steelMat,
+    wireMat,
+    trayMat,
+    darkWoodMat,
+    false,
+    false,
+    true,
+  );
+  westRackA.rotation.y = Math.PI / 2;
+  westRackA.position.set(-halfW + 0.34, floorTopY, -1.42);
+  cageCluster.add(westRackA);
+
+  // Two wooden branch play-stands F (60x60x120cm) with ~10cm gap between bases (0.72 center-to-center - 0.62 base = 0.10m)
+  const branch1 = createBranchStand(darkWoodMat);
+  branch1.position.set(1.56, floorTopY, 0.13);
+  cageCluster.add(branch1);
+
+  const branch2 = createBranchStand(darkWoodMat);
+  branch2.position.set(1.56, floorTopY, 0.85);
+  cageCluster.add(branch2);
+
+  const mergedCages = mergeStaticGroupByMaterial(cageCluster, 'obj-02-cage');
+  root.add(mergedCages);
+  interactables.push(mergedCages);
+
+  // --- OBJECT 06: 黑色手推車 (G: 70x48x85cm on left end of center A island) ---
+  const cartGroup = new THREE.Group();
+  const blackMetalMat = new THREE.MeshStandardMaterial({ color: 0x222528, roughness: 0.46, metalness: 0.6 });
+  addContactShadow(cartGroup, shadowTex, 0.72, 0.9, 0.015);
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.78, 8), blackMetalMat);
+      leg.position.set(sx * 0.21, 0.42, sz * 0.32);
+      cartGroup.add(leg);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 10), blackMetalMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(sx * 0.21, 0.036, sz * 0.32);
+      cartGroup.add(wheel);
+    }
+  }
+  for (const ty of [0.16, 0.46, 0.76]) {
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.68), blackMetalMat);
+    tray.position.y = ty;
+    tray.castShadow = true;
+    cartGroup.add(tray);
+  }
+  // Water dispenser jug on top (matching IMG_0390!)
+  const jug = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.26, 12),
+    new THREE.MeshStandardMaterial({ color: 0xcde4eb, roughness: 0.15, transparent: true, opacity: 0.72 }),
+  );
+  jug.position.set(0.05, 0.92, -0.1);
+  cartGroup.add(jug);
+
+  // Small product box + yellow baskets inside cart tiers
+  const cartBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.14, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0xf0ece2, roughness: 0.7 }),
+  );
+  cartBox.position.set(-0.04, 0.86, 0.18);
+  cartGroup.add(cartBox);
+
+  const basketMid = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.46), yellowBasketMat);
+  basketMid.position.y = 0.56;
+  cartGroup.add(basketMid);
+
+  const basketLow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.46), yellowBasketMat);
+  basketLow.position.y = 0.26;
+  cartGroup.add(basketLow);
+
+  cartGroup.position.set(-2.96, floorTopY, 0.09);
+  tagInteractive(cartGroup, 'obj-06-cart');
+  root.add(cartGroup);
+  interactables.push(cartGroup);
+
+  // --- OBJECT 07: 含電腦的整個層架 (B: 152x51x119cm with green artificial turf top & lower shelf) ---
+  const pcRackGroup = new THREE.Group();
+
+  // White steel rack frame
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.18, 0.042), whiteFrameMat);
+      post.position.set(sx * 0.24, 0.59, sz * 0.74);
+      post.castShadow = true;
+      pcRackGroup.add(post);
+    }
+  }
+  const pcLowShelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.042, 1.5), turfMat);
+  pcLowShelf.position.y = 0.2;
+  pcLowShelf.receiveShadow = true;
+  pcRackGroup.add(pcLowShelf);
+
+  const pcDeskTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.055, 1.52), turfMat);
+  pcDeskTop.position.y = 0.88;
+  pcDeskTop.receiveShadow = true;
+  pcRackGroup.add(pcDeskTop);
+
+  // When facing the computer (looking -X toward the west wall), LEFT is +Z and RIGHT is -Z
+  const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.16), blackMetalMat);
+  monStand.position.set(-0.04, 0.94, 0.34);
+  pcRackGroup.add(monStand);
+
+  const monitor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.36, 0.58),
+    new THREE.MeshStandardMaterial({ color: 0x1e2124, roughness: 0.3 }),
+  );
+  monitor.position.set(-0.06, 1.18, 0.34);
+  monitor.castShadow = true;
+  pcRackGroup.add(monitor);
+
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.52, 0.3),
+    new THREE.MeshStandardMaterial({
+      color: 0xdff0ed,
+      emissive: 0x6ea8a1,
+      emissiveIntensity: 0.4,
+      roughness: 0.2,
+    }),
+  );
+  screen.rotation.y = Math.PI / 2;
+  screen.position.set(-0.038, 1.18, 0.34);
+  pcRackGroup.add(screen);
+
+  // Small potted palm plant on the RIGHT (-Z) side when facing the computer
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.06, 0.14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.8 }),
+  );
+  pot.position.set(0.04, 0.97, -0.52);
+  pcRackGroup.add(pot);
+  const plantLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7a3d, roughness: 0.72 });
+  for (let i = 0; i < 4; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6), plantLeafMat);
+    leaf.position.set(0.04, 1.16, -0.52);
+    leaf.rotation.set((i % 2 === 0 ? 1 : -1) * 0.45, i * 1.4, (i < 2 ? 1 : -1) * 0.45);
+    pcRackGroup.add(leaf);
+  }
+
+  pcRackGroup.position.set(-halfW + 0.36, floorTopY, 0.1);
+  tagInteractive(pcRackGroup, 'obj-07-computer');
+  root.add(pcRackGroup);
+  interactables.push(pcRackGroup);
+
+  // --- CEILING FOLIAGE & FLOWERS (airy hanging vines & wisteria clusters, no solid slab blocking overview) ---
+  const ceilingFoliage = new THREE.Group();
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x4c8549, roughness: 0.82 });
+  const purpleFlowerMat = new THREE.MeshStandardMaterial({ color: 0xa78bc4, roughness: 0.78 });
+  const whiteFlowerMat = new THREE.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.78 });
+
+  // Thin open steel ceiling wire strips supporting the hanging foliage
+  const stripMat = new THREE.MeshStandardMaterial({ color: 0x4c8549, roughness: 0.85, transparent: true, opacity: 0.72 });
+  for (const sz of [-0.32, 0.32]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.025, 0.08), stripMat);
+    strip.position.set(0, 0, sz);
+    ceilingFoliage.add(strip);
+  }
+
+  for (let i = 0; i < 14; i++) {
+    const fx = -0.84 + (i % 7) * 0.28;
+    const fz = i < 7 ? -0.32 : 0.32;
+    const isFlower = i % 2 === 0;
+    const fMat = isFlower ? (i % 4 === 0 ? purpleFlowerMat : whiteFlowerMat) : vineMat;
+    const droop = new THREE.Mesh(
+      new THREE.ConeGeometry(isFlower ? 0.055 : 0.065, isFlower ? 0.38 : 0.32, 6),
+      fMat,
+    );
+    droop.rotation.x = Math.PI;
+    droop.position.set(fx, -0.18 - (i % 3) * 0.04, fz);
+    ceilingFoliage.add(droop);
+  }
+  // Aligned directly above the central 2x2 mobile rack island (-1.92..-0.36, -0.18..+0.36)
+  ceilingFoliage.position.set(-1.14, 2.46, 0.09);
+  root.add(ceilingFoliage);
+
+  // --- OBJECT 08: 空調設備 (Longitudinal ducted AC shifted +30cm right and +20cm up) ---
+  const acGroup = new THREE.Group();
+  const acBodyMat = new THREE.MeshStandardMaterial({ color: 0xebe8e0, roughness: 0.55 });
+  const acVentMat = new THREE.MeshStandardMaterial({ color: 0x454a4f, roughness: 0.65 });
+
+  // Compact soffit rotated longitudinally (along Z)
+  const soffit = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.14, 0.56), acBodyMat);
+  soffit.position.set(0, 0, 0);
+  soffit.castShadow = true;
+  acGroup.add(soffit);
+
+  // Proportional directional vent louvers
+  const vent1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.14), acVentMat);
+  vent1.position.set(-0.24, -0.07, 0.08);
+  acGroup.add(vent1);
+  const vent2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.14), acVentMat);
+  vent2.position.set(0.24, -0.07, -0.08);
+  acGroup.add(vent2);
+
+  // Decorative wood slat on compact soffit
+  const woodPanelMat = new THREE.MeshStandardMaterial({ color: 0xb18d62, roughness: 0.72 });
+  const slat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.38), woodPanelMat);
+  slat.position.set(0, 0.08, 0);
+  acGroup.add(slat);
+
+  // Longitudinal along Z (rotation.y = PI/2), shifted +30cm right, +20cm up, and 50cm toward north windows (z: 1.52 -> 1.02)
+  acGroup.rotation.y = Math.PI / 2;
+  acGroup.position.set(-3.62, 2.68, 1.02);
+  tagInteractive(acGroup, 'obj-08-ac');
+  root.add(acGroup);
+  interactables.push(acGroup);
+
+  // --- OBJECT 01: 店面招牌 (Rounded corners, thin <5cm dark grey rim, suspended outside balcony) ---
+  const signGroup = new THREE.Group();
+  const makeRoundedRectShape = (w: number, h: number, r: number) => {
+    const s = new THREE.Shape();
+    const x = -w / 2;
+    const y = -h / 2;
+    s.moveTo(x + r, y);
+    s.lineTo(x + w - r, y);
+    s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r);
+    s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h);
+    s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r);
+    s.quadraticCurveTo(x, y, x + r, y);
+    return s;
+  };
+
+  // Thin dark-grey rounded outer housing (border thickness ~0.035m < 5cm)
+  const signFrameGeo = new THREE.ExtrudeGeometry(makeRoundedRectShape(1.42, 0.88, 0.12), {
+    depth: 0.09,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: 0.012,
+    bevelThickness: 0.012,
+  });
+  signFrameGeo.translate(0, 0, -0.045);
+  signFrameGeo.rotateY(Math.PI / 2);
+  const signFrame = new THREE.Mesh(
+    signFrameGeo,
+    new THREE.MeshStandardMaterial({ color: 0x45494e, roughness: 0.48, metalness: 0.25 }),
+  );
+  signFrame.castShadow = true;
+  signGroup.add(signFrame);
+
+  // Rounded inner display face (leaving ~3.5cm dark grey border)
+  const faceGeo = new THREE.ShapeGeometry(makeRoundedRectShape(1.35, 0.81, 0.095), 16);
+  // Normalize UVs across [0..1] for full crisp logo framing
+  const posAttr = faceGeo.attributes.position;
+  const uvArr = new Float32Array(posAttr.count * 2);
+  for (let i = 0; i < posAttr.count; i++) {
+    uvArr[i * 2] = (posAttr.getX(i) + 0.675) / 1.35;
+    uvArr[i * 2 + 1] = (posAttr.getY(i) + 0.405) / 0.81;
+  }
+  faceGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+
+  const signFaceMat = new THREE.MeshStandardMaterial({
+    map: signFallbackTex,
+    color: 0xffffff,
+    roughness: 0.45,
+  });
+  const faceR = new THREE.Mesh(faceGeo, signFaceMat);
+  faceR.rotation.y = Math.PI / 2;
+  faceR.position.x = 0.06;
+  signGroup.add(faceR);
+
+  const faceL = new THREE.Mesh(faceGeo, signFaceMat);
+  faceL.rotation.y = -Math.PI / 2;
+  faceL.position.x = -0.06;
+  signGroup.add(faceL);
+
+  // Load real official logo PNG asynchronously onto the suspended signboard
+  const texLoader = new THREE.TextureLoader();
+  texLoader.load(
+    '/assets/parrot-inn/logo_parrot_inn.png',
+    (logoTex) => {
+      logoTex.colorSpace = THREE.SRGBColorSpace;
+      logoTex.anisotropy = Math.min(8, maxAniso);
+      signFaceMat.map = logoTex;
+      signFaceMat.needsUpdate = true;
+      textures.push(logoTex);
+      onLogoLoaded?.();
+    },
+    undefined,
+    () => {
+      // Keep clean procedural fallback sign if asset fails
+    },
+  );
+
+  // Mounted flat on exterior LEFT side of main entrance wall (facing -X), shifted ~15cm right from corner;
+  // top edge aligned flush with top of entrance door frame (y = 2.21; center y = 1.758)
+  signGroup.position.set(-halfW - t - 0.058, 1.758, -1.30);
+  tagInteractive(signGroup, 'obj-01-sign');
+  root.add(signGroup);
+  interactables.push(signGroup);
+
+  // --- EXTERIOR ROAD + OBJECT 05: 汽車 (Unified 10 cm road slab flush with floor slabs) ---
+  const roadX = 6.23;
+  const roadEdgeMat = new THREE.MeshStandardMaterial({ color: 0x484b4f, roughness: 0.9 });
+  const roadTopMat = new THREE.MeshStandardMaterial({ map: roadTex, color: 0xffffff, roughness: 0.9 });
+  const roadMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(2.75, floorThickness, depth),
+    [roadEdgeMat, roadEdgeMat, roadTopMat, roadEdgeMat, roadEdgeMat, roadEdgeMat],
+  );
+  roadMesh.position.set(roadX, floorCenterY, 0);
+  roadMesh.receiveShadow = true;
+  root.add(roadMesh);
+
+  const { carGroup, wheels } = createShuttleCar(shadowTex);
+  carGroup.position.set(roadX, floorTopY + 0.008, 0.0);
+  tagInteractive(carGroup, 'obj-05-car');
+  root.add(carGroup);
+  interactables.push(carGroup);
+
+  // --- OBJECT 04: 移動中的人物 (O-corridor + balcony via north side door + exterior dog porch via main entrance) ---
+  const porchWalkX = -halfW - t - porchW / 2;
+  const maleRig = createChibiStaff('male', shadowTex, [
+    new THREE.Vector3(-3.35, floorTopY, 1.22),          // South corridor west
+    new THREE.Vector3(-1.1, floorTopY, 1.22),           // South corridor center
+    new THREE.Vector3(0.95, floorTopY, 1.22),           // South corridor east
+    new THREE.Vector3(0.95, floorTopY, -0.82),          // East wide aisle heading north
+    new THREE.Vector3(2.14, floorTopY, -0.85),          // Through north side-door leaf (closest to sink)
+    new THREE.Vector3(3.15, floorTopY, -0.82),          // Balcony near sink
+    new THREE.Vector3(3.85, floorTopY, -0.15),          // Balcony middle-right open zone
+    new THREE.Vector3(3.55, floorTopY, 1.05),           // Balcony south-right open zone
+    new THREE.Vector3(2.95, floorTopY, -0.25),          // Balcony inner loop back
+    new THREE.Vector3(2.14, floorTopY, -0.85),          // Exit north side-door leaf
+    new THREE.Vector3(0.92, floorTopY, -1.08),          // North corridor east
+    new THREE.Vector3(-1.45, floorTopY, -1.08),         // North corridor center
+    new THREE.Vector3(-3.55, floorTopY, -1.02),         // North corridor west
+    new THREE.Vector3(-3.72, floorTopY, 1.48),          // West aisle toward main entrance
+    new THREE.Vector3(porchWalkX, floorTopY, 1.48),     // Step outside main entrance onto dog porch
+    new THREE.Vector3(porchWalkX - 0.12, floorTopY, -0.85), // Stroll north along exterior porch
+    new THREE.Vector3(porchWalkX + 0.15, floorTopY, 1.48),  // Return to main entrance doorway
+    new THREE.Vector3(-3.72, floorTopY, 1.48),          // Enter back inside boarding room
+  ]);
+  const femaleRig = createChibiStaff('female', shadowTex, [
+    new THREE.Vector3(-1.85, floorTopY, -1.02),         // North corridor mid-west
+    new THREE.Vector3(-3.55, floorTopY, -0.85),         // West aisle top
+    new THREE.Vector3(-3.55, floorTopY, 1.48),          // West aisle near main entrance
+    new THREE.Vector3(porchWalkX, floorTopY, 1.48),     // Step outside main entrance onto dog porch
+    new THREE.Vector3(porchWalkX + 0.22, floorTopY, -1.15), // Check exterior porch north
+    new THREE.Vector3(porchWalkX - 0.2, floorTopY, 0.65),   // Exterior porch south-west
+    new THREE.Vector3(porchWalkX, floorTopY, 1.48),     // Back to main entrance
+    new THREE.Vector3(-3.55, floorTopY, 1.48),          // Enter back inside
+    new THREE.Vector3(-0.35, floorTopY, 1.12),          // South corridor mid-east
+    new THREE.Vector3(0.85, floorTopY, 0.45),           // East wide aisle beside island
+    new THREE.Vector3(0.85, floorTopY, -0.92),          // East wide aisle near north door
+    new THREE.Vector3(2.14, floorTopY, -0.85),          // Enter balcony via north side-door leaf
+    new THREE.Vector3(3.65, floorTopY, -0.55),          // Balcony sink-right open zone
+    new THREE.Vector3(3.88, floorTopY, 0.85),           // Balcony play area east
+    new THREE.Vector3(3.15, floorTopY, 0.72),           // Balcony inner side
+    new THREE.Vector3(2.14, floorTopY, -0.85),          // Exit via north side-door leaf
+    new THREE.Vector3(0.72, floorTopY, -1.05),          // North corridor east
+  ]);
+  const staffCluster = new THREE.Group();
+  staffCluster.add(maleRig.group, femaleRig.group);
+  tagInteractive(staffCluster, 'obj-04-staff');
+  root.add(staffCluster);
+  interactables.push(staffCluster);
+
+  // --- HOTSPOT ANCHORS (DOM overlay buttons project from these 3D points) ---
+  for (const cfg of INTERACTIVE_OBJECTS) {
+    const anchor = new THREE.Object3D();
+    if (cfg.id === 'obj-05-car') {
+      anchor.position.set(0, 1.48, 0);
+      carGroup.add(anchor);
+    } else if (cfg.id === 'obj-04-staff') {
+      anchor.position.set(0, 1.55, 0);
+      maleRig.group.add(anchor);
+    } else {
+      anchor.position.set(cfg.scenePosition[0], cfg.scenePosition[1], cfg.scenePosition[2]);
+      root.add(anchor);
+    }
+    hotspotAnchors.set(cfg.id, anchor);
+  }
+
+  // --- EXTERIOR FRONT PORCH (1.5x width, exact same 10 cm height & thickness as boarding room floor, zero tier/step) ---
+  const porchX = -halfW - porchSpanW / 2;
+  const porchSlab = new THREE.Mesh(
+    new THREE.BoxGeometry(porchSpanW, floorThickness, depth),
+    new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.88, metalness: 0.04 }),
+  );
+  porchSlab.position.set(porchX, floorCenterY, 0);
+  porchSlab.receiveShadow = true;
+  root.add(porchSlab);
+
+  // Smooth, rounded Q-style 3D dogs (capsule body/legs/ears & spherical head/snout/cheeks, strictly on exterior porch)
+  const createPetDog = (
+    variant: 'black' | 'shiba',
+    waypoints: THREE.Vector3[],
+  ): DogRig => {
+    const group = new THREE.Group();
+    const isBlack = variant === 'black';
+    const coatMat = new THREE.MeshStandardMaterial({
+      color: isBlack ? 0x222326 : 0xc99559,
+      roughness: 0.9,
+    });
+    const snoutMat = new THREE.MeshStandardMaterial({
+      color: isBlack ? 0x5c5b59 : 0xf2e8d7,
+      roughness: 0.9,
+    });
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: isBlack ? 0x7c2d2d : 0x4e5942,
+      roughness: 0.65,
+    });
+    const tagMat = new THREE.MeshStandardMaterial({
+      color: 0xd0d4d8,
+      metalness: 0.75,
+      roughness: 0.3,
+    });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.4 });
+
+    addContactShadow(group, shadowTex, 0.42, 0.62, 0.005);
+
+    // Smooth capsule torso (no boxy edges)
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.112, 0.19, 8, 14), coatMat);
+    body.rotation.x = Math.PI / 2;
+    body.scale.set(1.06, 1.0, 0.96);
+    body.position.set(0, 0.23, 0);
+    body.castShadow = true;
+    group.add(body);
+
+    // Fluffy rounded chest ruff (black dog fuller ruff; Shiba cream chest)
+    const chest = new THREE.Mesh(
+      new THREE.SphereGeometry(isBlack ? 0.138 : 0.12, 14, 12),
+      isBlack ? coatMat : snoutMat,
+    );
+    chest.position.set(0, 0.232, 0.125);
+    chest.scale.set(0.95, 0.92, 0.88);
+    chest.castShadow = true;
+    group.add(chest);
+
+    // Explicit rounded neck bridging chest to head so collar sits snugly around the neck
+    const neckTilt = 0.42;
+    const neckRadius = isBlack ? 0.084 : 0.074;
+    const neck = new THREE.Mesh(
+      new THREE.CylinderGeometry(neckRadius * 0.94, neckRadius * 1.05, 0.135, 14),
+      coatMat,
+    );
+    neck.position.set(0, 0.325, 0.175);
+    neck.rotation.x = neckTilt;
+    neck.castShadow = true;
+    group.add(neck);
+
+    // Collar + attached medal tag aligned perpendicular to the neck axis
+    const collarR = neckRadius + 0.008;
+    const collarGroup = new THREE.Group();
+    collarGroup.position.set(0, 0.328, 0.178);
+    collarGroup.rotation.x = neckTilt;
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(collarR, 0.02, 10, 18), collarMat);
+    collar.rotation.x = Math.PI / 2;
+    collarGroup.add(collar);
+
+    const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 12), tagMat);
+    tag.rotation.x = Math.PI / 2;
+    tag.position.set(0, -0.022, collarR + 0.02);
+    collarGroup.add(tag);
+    group.add(collarGroup);
+
+    // Smooth rounded head + puffy cheeks seated cleanly on top of neck
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.108, 16, 14), coatMat);
+    head.scale.set(1.02, 0.95, 1.02);
+    head.position.set(0, 0.41, 0.22);
+    head.castShadow = true;
+    group.add(head);
+
+    // Rounded muzzle / snout (cream cheeks for Shiba; soft charcoal for black dog)
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), snoutMat);
+    snout.scale.set(0.96, 0.78, 1.15);
+    snout.position.set(0, 0.375, 0.32);
+    group.add(snout);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), noseMat);
+    nose.scale.set(1.1, 0.85, 0.9);
+    nose.position.set(0, 0.392, 0.377);
+    group.add(nose);
+
+    // Eyes
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), noseMat);
+      eye.position.set(sx * 0.052, 0.435, 0.31);
+      group.add(eye);
+    }
+
+    // Softly rounded ears: rounded floppy capsules for black dog, rounded triangular cones for Shiba Inu
+    for (const sx of [-1, 1]) {
+      if (isBlack) {
+        const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.055, 6, 10), coatMat);
+        ear.position.set(sx * 0.1, 0.4, 0.205);
+        ear.rotation.z = sx * 0.32;
+        ear.rotation.x = 0.15;
+        group.add(ear);
+      } else {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 12), coatMat);
+        ear.position.set(sx * 0.068, 0.505, 0.2);
+        ear.rotation.z = -sx * 0.2;
+        group.add(ear);
+      }
+    }
+
+    // Smooth curved rounded tail
+    const tail = new THREE.Mesh(
+      new THREE.CapsuleGeometry(isBlack ? 0.028 : 0.026, 0.13, 6, 10),
+      coatMat,
+    );
+    tail.position.set(0, 0.33, -0.21);
+    tail.rotation.x = isBlack ? -0.68 : -1.05;
+    group.add(tail);
+
+    // 4 Smooth rounded capsule legs + round paws
+    const legs: THREE.Mesh[] = [];
+    const legOffsets: [number, number][] = [
+      [-0.072, 0.125],
+      [0.072, 0.125],
+      [-0.072, -0.125],
+      [0.072, -0.125],
+    ];
+    for (const [lx, lz] of legOffsets) {
+      const legMat = isBlack ? coatMat : snoutMat;
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.09, 6, 10), legMat);
+      leg.position.set(lx, 0.082, lz);
+      leg.castShadow = true;
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), legMat);
+      paw.scale.set(1, 0.72, 1.2);
+      paw.position.set(0, -0.056, 0.012);
+      leg.add(paw);
+      group.add(leg);
+      legs.push(leg);
+    }
+
+    // Black dog is 1.5x the size of the yellow/Shiba dog (feet remain grounded at local y=0)
+    if (isBlack) {
+      group.scale.setScalar(1.5);
+    }
+
+    group.position.copy(waypoints[0]);
+    root.add(group);
+    return {
+      group,
+      tail,
+      legs,
+      waypoints,
+      segmentIndex: 0,
+      segmentT: 0,
+      speed: isBlack ? 0.42 : 0.52,
+      bobOffset: isBlack ? 0 : Math.PI * 0.7,
+      pauseTimer: 0,
+      yieldTimer: 0,
+      direction: 1,
+    };
+  };
+
+  // Both dogs confined strictly to the widened exterior front porch (never enter boarding room)
+  const porchCenterX = -halfW - t - porchW / 2;
+  const blackDog = createPetDog('black', [
+    new THREE.Vector3(porchCenterX - 0.34, floorTopY, 1.45),
+    new THREE.Vector3(porchCenterX + 0.24, floorTopY, 0.25),
+    new THREE.Vector3(porchCenterX - 0.3, floorTopY, -1.25),
+    new THREE.Vector3(porchCenterX + 0.24, floorTopY, -1.75),
+    new THREE.Vector3(porchCenterX + 0.2, floorTopY, 0.85),
+  ]);
+  const shibaDog = createPetDog('shiba', [
+    new THREE.Vector3(porchCenterX + 0.32, floorTopY, -1.05),
+    new THREE.Vector3(porchCenterX - 0.36, floorTopY, -0.1),
+    new THREE.Vector3(porchCenterX + 0.28, floorTopY, 1.65),
+    new THREE.Vector3(porchCenterX - 0.28, floorTopY, 1.15),
+    new THREE.Vector3(porchCenterX - 0.34, floorTopY, -1.65),
+  ]);
+
+  return {
+    root,
+    interactables,
+    hotspotAnchors,
+    carGroup,
+    carState: {
+      z: 0,
+      dir: 1,
+      minZ: -1.15,
+      maxZ: 1.15,
+      speed: 1.15,
+      halfTrips: 0,
+      parkTimer: 0,
+      wheels,
+    },
+    staffRigs: [maleRig, femaleRig],
+    dogRigs: [blackDog, shibaDog],
+    update: (dt: number, elapsedSec: number, cameraQuaternion?: THREE.Quaternion) => {
+      // Gentle fan blade spin (both north window exhaust fans & ceiling circular circulation fans)
+      for (const rotor of fanRotors) {
+        rotor.rotation.z -= dt * 2.8;
+      }
+
+      // Livelier curly exterior airflow ribbons emerging outside exhaust fans (-Z)
+      for (const w of windWisps) {
+        w.phase = (w.phase + dt * w.speed) % 1;
+        const p = w.phase;
+        w.mesh.position.set(
+          w.baseX + Math.sin(p * Math.PI * 3 + elapsedSec * 2.2) * w.swayAmpX,
+          w.baseY + p * w.riseY + Math.sin(p * Math.PI * 2.5 + elapsedSec * 1.8) * w.swayAmpY,
+          w.baseZ - p * w.travelDist,
+        );
+        w.mesh.rotation.z += dt * w.rollSpeed;
+        const grow = 0.78 + 0.38 * Math.sin(p * Math.PI);
+        w.mesh.scale.set(grow, grow, 0.85 + p * 0.45);
+        w.mat.opacity = Math.sin(p * Math.PI) * w.maxOpacity;
+      }
+
+      // Larger Q-version musical notes fanning out across farther directions, never dropping below horizontal
+      for (const n of floatingNotes) {
+        n.age = (n.age + dt) % NOTE_LIFESPAN;
+        const u = n.age / NOTE_LIFESPAN;
+        const waveY = Math.abs(Math.sin(u * Math.PI * 1.6 + n.phase)) * 0.032;
+        const posY = Math.max(
+          noteEmitterOrigin.y,
+          noteEmitterOrigin.y + n.riseY * u + waveY,
+        );
+        n.mesh.position.set(
+          noteEmitterOrigin.x + n.driftX * u + Math.sin(u * Math.PI * 2.0 + n.phase) * 0.055,
+          posY,
+          noteEmitterOrigin.z + n.driftZ * u,
+        );
+        const fadeIn = u < 0.14 ? u / 0.14 : 1;
+        const fadeOut = u > 0.58 ? 1 - (u - 0.58) / 0.42 : 1;
+        n.mat.opacity = Math.max(0, Math.min(1, fadeIn * fadeOut)) * 0.94;
+        const s = 0.76 + 0.38 * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.5);
+        n.mesh.scale.setScalar(s);
+        if (cameraQuaternion) {
+          n.mesh.quaternion.copy(cameraQuaternion);
+        }
+        n.mesh.rotateZ(Math.sin(u * Math.PI * 2.0 + n.phase) * 0.16);
+      }
+    },
+    dispose: () => {
+      textures.forEach((t) => t.dispose());
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).geometry) {
+          (obj as THREE.Mesh).geometry.dispose();
+        }
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) {
+          mat.forEach((m) => m.dispose());
+        } else if (mat) {
+          mat.dispose();
+        }
+      });
+    },
+  };
+}

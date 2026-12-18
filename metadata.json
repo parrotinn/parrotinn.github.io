@@ -1,0 +1,6 @@
+{
+  "name": "鸚鵡客棧 Parrot Inn",
+  "description": "鸚鵡客棧 Parrot Inn 官方網站 — 互動式單層樓 3D 空間導覽與品牌住宿體驗",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
