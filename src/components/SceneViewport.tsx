@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -18,6 +19,10 @@ const _proj = new THREE.Vector3();
 const _targetCamPos = new THREE.Vector3();
 const _targetLookAt = new THREE.Vector3();
 const _actorPos = new THREE.Vector3();
+const _clampDelta = new THREE.Vector3();
+
+// 鏡頭可平移的合理範圍（鏡頭注視點的 X／Z 範圍，涵蓋室內、陽台與門口道路）
+const PAN_LIMIT = { minX: -6.2, maxX: 7.2, minZ: -3.6, maxZ: 3.8 };
 
 function detectSoftwareGl(): boolean {
   try {
@@ -46,6 +51,7 @@ export function SceneViewport({
   const onReadyRef = useRef(onSceneReady);
   const onErrorRef = useRef(onWebglError);
   const transitionActiveRef = useRef(false);
+  const resetViewRef = useRef<() => void>(() => {});
   const [hoveredId, setHoveredId] = useState<InteractiveObjectId | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -114,16 +120,44 @@ export function SceneViewport({
     const camera = new THREE.PerspectiveCamera(42, initW / Math.max(1, initH), 0.1, 80);
     camera.position.set(...OVERVIEW_CAMERA.position);
 
-    // OrbitControls — free in overview, locked in focus mode per PRD
+    // 鏡頭操作（鳥瞰總覽模式）：
+    // - 一般左鍵拖曳／手機單指拖曳：只平移畫面，俯視角度與水平角度保持固定
+    // - 滾輪／手機雙指捏合：縮放
+    // - Command ⌘（Windows 為 Ctrl）＋左鍵拖曳、手機雙指移動：改變視角
+    //   （上下＝俯視角度 Tilt、左右＝水平旋轉 Rotate）
+    //   OrbitControls 在左鍵設為 PAN 時，按住 ⌘／Ctrl 拖曳會改為旋轉，放開後下一次拖曳即恢復平移。
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...OVERVIEW_CAMERA.target);
     controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.06;
-    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.dampingFactor = 0.08;
+    controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: null };
+    controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    controls.screenSpacePanning = false; // 沿地面平移，鏡頭高度不變
+    controls.enableRotate = true;
+    controls.maxPolarAngle = Math.PI * 0.45;
     controls.minPolarAngle = 0.15;
     controls.minDistance = 4.2;
-    controls.maxDistance = 24;
+    controls.maxDistance = 22;
     controls.update();
+
+    // 「重置視角」：平滑回到最初的鏡頭位置、俯視角度與縮放比例
+    resetViewRef.current = () => {
+      if (!selectedIdRef.current) transitionActiveRef.current = true;
+    };
+
+    // 平移範圍限制：注視點超出範圍時，把鏡頭與注視點一起推回（不改變角度與距離）
+    const clampPan = () => {
+      const t = controls.target;
+      _clampDelta.set(
+        THREE.MathUtils.clamp(t.x, PAN_LIMIT.minX, PAN_LIMIT.maxX) - t.x,
+        0,
+        THREE.MathUtils.clamp(t.z, PAN_LIMIT.minZ, PAN_LIMIT.maxZ) - t.z,
+      );
+      if (_clampDelta.lengthSq() > 0) {
+        t.add(_clampDelta);
+        camera.position.add(_clampDelta);
+      }
+    };
 
     controls.addEventListener('start', () => {
       if (!selectedIdRef.current) {
@@ -570,6 +604,7 @@ export function SceneViewport({
       }
 
       controls.update();
+      if (!activeId) clampPan();
       built.update(dt, elapsedSec, camera.quaternion);
       renderer.render(scene, camera);
       const cw = container?.clientWidth || initW;
@@ -596,6 +631,7 @@ export function SceneViewport({
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       controls.dispose();
+      resetViewRef.current = () => {};
       built.dispose();
       envRT?.dispose();
       renderer.dispose();
@@ -629,6 +665,19 @@ export function SceneViewport({
         ref={mountRef}
         className={`h-full w-full ${selectedObjectId ? 'pointer-events-none' : ''}`}
       />
+
+      {/* 重置視角按鈕（僅在總覽模式顯示） */}
+      {!selectedObjectId && (
+        <button
+          type="button"
+          onClick={() => resetViewRef.current()}
+          aria-label="重置視角"
+          className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 px-3.5 py-2 text-xs font-semibold text-[#28221B] shadow-md transition-colors hover:border-[#B84A2A] hover:bg-[#B84A2A] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B84A2A]"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          重置視角
+        </button>
+      )}
 
       {/* Crisp DOM Hotspot Pins projected from exact 3D anchors */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">

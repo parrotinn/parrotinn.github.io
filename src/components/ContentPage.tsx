@@ -104,19 +104,24 @@ const CAGE_SHOP_ZONES = [
 function MediaCard({
   asset,
   className = '',
+  imgClassName = 'max-h-[70vh]',
 }: {
   asset: MediaAsset;
   className?: string;
+  imgClassName?: string;
 }) {
   if (!asset.url) return null;
   return (
     <figure
       className={`overflow-hidden rounded-2xl border border-[#28221B]/10 bg-white ${className}`}
     >
+      {/* 照片已事先依版面比例裁切，這裡等比例縮放填滿卡片；
+          有文字的圖不限高度，讓字盡量放大好閱讀 */}
       <img
         src={asset.url}
         alt={asset.alt}
-        className="block h-auto w-full"
+        loading="lazy"
+        className={`block h-auto w-full object-contain ${asset.hasText ? '' : imgClassName}`}
         referrerPolicy="no-referrer"
       />
     </figure>
@@ -301,7 +306,7 @@ export function ContentPage({
       {/* Main Intro: Balanced layout minimizing whitespace without cropping any image */}
       {(hasMedia || hasParagraphs) && (
         <div className="mb-6 space-y-4">
-          {blockMedia.length === 1 && hasParagraphs ? (
+          {blockMedia.length === 1 && hasParagraphs && !blockMedia[0].hasText ? (
             <div
               className={`grid gap-5 md:grid-cols-12 ${
                 block.id === 'cb-cny-adjustment' ? 'items-start' : 'items-center'
@@ -323,7 +328,9 @@ export function ContentPage({
                     block.id === 'cb-business-info'
                       ? 'grid items-center gap-4 sm:grid-cols-12'
                       : blockMedia.length === 1
-                        ? 'max-w-xl'
+                        ? blockMedia[0].hasText
+                          ? 'mx-auto max-w-3xl'
+                          : 'max-w-xl'
                         : blockMedia.length === 2
                           ? 'grid items-center gap-4 sm:grid-cols-2'
                           : 'grid items-center gap-4 sm:grid-cols-2 lg:grid-cols-3'
@@ -332,12 +339,12 @@ export function ContentPage({
                   {blockMedia.map((item, idx) => {
                     const businessSpan =
                       block.id === 'cb-business-info'
-                        ? idx === 0
-                          ? 'sm:col-span-3'
-                          : idx === 1
-                            ? 'sm:col-span-5'
-                            : 'sm:col-span-4'
-                        : '';
+                        ? item.hasText
+                          ? 'sm:col-span-12'
+                          : 'sm:col-span-6'
+                        : item.hasText && blockMedia.length > 1
+                          ? 'sm:col-span-full'
+                          : '';
                     return (
                       <MediaCard
                         key={item.id}
@@ -399,7 +406,7 @@ export function ContentPage({
             </div>
             <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
             {mediaMap.get('schedule-chart')?.url && (
-              <div className="max-w-xs pt-2">
+              <div className="max-w-md pt-2">
                 <MediaCard asset={mediaMap.get('schedule-chart')!} />
               </div>
             )}
@@ -465,7 +472,7 @@ export function ContentPage({
                     key={item.id}
                     asset={item}
                     className={
-                      item.id === 'pricing-poster' ? 'sm:col-span-5' : 'sm:col-span-7'
+                      item.id === 'pricing-poster' ? 'sm:col-span-7' : 'sm:col-span-5'
                     }
                   />
                 ))}
@@ -754,7 +761,11 @@ export function ContentPage({
                                 {faqMedia
                                   .filter((item) => item.url)
                                   .map((item) => (
-                                    <MediaCard key={item.id} asset={item} />
+                                    <MediaCard
+                                      key={item.id}
+                                      asset={item}
+                                      className={item.hasText ? 'sm:col-span-full' : ''}
+                                    />
                                   ))}
                               </div>
                             )}
@@ -1048,6 +1059,7 @@ export function ContentPage({
                         <MediaCard
                           asset={media}
                           className="rounded-none border-0 border-b border-[#28221B]/10"
+                          imgClassName="max-h-80"
                         />
                       )}
                       <div className="space-y-1.5 p-4">
@@ -1136,11 +1148,15 @@ export function ContentPage({
                 }`}
               >
                 {proof?.url && (
-                  <div className="sm:col-span-5">
+                  <div className={proof.hasText ? 'sm:col-span-7' : 'sm:col-span-5'}>
                     <MediaCard asset={proof} />
                   </div>
                 )}
-                <div className={`flex flex-col justify-center ${proof?.url ? 'sm:col-span-7' : ''}`}>
+                <div
+                  className={`flex flex-col justify-center ${
+                    proof?.url ? (proof.hasText ? 'sm:col-span-5' : 'sm:col-span-7') : ''
+                  }`}
+                >
                   <p className="text-xs text-[#7D7161]">{don.date}</p>
                   <h3 className="mt-1 text-base font-bold text-[#28221B]">
                     {don.organization}

@@ -53,6 +53,7 @@ export interface MediaAsset {
   url: string | null; // null shows clean placeholder: 在後台可以直接更新成實際的照片
   alt: string;
   caption?: string;
+  hasText?: boolean; // 圖片上有文字：顯示時放大，方便閱讀
 }
 
 export interface ContentBlock {

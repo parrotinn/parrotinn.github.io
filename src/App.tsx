@@ -17,10 +17,23 @@ import type {
 } from './types/inn';
 import { getCircularObjectIndex } from './utils/pricing';
 
-const STORAGE_KEY = 'parrot_inn_data_store_v10';
+const STORAGE_KEY = 'parrot_inn_data_store_v11';
+const STORAGE_VERSION_KEY = 'parrot_inn_data_store_version';
+
+// 程式內建資料（initialData.ts）的指紋。內建資料一改，指紋就會變，
+// 瀏覽器裡存的舊資料會自動作廢，改用新的內建資料，避免新內容被舊快取蓋掉。
+function fingerprint(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+const DATA_VERSION = fingerprint(JSON.stringify(INITIAL_DATA_STORE));
 
 function loadInitialStore(): InnDataStore {
   try {
+    if (window.localStorage.getItem(STORAGE_VERSION_KEY) !== DATA_VERSION) {
+      return INITIAL_DATA_STORE;
+    }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_DATA_STORE;
     const parsed = JSON.parse(raw) as Partial<InnDataStore>;
@@ -64,6 +77,9 @@ function loadInitialStore(): InnDataStore {
 
 export default function App() {
   const [dataStore, setDataStore] = useState<InnDataStore>(loadInitialStore);
+  // 記住「這份畫面資料是從哪一版內建資料來的」。開發時熱更新會保留舊畫面狀態，
+  // 用載入當下的版本存檔，下次重新整理就能認出它是舊的。
+  const [loadedDataVersion] = useState(DATA_VERSION);
   const [selectedObjectId, setSelectedObjectId] =
     useState<InteractiveObjectId | null>(null);
   const [activeRoute, setActiveRoute] = useState<{
@@ -77,10 +93,11 @@ export default function App() {
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(dataStore));
+      window.localStorage.setItem(STORAGE_VERSION_KEY, loadedDataVersion);
     } catch {
       // Ignore storage quota issues
     }
-  }, [dataStore]);
+  }, [dataStore, loadedDataVersion]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -214,7 +231,12 @@ export default function App() {
 
         {!isViewingPage && (
           <div className="pointer-events-none fixed bottom-4 left-4 z-20 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-[11px] font-medium text-[#5A4F42] shadow-sm">
-            拖曳旋轉・滾輪縮放・點擊模型物件或右上選單瀏覽介紹
+            <span className="hidden [@media(pointer:fine)]:inline">
+              拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點擊模型物件或右上選單瀏覽介紹
+            </span>
+            <span className="[@media(pointer:fine)]:hidden">
+              單指平移・雙指旋轉視角與縮放・點擊模型物件或右上選單瀏覽介紹
+            </span>
           </div>
         )}
       </main>
