@@ -2,236 +2,284 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDaysToIsoDate,
-  calculateTieredBoarding,
+  calculateQuote,
   classifySwipeGesture,
+  countNights,
+  formatQuoteText,
   getCircularObjectIndex,
-  getStayNightDates,
   roundToNearestTen,
+  stayTierPct,
+  type QuoteInput,
+  type QuoteSuccess,
 } from './pricing';
-import type {
-  BirdPriceTier,
-  CnyConfig,
-  CustomServiceOption,
-  PromotionConfig,
-  TaskDiscountOption,
-} from '../types/inn';
+import { SPECIES_GROUPS } from './quoteData';
 
-const tiers: BirdPriceTier[] = [
-  { id: 'tier-300', label: '價位 A（300 元／晚）', nightlyRate: 300, description: '', internalSpeciesMapping: [] },
-  { id: 'tier-350', label: '價位 B（350 元／晚）', nightlyRate: 350, description: '', internalSpeciesMapping: [] },
-  { id: 'tier-450', label: '價位 C（450 元／晚）', nightlyRate: 450, description: '', internalSpeciesMapping: [] },
-  { id: 'tier-550', label: '價位 D（550 元／晚）', nightlyRate: 550, description: '', internalSpeciesMapping: [] },
-];
+function ok(input: QuoteInput): QuoteSuccess {
+  const r = calculateQuote(input);
+  if (!r.ok) throw new Error(`expected success, got error: ${r.error}`);
+  return r;
+}
 
-const tasks: TaskDiscountOption[] = [
-  { id: 't1', label: '任務一', description: '', percentOff: 5, active: true },
-  { id: 't2', label: '任務二', description: '', percentOff: 5, active: true },
-  { id: 't3', label: '任務三', description: '', percentOff: 5, active: true },
-  { id: 't4', label: '任務四', description: '', percentOff: 5, active: true },
-  { id: 't5', label: '任務五', description: '', percentOff: 5, active: true },
-];
+// 以下預期值皆以 python3 鸚鵡計算機/calc.py 實際執行結果交叉比對
 
-const services: CustomServiceOption[] = [
-  {
-    id: 'svc-day',
-    name: '加溫燈租借',
-    category: '加價客製化',
-    price: 30,
-    unit: 'per_unit_day',
-    unitLabel: '每台每日',
-    description: '',
-    active: true,
-  },
-  {
-    id: 'svc-cage',
-    name: '消毒加強',
-    category: '加價客製化',
-    price: 80,
-    unit: 'per_cage_time',
-    unitLabel: '每籠每次',
-    description: '',
-    active: true,
-  },
-  {
-    id: 'svc-bird',
-    name: '剪趾／修喙',
-    category: '加價客製化',
-    price: 100,
-    unit: 'per_bird_time',
-    unitLabel: '每隻每次',
-    description: '',
-    active: true,
-  },
-];
+test('SKILL.md example: 7 nights + 2 tasks, same-cage equal pair ×0.75', () => {
+  const input: QuoteInput = {
+    checkin: '2026-12-24',
+    checkout: '2026-12-31',
+    tasks: 2,
+    birds: [
+      { name: '灰鸚鵡', price: 450 },
+      { name: '小太陽', price: 350, cage: 'A' },
+      { name: '小太陽', price: 350, cage: 'A' },
+    ],
+  };
+  const r = ok(input);
+  assert.equal(r.nights, 7);
+  assert.equal(r.fullFormula, '450*(31-24)*0.85+350*2*(31-24)*0.75=6,352.5');
+  assert.equal(r.listPrice, 8050);
+  assert.equal(r.discount, 1700);
+  assert.equal(r.final, 6350);
 
-const cnyConfig: CnyConfig = {
-  year: 2027,
-  peakSurchargeStart: '2027-02-05',
-  peakSurchargeEnd: '2027-02-09',
-  peakSurchargePerBirdNight: 50,
-  eligibleCheckInStart: '2027-02-04',
-  eligibleCheckOutEnd: '2027-02-10',
-  earlyBirdDeadline: '2027-01-04',
-  earlyBirdPercentOff: 5,
-};
-
-const promoConfig: PromotionConfig = {
-  generalLengthTiers: [
-    { minNights: 7, percentOff: 5, label: '滿 7 晚 95 折' },
-    { minNights: 14, percentOff: 10, label: '滿 14 晚 9 折' },
-    { minNights: 28, percentOff: 15, label: '滿 28 晚 85 折' },
-  ],
-  cnyLengthTiers: [
-    { minNights: 8, percentOff: 5, label: '滿 8 晚 95 折' },
-    { minNights: 14, percentOff: 10, label: '滿 14 晚 9 折' },
-    { minNights: 28, percentOff: 15, label: '滿 28 晚 85 折' },
-  ],
-  separateCageGroupSize: 3,
-  separateCagePercentOff: 5,
-  maxDiscountPercentCap: 25,
-};
-
-test('same-day check-in and check-out strictly counts as 1 night', () => {
-  const nights = getStayNightDates('2026-12-20', '2026-12-20');
-  assert.deepEqual(nights, ['2026-12-20']);
+  const text = formatQuoteText(input, r, {
+    customer: { name: '劉先生', phone: '0936-991-996', area: '桃園市桃園區', reason: '出國出差' },
+    taskLabels: ['臉書打卡95折', '臉書分享貼文95折'],
+  });
+  assert.equal(
+    text,
+    [
+      '【鸚鵡客棧 Parrot Inn 住宿報價明細】',
+      '顧客姓名：劉先生',
+      '顧客電話：0936991996',
+      '居住地區：桃園市桃園區',
+      '住宿原因：出國出差',
+      '---',
+      '住宿時間：12/24-12/31（共 7 晚）',
+      '鳥寶品種及數量：灰鸚鵡450*1、小太陽350*2（同籠）',
+      '---',
+      '條件優惠：住宿滿7天95折、同籠第二隻半價（小太陽第二隻半價）',
+      '活動優惠：臉書打卡95折、臉書分享貼文95折',
+      '優惠條件：除兩隻小太陽合併75折外，其他鸚鵡享有85折優惠（優惠採用加法計算）',
+      '---',
+      '450*(31-24)*0.85+350*2*(31-24)*0.75=6,352.5',
+      '四捨五入後住宿費用為6350元',
+      '---',
+      '住宿原價：8050',
+      '優惠折抵：1700',
+      '最終金額：6350',
+      '（實際金額與活動優惠以官方確認為準）',
+    ].join('\n'),
+  );
 });
 
-test('addDaysToIsoDate handles month and year boundaries', () => {
+test('blank customer fields become 未填入', () => {
+  const input: QuoteInput = { checkin: '2026-12-01', checkout: '2026-12-02', birds: [{ name: '玄鳳', price: 350 }] };
+  const text = formatQuoteText(input, ok(input));
+  assert.match(text, /顧客姓名：未填入\n顧客電話：未填入\n居住地區：未填入\n住宿原因：未填入/);
+});
+
+test('nights: same day = 1 night; checkout before checkin is an error', () => {
+  assert.equal(countNights('2026-12-20', '2026-12-20'), 1);
+  assert.equal(countNights('2026-12-30', '2027-01-02'), 3);
+  const r = ok({ checkin: '2026-12-20', checkout: '2026-12-20', tasks: 5, birds: [{ name: '鴨子', price: 550 }] });
+  assert.equal(r.fullFormula, '550*(21-20)*0.75=412.5'); // 5 tasks = 25%, capped
+  assert.equal(r.final, 410);
+  const bad = calculateQuote({ checkin: '2026-12-24', checkout: '2026-12-20', birds: [{ name: '玄鳳', price: 350 }] });
+  assert.deepEqual(bad, { ok: false, error: '檢測到錯誤，離宿日早於入住日。' });
+});
+
+test('stay tiers: normal 7/14/28, CNY 8/14/28', () => {
+  assert.equal(stayTierPct(6, false), 0);
+  assert.equal(stayTierPct(7, false), 5);
+  assert.equal(stayTierPct(7, true), 0);
+  assert.equal(stayTierPct(8, true), 5);
+  assert.equal(stayTierPct(14, false), 10);
+  assert.equal(stayTierPct(28, true), 15);
+});
+
+test('same-cage odd bird pays full price; cheapest of pair half price', () => {
+  const r = ok({
+    checkin: '2026-11-03',
+    checkout: '2026-11-12',
+    tasks: 1,
+    birds: [
+      { name: '玄鳳', price: 350, cage: 'A' },
+      { name: '灰鸚鵡', price: 450, cage: 'A' },
+      { name: '虎皮', price: 300, cage: 'A' },
+      { name: '金剛', price: 550 },
+    ],
+  });
+  assert.equal(r.fullFormula, '350*(12-3)+450*(12-3)+300*(12-3)*0.5+550*(12-3)*0.9=13,005');
+  assert.equal(r.final, 13010);
+  assert.equal(r.listPrice, 14850);
+  assert.equal(r.roles[0].kind, 'pair-full');
+  assert.equal(r.roles[1].kind, 'odd'); // 單數多出來的是排序後最貴的那隻（同 calc.py）
+  assert.equal(r.roles[2].kind, 'pair-half');
+});
+
+test('multi-bird: each full group of 3 separate birds 95折, cheapest remainder excluded; cap 25%', () => {
+  const r = ok({
+    checkin: '2026-11-01',
+    checkout: '2026-11-03',
+    birds: [
+      { name: '太平洋', price: 300 },
+      { name: '灰鸚鵡', price: 450 },
+      { name: '白鳳頭', price: 550 },
+      { name: '玄鳳', price: 350 },
+    ],
+  });
+  assert.deepEqual(
+    r.roles.map((x) => x.discountPct),
+    [0, 5, 5, 5],
+  );
+  const capped = ok({
+    checkin: '2026-10-01',
+    checkout: '2026-10-16',
+    tasks: 3,
+    birds: [
+      { name: '太平洋', price: 300 },
+      { name: '灰鸚鵡', price: 450 },
+      { name: '白鳳頭', price: 550 },
+      { name: '玄鳳', price: 350 },
+      { name: '虎皮', price: 300 },
+    ],
+  });
+  assert.equal(capped.final, 21940);
+  assert.equal(capped.discount, 7310);
+});
+
+test('CNY covering stay: +50 before discount, early bird + CNY tier, same-cage not applied during CNY', () => {
+  const r = ok({
+    checkin: '2027-01-30',
+    checkout: '2027-02-14',
+    tasks: 2,
+    birds: [
+      { name: '小太陽', price: 350, cage: 'A' },
+      { name: '小太陽', price: 350, cage: 'A' },
+      { name: '小太陽', price: 350, cage: 'A' },
+      { name: '灰鸚鵡', price: 450 },
+      { name: '玄鳳', price: 350 },
+      { name: '金剛', price: 550 },
+    ],
+  });
+  assert.equal(r.earlyBirdPct, 5);
+  assert.equal(r.stayTierPct, 10);
+  assert.equal(r.cnyFactorPct, 85);
+  assert.ok(r.fullFormula.includes('400*3*(10-5)*0.85'));
+  assert.equal(r.final, 30350);
+  assert.equal(r.listPrice, 37500);
+});
+
+test('CNY store-cage restrictions return errors; self-cage is exempt and loses early bird', () => {
+  const err = calculateQuote({ checkin: '2027-02-03', checkout: '2027-02-08', birds: [{ name: '玄鳳', price: 350 }] });
+  assert.equal(err.ok, false);
+  assert.match((err as { error: string }).error, /離宿日 2\/8 落在過年店休期間/);
+  const err2 = calculateQuote({ checkin: '2027-02-01', checkout: '2027-02-07', birds: [{ name: '玄鳳', price: 350 }] });
+  assert.equal(err2.ok, false);
+  const err3 = calculateQuote({ checkin: '2027-02-04', checkout: '2027-02-09', birds: [{ name: '玄鳳', price: 350 }] });
+  assert.match((err3 as { error: string }).error, /離宿日/);
+
+  const r = ok({
+    checkin: '2027-02-07',
+    checkout: '2027-02-13',
+    selfCage: true,
+    tasks: 1,
+    birds: [
+      { name: '玄鳳', price: 350 },
+      { name: '戈芬氏', price: 450, cage: 'B' },
+      { name: '玄鳳', price: 350, cage: 'B' },
+    ],
+    manualReception: [{ date: '2027-02-07', fraction: 0.5 }],
+  });
+  assert.equal(r.earlyBirdPct, 0);
+  assert.equal(
+    r.fullFormula,
+    '400*2*(10-7)+500*(10-7)+400*2*0.5+500*0.5+350*(13-10)*0.95+450*(13-10)+350*(13-10)*0.5=7,422.5',
+  );
+  assert.equal(r.final, 7420);
+  assert.equal(r.discount, 580);
+});
+
+test('services never discounted (daily = nights+1) and manual reception at day rate; one final rounding', () => {
+  const r = ok({
+    checkin: '2026-12-23',
+    checkout: '2026-12-29',
+    birds: [{ name: '灰鸚鵡', price: 450 }],
+    services: [
+      { name: '保溫箱調節溫度', unitPrice: 100, count: 1, daily: true },
+      { name: '鋪設尿布墊', unitPrice: 100, count: 2, times: 3 },
+      { name: '多種藥品餵食', unitPrice: 150, count: 1, daily: true },
+      { name: '指甲修剪', unitPrice: 350, count: 1, times: 1 },
+    ],
+    manualReception: [
+      { date: '2026-12-23', fraction: 0.5 },
+      { date: '2026-12-29', fraction: 1 },
+    ],
+  });
+  assert.equal(
+    r.fullFormula,
+    '450*(29-23)+450*0.5+450*1+100*(29-23+1)+100*2*3+150*(29-23+1)+350=6,075',
+  );
+  assert.deepEqual(
+    r.serviceLines.map((s) => `${s.name}：${s.expr}=${s.amount}`),
+    ['保溫箱調節溫度：100*(29-23+1)=700', '鋪設尿布墊：100*2*3=600', '多種藥品餵食：150*(29-23+1)=1050', '指甲修剪：350=350'],
+  );
+  assert.equal(r.final, 6080); // 6075 → 6080（half-up）
+  assert.equal(r.discount, -5);
+});
+
+test('cross-month stay splits formula by month with 該月天數+1', () => {
+  const r = ok({
+    checkin: '2026-12-25',
+    checkout: '2027-01-05',
+    tasks: 1,
+    birds: [
+      { name: '小太陽', price: 350 },
+      { name: '牡丹', price: 300, cage: 'A' },
+      { name: '灰鸚鵡', price: 450, cage: 'A' },
+    ],
+    services: [{ name: '單一藥品餵食', unitPrice: 100, count: 2, daily: true }],
+  });
+  assert.equal(
+    r.fullFormula,
+    '350*(32-25)*0.9+300*(32-25)*0.5+450*(32-25)+350*(5-1)*0.9+300*(5-1)*0.5+450*(5-1)+100*2*(32-25+5-1+1)=12,465',
+  );
+  assert.equal(r.final, 12470);
+});
+
+test('28+ nights: computed with normal rules plus a 長住 75 折 note (not auto-applied)', () => {
+  const r = ok({
+    checkin: '2026-11-01',
+    checkout: '2026-12-05',
+    tasks: 4,
+    birds: [
+      { name: '亞馬遜', price: 450 },
+      { name: '和尚', price: 350, cage: 'A' },
+      { name: '和尚', price: 350, cage: 'A' },
+    ],
+  });
+  assert.equal(r.longStayEligible, true);
+  assert.equal(r.longStay75, false);
+  assert.equal(r.final, 29330);
+  assert.ok(r.notes.some((n) => n.includes('長住 75 折')));
+});
+
+test('species list covers 300/350/450/550 tiers incl. 鳳頭 split', () => {
+  assert.deepEqual(
+    SPECIES_GROUPS.map((g) => g.price),
+    [300, 350, 450, 550],
+  );
+  const find = (name: string) => SPECIES_GROUPS.flatMap((g) => g.species).find((s) => s.name === name)?.price;
+  assert.equal(find('戈芬氏'), 450);
+  assert.equal(find('葵花鳳頭'), 450);
+  assert.equal(find('白鳳頭'), 550);
+  assert.equal(find('鮭色鳳頭'), 550);
+  assert.equal(find('小太陽'), 350);
+});
+
+test('date and rounding helpers', () => {
   assert.equal(addDaysToIsoDate('2026-12-30', 4), '2027-01-03');
-});
-
-test('roundToNearestTen rounds cleanly', () => {
   assert.equal(roundToNearestTen(1004), 1000);
   assert.equal(roundToNearestTen(1005), 1010);
-  assert.equal(roundToNearestTen(4275), 4280);
-});
-
-test('additive stacking and 75折 floor cap work properly', () => {
-  // 14 nights (10% off) + 4 tasks (20% off) = 30% -> capped at 25% (75折)
-  const res = calculateTieredBoarding(
-    {
-      checkInDate: '2026-11-01',
-      checkOutDate: '2026-11-15',
-      birds: [{ id: 'b1', tierId: 'tier-450', cageMode: 'separate', cageGroup: '1' }],
-      selectedTaskIds: ['t1', 't2', 't3', 't4'],
-      selectedServices: [],
-    },
-    tiers,
-    tasks,
-    services,
-    cnyConfig,
-    promoConfig,
-  );
-  assert.equal(res.valid, true);
-  assert.equal(res.totalNights, 14);
-  assert.equal(res.baseAccommodationTotal, 6300); // 450 * 14
-  assert.equal(res.birdLines[0].discountPercent, 25); // capped at 75折 floor
-  assert.equal(res.finalRoundedTotal, 4730); // 6300 * 0.75 = 4725 -> rounds to 4730
-});
-
-test('same-cage even birds get half price (lowest rate first) and do NOT stack other discounts', () => {
-  const res = calculateTieredBoarding(
-    {
-      checkInDate: '2026-11-01',
-      checkOutDate: '2026-11-08', // 7 nights -> 5% length discount
-      birds: [
-        { id: 'b1', tierId: 'tier-550', cageMode: 'same_cage', cageGroup: '籠A' },
-        { id: 'b2', tierId: 'tier-300', cageMode: 'same_cage', cageGroup: '籠A' },
-      ],
-      selectedTaskIds: ['t1', 't2'], // +10% tasks
-      selectedServices: [],
-    },
-    tiers,
-    tasks,
-    services,
-    cnyConfig,
-    promoConfig,
-  );
-  const b550 = res.birdLines.find((b) => b.birdId === 'b1')!;
-  const b300 = res.birdLines.find((b) => b.birdId === 'b2')!;
-  assert.equal(b300.isSameCageHalfPrice, true);
-  assert.equal(b300.discountPercent, 50); // no stacking
-  assert.equal(b550.isSameCageHalfPrice, false);
-  assert.equal(b550.discountPercent, 15); // additive 5% length + 10% tasks
-});
-
-test('separate-cage per-3 birds get 95折 without escalating past 95折', () => {
-  const res = calculateTieredBoarding(
-    {
-      checkInDate: '2026-11-01',
-      checkOutDate: '2026-11-03', // 2 nights
-      birds: [
-        { id: 'b1', tierId: 'tier-300', cageMode: 'separate', cageGroup: '1' },
-        { id: 'b2', tierId: 'tier-300', cageMode: 'separate', cageGroup: '2' },
-        { id: 'b3', tierId: 'tier-300', cageMode: 'separate', cageGroup: '3' },
-        { id: 'b4', tierId: 'tier-300', cageMode: 'separate', cageGroup: '4' },
-      ],
-      selectedTaskIds: [],
-      selectedServices: [],
-    },
-    tiers,
-    tasks,
-    services,
-    cnyConfig,
-    promoConfig,
-  );
-  const discounted = res.birdLines.filter((b) => b.discountPercent === 5);
-  const full = res.birdLines.filter((b) => b.discountPercent === 0);
-  assert.equal(discounted.length, 3);
-  assert.equal(full.length, 1);
-});
-
-test('2027 CNY peak surcharge adds +50 BEFORE discount and isolates CNY discounts from tasks', () => {
-  // 2027-02-04 to 2027-02-12 = 8 nights (5 peak nights: 02/05..02/09)
-  // Base 550*8 = 4400 + CNY 50*5 = 250 -> pre-discount = 4650
-  // CNY early bird (booking <= 2027-01-04) 5% + CNY 8 nights 5% = 10% additive
-  // Tasks ignored in CNY mode!
-  // 4650 - 465 = 4185 -> rounded to 10 = 4190
-  const res = calculateTieredBoarding(
-    {
-      checkInDate: '2027-02-04',
-      checkOutDate: '2027-02-12',
-      bookingDate: '2027-01-02',
-      birds: [{ id: 'b1', tierId: 'tier-550', cageMode: 'separate', cageGroup: '1' }],
-      selectedTaskIds: ['t1', 't2', 't3'],
-      selectedServices: [],
-    },
-    tiers,
-    tasks,
-    services,
-    cnyConfig,
-    promoConfig,
-  );
-  assert.equal(res.isCnyOrder, true);
-  assert.equal(res.cnyPeakNights, 5);
-  assert.equal(res.earlyBirdApplied, true);
-  assert.equal(res.grossAccommodationTotal, 4650);
-  assert.equal(res.birdLines[0].discountPercent, 10);
-  assert.equal(res.finalRoundedTotal, 4190);
-});
-
-test('custom service fees bill strictly by unit and round final total to 10', () => {
-  const res = calculateTieredBoarding(
-    {
-      checkInDate: '2026-11-01',
-      checkOutDate: '2026-11-04', // 3 nights
-      birds: [{ id: 'b1', tierId: 'tier-350', cageMode: 'separate', cageGroup: '1' }],
-      selectedTaskIds: [],
-      selectedServices: [
-        { serviceId: 'svc-day', quantity: 2 }, // 30 * 2 * 3 = 180
-        { serviceId: 'svc-cage', quantity: 1 }, // 80 * 1 = 80
-        { serviceId: 'svc-bird', quantity: 1 }, // 100 * 1 = 100
-      ],
-    },
-    tiers,
-    tasks,
-    services,
-    cnyConfig,
-    promoConfig,
-  );
-  assert.equal(res.baseAccommodationTotal, 1050);
-  assert.equal(res.customServicesTotal, 360);
-  assert.equal(res.finalRoundedTotal, 1410);
 });
 
 test('navigation helpers wrap cleanly and classify swipe correctly', () => {

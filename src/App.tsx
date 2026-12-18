@@ -89,6 +89,7 @@ export default function App() {
   } | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
+  const [resetViewSignal, setResetViewSignal] = useState(0);
 
   useEffect(() => {
     try {
@@ -111,6 +112,7 @@ export default function App() {
   }, [adminOpen, activeRoute, selectedObjectId]);
 
   const handleGoHome = () => {
+    setResetViewSignal((n) => n + 1);
     setSelectedObjectId(null);
     setActiveRoute(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -175,7 +177,7 @@ export default function App() {
         <button
           type="button"
           onClick={handleGoHome}
-          aria-label="返回 3D 模型首頁"
+          aria-label="返回 3D 模型首頁並重置視角"
           data-testid="home-logo-btn"
           className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[#B84A2A] hover:bg-white"
         >
@@ -221,6 +223,7 @@ export default function App() {
           selectedObjectId={selectedObjectId}
           onSelectObject={handleSelectObject}
           onSceneReady={() => setSceneReady(true)}
+          resetViewSignal={resetViewSignal}
         />
 
         {!sceneReady && (
@@ -230,12 +233,12 @@ export default function App() {
         )}
 
         {!isViewingPage && (
-          <div className="pointer-events-none fixed bottom-4 left-4 z-20 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-[11px] font-medium text-[#5A4F42] shadow-sm">
+          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-[11px] font-medium text-[#5A4F42] shadow-sm">
             <span className="hidden [@media(pointer:fine)]:inline">
-              拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點擊模型物件或右上選單瀏覽介紹
+              拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點左上 Logo 重置視角・點擊模型物件或右上選單瀏覽介紹
             </span>
             <span className="[@media(pointer:fine)]:hidden">
-              單指平移・雙指旋轉視角與縮放・點擊模型物件或右上選單瀏覽介紹
+              單指平移・雙指轉動旋轉、捏合縮放、上下滑調俯角・點左上 Logo 重置視角・點擊模型物件或右上選單瀏覽介紹
             </span>
           </div>
         )}

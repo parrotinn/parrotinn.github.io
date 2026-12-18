@@ -64,6 +64,12 @@ export interface ContentBlock {
   subtitle?: string;
   paragraphs: string[];
   highlights?: { label: string; value: string }[];
+  /** 以卡片呈現的重點項目 */
+  cards?: { title: string; body?: string }[];
+  /** 紅字注意事項卡片 */
+  warning?: string;
+  /** 圖片＋文字的介紹卡片 */
+  featureCard?: { mediaId: string; text: string };
   mediaIds?: string[];
   callout?: {
     tone: 'info' | 'warm' | 'warning';
@@ -112,7 +118,6 @@ export interface DailyScheduleSlot {
   time: string;
   title: string;
   description: string;
-  detailNote?: string;
   illustrationKey:
     | 'wake'
     | 'breakfast'
@@ -178,7 +183,11 @@ export interface ProductItem {
   cageZone?: '大籠專區' | '中籠專區' | '中小籠專區' | '小籠專區';
   dimensions?: string;
   price: number;
+  /** 金額補充，例如「100–600 元不等」「每斤（600 克）」 */
+  priceNote?: string;
   description: string;
+  /** 販售方式 */
+  salesMethod?: string;
   availability: string;
   mediaId?: string;
 }

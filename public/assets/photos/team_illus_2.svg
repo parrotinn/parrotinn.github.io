@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="照顧團隊成員 Q 版插圖">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 470" role="img" aria-label="照顧團隊成員 Q 版插圖">
   <!-- 背景 -->
-  <rect width="400" height="400" rx="36" fill="#EEF2E6"/>
+  <rect width="400" height="470" rx="36" fill="#EEF2E6"/>
   <circle cx="70" cy="74" r="44" fill="#DCE5CF"/>
-  <circle cx="338" cy="326" r="36" fill="#DCE5CF"/>
+  <circle cx="338" cy="396" r="36" fill="#DCE5CF"/>
   <path d="M296 84 q14 -18 28 0 q14 18 28 0" fill="none" stroke="#E2A77A" stroke-width="5" stroke-linecap="round"/>
-  <path d="M44 318 q12 -14 24 0 q12 14 24 0" fill="none" stroke="#E2A77A" stroke-width="5" stroke-linecap="round"/>
+  <path d="M44 388 q12 -14 24 0 q12 14 24 0" fill="none" stroke="#E2A77A" stroke-width="5" stroke-linecap="round"/>
 
+    <g transform="translate(0 240) scale(1 1.32) translate(0 -240)">
   <!-- 身體：橄欖綠背心 -->
   <path d="M134 272 q0 -28 30 -32 h72 q30 4 30 32 v62 h-132 z" fill="#7F8E68"/>
   <path d="M176 240 q24 18 48 0" stroke="#6E7C58" stroke-width="6" fill="none" stroke-linecap="round"/>
@@ -28,6 +29,7 @@
   <rect x="218" y="362" width="22" height="10" fill="#EDC9A8"/>
   <ellipse cx="171" cy="376" rx="28" ry="9" fill="#CFD3D6"/>
   <ellipse cx="229" cy="376" rx="28" ry="9" fill="#CFD3D6"/>
+  </g>
 
   <!-- 頭 -->
   <circle cx="200" cy="158" r="98" fill="#F3D3B6"/>

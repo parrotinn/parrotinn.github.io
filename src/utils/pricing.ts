@@ -1,467 +1,711 @@
-import type {
-  BirdPriceTier,
-  CnyConfig,
-  CustomServiceOption,
-  PromotionConfig,
-  ServiceBillingUnit,
-  TaskDiscountOption,
-} from '../types/inn';
-
-export interface BookingBirdEntry {
-  id: string;
-  label?: string;
-  tierId: BirdPriceTier['id'];
-  cageMode: 'separate' | 'same_cage';
-  cageGroup: string; // Birds with the same cageGroup share a cage when cageMode === 'same_cage'
-}
-
-export interface SelectedCustomService {
-  serviceId: string;
-  quantity: number;
-}
-
-export interface TieredBoardingInput {
-  checkInDate: string; // YYYY-MM-DD
-  checkOutDate: string; // YYYY-MM-DD (same day = 1 night)
-  bookingDate?: string; // YYYY-MM-DD (used for CNY early bird check)
-  birds: BookingBirdEntry[];
-  selectedTaskIds: string[];
-  selectedServices: SelectedCustomService[];
-}
-
-export interface BirdLineBreakdown {
-  birdId: string;
-  label: string;
-  tierLabel: string;
-  cageMode: 'separate' | 'same_cage';
-  cageGroup: string;
-  baseRatePerNight: number;
-  cnySurchargePerNight: number;
-  regularNights: number;
-  cnyNights: number;
-  preDiscountTotal: number;
-  isSameCageHalfPrice: boolean;
-  discountPercent: number;
-  discountLabels: string[];
-  discountAmount: number;
-  finalBirdTotal: number;
-}
-
-export interface ServiceLineBreakdown {
-  serviceId: string;
-  name: string;
-  unit: ServiceBillingUnit;
-  unitLabel: string;
-  unitPrice: number;
-  quantity: number;
-  multiplier: number; // nights for per_unit_day, 1 otherwise
-  subtotal: number;
-}
-
-export interface TieredBoardingResult {
-  valid: boolean;
-  error?: string;
-  checkInDate: string;
-  checkOutDate: string;
-  totalNights: number;
-  cnyPeakNights: number;
-  isCnyOrder: boolean;
-  earlyBirdApplied: boolean;
-  birdCount: number;
-  baseAccommodationTotal: number;
-  cnySurchargeTotal: number;
-  grossAccommodationTotal: number;
-  totalAccommodationDiscount: number;
-  netAccommodationTotal: number;
-  customServicesTotal: number;
-  rawOrderTotal: number;
-  roundingAdjustment: number;
-  finalRoundedTotal: number; // rounded to nearest 10
-  birdLines: BirdLineBreakdown[];
-  serviceLines: ServiceLineBreakdown[];
-  summaryNotes: string[];
-}
-
 /**
- * Safely parses YYYY-MM-DD into a UTC timestamp at midnight.
+ * 鸚鵡客棧住宿報價計算（忠實移植自 鸚鵡計算機/calc.py，規則見 SKILL.md）。
+ *
+ * 金額全部以整數運算避免浮點誤差：住宿金額以「1/200 元」為單位
+ * （單價 × 折扣百分比 × 2，人工接待 0.5 天也能維持整數），
+ * 最後整筆訂單只四捨五入一次到十位數。
  */
-function parseIsoUtc(isoDate: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+
+// ── 過年設定（每年更新這裡，與 calc.py 相同）────────────────
+export const CNY_NIGHTS_START = '2027-02-05'; // 過年中第一晚
+export const CNY_NIGHTS_END = '2027-02-09'; // 過年中最後一晚（含當晚）
+export const CNY_LATEST_CHECKIN = '2027-02-04'; // 店內鳥籠最晚入住日
+export const CNY_EARLIEST_CHECKOUT = '2027-02-10'; // 店內鳥籠最早離宿日
+export const CNY_SURCHARGE = 50; // 過年中每隻每晚加價
+export const MAX_DISCOUNT = 25; // 每隻鳥最多折 25%（75 折封頂）
+
+export interface QuoteBird {
+  name: string;
+  price: number;
+  /** 同籠代號；分籠留空 */
+  cage?: string;
+}
+
+export interface QuoteService {
+  name: string;
+  unitPrice: number;
+  /** 隻數、籠數或台數 */
+  count: number;
+  /** 每天執行（次數＝晚數＋1） */
+  daily?: boolean;
+  /** 非每天的服務次數 */
+  times?: number;
+}
+
+export interface ManualReception {
+  date: string; // YYYY-MM-DD
+  fraction: 0.5 | 1;
+}
+
+export interface QuoteInput {
+  checkin: string;
+  checkout: string;
+  selfCage?: boolean;
+  tasks?: number;
+  earlyBirdPaid?: boolean;
+  birds: QuoteBird[];
+  services?: QuoteService[];
+  manualReception?: ManualReception[];
+  /** 28 晚以上是否給予全單 75 折；官網不自動給予，預設 false */
+  longStay75?: boolean;
+}
+
+export type BirdRoleKind = 'solo' | 'pair-half' | 'pair-full' | 'pair-equal' | 'odd' | 'flat75';
+
+export interface BirdRole {
+  index: number;
+  name: string;
+  price: number;
+  kind: BirdRoleKind;
+  /** 非過年晚的折扣百分比 */
+  discountPct: number;
+  multi: boolean;
+  /** 同籠一組時的另一隻鳥序號 */
+  partner?: number;
+  label: string;
+}
+
+export interface QuoteTerm {
+  start: string;
+  name: string;
+  rate: number;
+  /** 晚數（整數）或人工接待天數（0.5 / 1） */
+  count: number;
+  isNightRun: boolean;
+  factorPct: number;
+  birds: number;
+  expr: string;
+}
+
+export interface QuoteServiceLine {
+  name: string;
+  expr: string;
+  amount: number;
+}
+
+export interface QuoteSuccess {
+  ok: true;
+  nights: number;
+  serviceDays: number;
+  includesCny: boolean;
+  coversCny: boolean;
+  cnyNights: number;
+  earlyBirdPct: number;
+  stayTierPct: number;
+  taskPct: number;
+  cnyFactorPct: number;
+  longStay75: boolean;
+  /** 28 晚以上（可洽詢長住 75 折） */
+  longStayEligible: boolean;
+  roles: BirdRole[];
+  terms: QuoteTerm[];
+  /** 住宿晚數依月份拆開的算式，例如 (32-25)+(5-1) */
+  nightsExpr: string;
+  lodgingFormula: string;
+  fullFormula: string;
+  serviceLines: QuoteServiceLine[];
+  lodgingOriginal: number;
+  lodging: number;
+  servicesTotal: number;
+  totalBeforeRounding: number;
+  listPrice: number;
+  discount: number;
+  final: number;
+  /** 以下為已格式化的字串（與 calc.py 輸出一致） */
+  fmt: {
+    lodging: string;
+    totalBeforeRounding: string;
+    listPrice: string;
+    discount: string;
+    final: string;
+  };
+  notes: string[];
+}
+
+export interface QuoteFailure {
+  ok: false;
+  error: string;
+}
+
+export type QuoteResult = QuoteSuccess | QuoteFailure;
+
+// ── 日期工具（UTC，避免時區誤差）────────────────────
+const DAY_MS = 86_400_000;
+
+function parseIso(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
   if (!m) return null;
-  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  if (Number.isNaN(date.getTime())) return null;
-  return date.getTime();
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const ts = Date.UTC(y, mo - 1, d);
+  const check = new Date(ts);
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
+    return null;
+  }
+  return ts;
+}
+
+function tsToIso(ts: number): string {
+  return new Date(ts).toISOString().slice(0, 10);
 }
 
 export function addDaysToIsoDate(isoDate: string, days: number): string {
-  const ts = parseIsoUtc(isoDate);
+  const ts = parseIso(isoDate);
   if (ts == null) return isoDate;
-  const d = new Date(ts);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  return tsToIso(ts + days * DAY_MS);
 }
 
-/**
- * Returns the list of stay nights (ISO YYYY-MM-DD) for checkIn -> checkOut.
- * Same-day check-in and check-out strictly counts as 1 night.
- */
-export function getStayNightDates(checkInDate: string, checkOutDate: string): string[] {
-  const startTs = parseIsoUtc(checkInDate);
-  const endTs = parseIsoUtc(checkOutDate);
-  if (startTs == null || endTs == null || endTs < startTs) return [];
-  const diffDays = Math.round((endTs - startTs) / 86_400_000);
-  const nights = diffDays === 0 ? 1 : diffDays;
-  const dates: string[] = [];
-  for (let i = 0; i < nights; i++) {
-    dates.push(addDaysToIsoDate(checkInDate, i));
-  }
-  return dates;
+function monthOf(iso: string): number {
+  return Number(iso.slice(5, 7));
 }
 
-/**
- * Finds the single highest matching stay-length discount tier.
- */
-function getBestLengthTier(
-  nights: number,
-  tiers: { minNights: number; percentOff: number; label: string }[],
-): { percentOff: number; label: string } | null {
-  let best: { minNights: number; percentOff: number; label: string } | null = null;
-  for (const tier of tiers) {
-    if (nights >= tier.minNights && (!best || tier.percentOff > best.percentOff)) {
-      best = tier;
-    }
-  }
-  return best ? { percentOff: best.percentOff, label: best.label } : null;
+function dayOf(iso: string): number {
+  return Number(iso.slice(8, 10));
 }
 
-/**
- * Rounds an amount to the nearest 10 NTD.
- */
+/** 'M/D'，例如 12/24 */
+export function shortDate(iso: string): string {
+  return `${monthOf(iso)}/${dayOf(iso)}`;
+}
+
+/** 住宿晚數；當日入住當日離宿算 1 晚，離宿早於入住回傳 0 */
+export function countNights(checkin: string, checkout: string): number {
+  const a = parseIso(checkin);
+  const b = parseIso(checkout);
+  if (a == null || b == null || b < a) return 0;
+  return Math.max(Math.round((b - a) / DAY_MS), 1);
+}
+
+/** 住宿的每一晚（ISO 日期） */
+export function getStayNightDates(checkin: string, checkout: string): string[] {
+  const n = countNights(checkin, checkout);
+  return Array.from({ length: n }, (_, i) => addDaysToIsoDate(checkin, i));
+}
+
+export function isCnyNight(iso: string): boolean {
+  return iso >= CNY_NIGHTS_START && iso <= CNY_NIGHTS_END;
+}
+
+export function stayTierPct(nights: number, cny: boolean): number {
+  if (nights >= 28) return 15;
+  if (nights >= 14) return 10;
+  if (nights >= (cny ? 8 : 7)) return 5;
+  return 0;
+}
+
+/** 四捨五入到十位數（half-up） */
 export function roundToNearestTen(amount: number): number {
-  return Math.round(amount / 10) * 10;
+  return Math.floor(amount / 10 + 0.5) * 10;
+}
+
+// ── 數字格式（與 calc.py 的 num / plain 相同）────────────
+/** 以 1/200 元為單位的整數轉成字串，可選千分位 */
+function formatUnits200(units: number, commas: boolean): string {
+  const neg = units < 0;
+  const abs = Math.abs(units);
+  const intPart = Math.floor(abs / 200);
+  const rem = abs % 200; // 0..199 → 小數 rem/200 = rem*5/1000
+  const intStr = commas ? intPart.toLocaleString('en-US') : String(intPart);
+  let s = intStr;
+  if (rem !== 0) {
+    s += '.' + String(rem * 5).padStart(3, '0').replace(/0+$/, '');
+  }
+  return (neg ? '-' : '') + s;
+}
+
+/** 千分位數字，例如 6352.5 → "6,352.5" */
+export function formatNum(value: number): string {
+  return formatUnits200(Math.round(value * 200), true);
+}
+
+function pctToFactor(pct: number): string {
+  // 75 → "0.75"、50 → "0.5"、90 → "0.9"
+  return formatUnits200(pct * 2, false);
+}
+
+/** 折扣百分比轉成「X折」，例如 15 → 85折、10 → 9折 */
+export function pctToZhe(discountPct: number): string {
+  const f = 100 - discountPct;
+  if (f >= 100) return '原價';
+  return `${f % 10 === 0 ? f / 10 : f}折`;
+}
+
+/** 連續晚數的 (結束日-開始日)；住到月底時結束日寫成「該月天數+1」 */
+function endDayExpr(start: string, cnt: number): string {
+  const end = addDaysToIsoDate(start, cnt);
+  const endDay = monthOf(end) === monthOf(start) ? dayOf(end) : dayOf(addDaysToIsoDate(end, -1)) + 1;
+  return `${endDay}-${dayOf(start)}`;
 }
 
 /**
- * PRD V3.0 Chapter 6 Pricing Engine:
- * - Priced by 4 bird price tiers (300 / 350 / 450 / 550)
- * - Same-day check-in/out counts as 1 night
- * - 2027 CNY peak nights (2027-02-05..2027-02-09) add +50/bird/night BEFORE discounts
- * - Same-cage: every even bird (2nd, 4th, 6th...) in a cage group gets 50% off (lowest priced first); half-price birds do NOT stack other discounts
- * - Separate-cage: every full group of 3 eligible birds gets 5% off (no escalating beyond 95折)
- * - General mode: additive stacking of stay-length tier (highest only) + task discounts (+5% each) + separate-cage 95折, capped at 75折 floor (max 25% off)
- * - CNY mode: isolated early bird (<= 2027-01-04, 5% off) + CNY stay-length (8+ 5%, 14+ 10%, 28+ 15%), additive, capped at 75折 floor; replaces general task/multi-bird/length discounts
- * - Custom services billed by exact unit (per_unit_day / per_cage_time / per_bird_time)
- * - Final rounding: sum everything first, THEN round final order total to nearest 10 元
+ * 計算報價（calc.py 的 TypeScript 版本）。
  */
-export function calculateTieredBoarding(
-  input: TieredBoardingInput,
-  priceTiers: BirdPriceTier[],
-  taskOptions: TaskDiscountOption[],
-  customServices: CustomServiceOption[],
-  cnyConfig: CnyConfig,
-  promotionConfig: PromotionConfig,
-): TieredBoardingResult {
-  const nightDates = getStayNightDates(input.checkInDate, input.checkOutDate);
-  if (nightDates.length === 0) {
+export function calculateQuote(input: QuoteInput): QuoteResult {
+  const cinTs = parseIso(input.checkin);
+  const coutTs = parseIso(input.checkout);
+  if (cinTs == null || coutTs == null) {
+    return { ok: false, error: '請選擇入住日與離宿日。' };
+  }
+  const cin = input.checkin;
+  const cout = input.checkout;
+  if (coutTs < cinTs) {
+    return { ok: false, error: '檢測到錯誤，離宿日早於入住日。' };
+  }
+  const birds = input.birds;
+  if (birds.length === 0) {
+    return { ok: false, error: '請至少新增 1 隻住宿鳥寶。' };
+  }
+
+  const selfCage = Boolean(input.selfCage);
+  const tasks = Math.max(0, Math.floor(input.tasks ?? 0));
+  const earlyPaid = input.earlyBirdPaid ?? true;
+  const notes: string[] = [];
+
+  const nights = countNights(cin, cout);
+  const nightDates = getStayNightDates(cin, cout);
+  const touches = nightDates.some(isCnyNight);
+  const covers = cin <= CNY_LATEST_CHECKIN && cout >= CNY_EARLIEST_CHECKOUT;
+
+  // 自備鳥籠不受過年入住／離宿日期限制
+  if (!selfCage) {
+    let reason: string | null = null;
+    if (isCnyNight(cin)) {
+      reason = `入住日 ${shortDate(cin)} 落在過年店休期間（2/5–2/9 不可入住）`;
+    } else if (isCnyNight(cout)) {
+      reason = `離宿日 ${shortDate(cout)} 落在過年店休期間（2/5–2/9 不可離宿）`;
+    } else if (touches && !covers) {
+      reason = '住宿包含過年中，但沒有 2/4（含）以前入住、2/10（含）以後離宿';
+    }
+    if (reason) {
+      return { ok: false, error: `店內鳥籠不可接受此訂單：${reason}。除非顧客自備鳥籠。` };
+    }
+  }
+
+  const longStayEligible = nights >= 28;
+  const flat75 = longStayEligible && Boolean(input.longStay75);
+
+  const early = touches && covers && earlyPaid ? 5 : 0;
+  const stay = stayTierPct(nights, touches);
+  const taskPct = 5 * tasks;
+
+  // ── 分籠 / 同籠 ──
+  const cages = new Map<string, number[]>();
+  birds.forEach((b, i) => {
+    const key = b.cage ? `cage:${b.cage}` : `_solo${i}`;
+    const list = cages.get(key) ?? [];
+    list.push(i);
+    cages.set(key, list);
+  });
+
+  const normalFactor: number[] = new Array(birds.length).fill(100);
+  const roles: BirdRole[] = birds.map((b, i) => ({
+    index: i,
+    name: b.name,
+    price: b.price,
+    kind: 'solo',
+    discountPct: 0,
+    multi: false,
+    label: '',
+  }));
+  const solo: number[] = [];
+
+  for (const idx of cages.values()) {
+    if (idx.length === 1) {
+      solo.push(idx[0]);
+      continue;
+    }
+    const ordered = [...idx].sort((a, b) => birds[a].price - birds[b].price);
+    const k = Math.floor(idx.length / 2);
+    const halves = ordered.slice(0, k);
+    const partners = ordered.slice(k, 2 * k);
+    const odds = ordered.slice(2 * k);
+    halves.forEach((h, j) => {
+      const p = partners[j];
+      if (birds[h].price === birds[p].price) {
+        normalFactor[h] = normalFactor[p] = 75;
+        Object.assign(roles[h], { kind: 'pair-equal', discountPct: 25, partner: p, label: '同籠一組合併75折' });
+        Object.assign(roles[p], { kind: 'pair-equal', discountPct: 25, partner: h, label: '同籠一組合併75折' });
+      } else {
+        normalFactor[h] = 50;
+        normalFactor[p] = 100;
+        Object.assign(roles[h], { kind: 'pair-half', discountPct: 50, partner: p, label: '同籠半價' });
+        Object.assign(roles[p], {
+          kind: 'pair-full',
+          discountPct: 0,
+          partner: h,
+          label: '同籠原價（與半價鳥一組）',
+        });
+      }
+    });
+    for (const o of odds) {
+      normalFactor[o] = 100;
+      Object.assign(roles[o], {
+        kind: 'odd',
+        discountPct: 0,
+        label: '同籠單數，過年前後原價不打折（過年中享早鳥＋天數）',
+      });
+    }
+  }
+
+  // 非同籠多鳥：每滿 3 隻 95 折，尾數（價格最低者）不適用
+  const soloSorted = [...solo].sort((a, b) => birds[b].price - birds[a].price);
+  const multiOk = new Set(soloSorted.slice(0, Math.floor(solo.length / 3) * 3));
+  for (const i of solo) {
+    const multi = multiOk.has(i) ? 5 : 0;
+    const pct = Math.min(MAX_DISCOUNT, early + stay + taskPct + multi);
+    normalFactor[i] = 100 - pct;
+    Object.assign(roles[i], {
+      kind: 'solo',
+      discountPct: pct,
+      multi: multi > 0,
+      label: `分籠，折扣${pct}%` + (multi ? '（含多鳥95折）' : ''),
+    });
+  }
+
+  let cnyFactor = 100 - Math.min(MAX_DISCOUNT, early + stay);
+
+  if (flat75) {
+    cnyFactor = 75;
+    for (let i = 0; i < birds.length; i++) {
+      normalFactor[i] = 75;
+      Object.assign(roles[i], { kind: 'flat75', discountPct: 25, label: '長住28晚以上，全單75折' });
+    }
+    notes.push('長住 75 折：所有鳥寶每晚一律 75 折（過年中為加價後 75 折），客製化服務不打折。');
+  }
+
+  const rateFactor = (i: number, n: string): [number, number] => {
+    const base = birds[i].price;
+    if (isCnyNight(n)) {
+      // 過年中同籠優惠不適用，所有鳥（含同籠單數）都以一般方式計費
+      return [base + CNY_SURCHARGE, cnyFactor];
+    }
+    return [base, normalFactor[i]];
+  };
+
+  // ── 逐晚計算，連續相同條件合併成一段 ──
+  interface RawTerm {
+    start: string;
+    bird: number;
+    rate: number;
+    count: number;
+    isNightRun: boolean;
+    factor: number;
+  }
+  const terms: RawTerm[] = [];
+  let original2 = 0; // 1/2 元
+  let lodging200 = 0; // 1/200 元
+  for (let i = 0; i < birds.length; i++) {
+    let run: RawTerm | null = null;
+    for (const n of nightDates) {
+      const [r, fct] = rateFactor(i, n);
+      original2 += r * 2;
+      lodging200 += r * fct * 2;
+      if (run && run.rate === r && run.factor === fct && monthOf(n) === monthOf(run.start)) {
+        run.count += 1;
+      } else {
+        run = { start: n, bird: i, rate: r, count: 1, isNightRun: true, factor: fct };
+        terms.push(run);
+      }
+    }
+  }
+
+  // 人工接待：加 0.5 或 1 天，依當天條件計價、可打折
+  for (const mr of input.manualReception ?? []) {
+    if (parseIso(mr.date) == null) continue;
+    const frac2 = mr.fraction === 0.5 ? 1 : 2; // 以 0.5 天為單位
+    for (let i = 0; i < birds.length; i++) {
+      const [r, fct] = rateFactor(i, mr.date);
+      original2 += r * frac2;
+      lodging200 += r * frac2 * fct;
+      terms.push({ start: mr.date, bird: i, rate: r, count: mr.fraction, isNightRun: false, factor: fct });
+    }
+  }
+
+  // 合併相同條件的鳥（例如兩隻小太陽）
+  const merged = new Map<string, { term: RawTerm; k: number }>();
+  for (const t of terms) {
+    const key = `${t.start}|${birds[t.bird].name}|${t.rate}|${t.count}|${t.factor}`;
+    const hit = merged.get(key);
+    if (hit) hit.k += 1;
+    else merged.set(key, { term: t, k: 1 });
+  }
+  const mergedList = [...merged.values()].sort((a, b) =>
+    a.term.start < b.term.start ? -1 : a.term.start > b.term.start ? 1 : 0,
+  );
+  const outTerms: QuoteTerm[] = mergedList.map(({ term, k }) => {
+    let s = String(term.rate);
+    if (k > 1) s += `*${k}`;
+    if (term.isNightRun) s += `*(${endDayExpr(term.start, term.count)})`;
+    else s += `*${term.count}`;
+    if (term.factor !== 100) s += `*${pctToFactor(term.factor)}`;
     return {
-      valid: false,
-      error: '退宿日期不可早於入住日期，請重新選擇日期。',
-      checkInDate: input.checkInDate,
-      checkOutDate: input.checkOutDate,
-      totalNights: 0,
-      cnyPeakNights: 0,
-      isCnyOrder: false,
-      earlyBirdApplied: false,
-      birdCount: input.birds.length,
-      baseAccommodationTotal: 0,
-      cnySurchargeTotal: 0,
-      grossAccommodationTotal: 0,
-      totalAccommodationDiscount: 0,
-      netAccommodationTotal: 0,
-      customServicesTotal: 0,
-      rawOrderTotal: 0,
-      roundingAdjustment: 0,
-      finalRoundedTotal: 0,
-      birdLines: [],
-      serviceLines: [],
-      summaryNotes: [],
+      start: term.start,
+      name: birds[term.bird].name,
+      rate: term.rate,
+      count: term.count,
+      isNightRun: term.isNightRun,
+      factorPct: term.factor,
+      birds: k,
+      expr: s,
     };
+  });
+  const parts = outTerms.map((t) => t.expr);
+
+  // 住宿晚數的純算式，依月份拆開
+  const monthPieces: { start: string; cnt: number }[] = [];
+  for (const n of nightDates) {
+    const last = monthPieces[monthPieces.length - 1];
+    if (last && monthOf(last.start) === monthOf(n)) last.cnt += 1;
+    else monthPieces.push({ start: n, cnt: 1 });
   }
+  const nightsExpr = monthPieces.map((p) => endDayExpr(p.start, p.cnt)).join('+');
 
-  if (input.birds.length === 0) {
-    return {
-      valid: false,
-      error: '請至少新增 1 隻住宿鳥寶。',
-      checkInDate: input.checkInDate,
-      checkOutDate: input.checkOutDate,
-      totalNights: nightDates.length,
-      cnyPeakNights: 0,
-      isCnyOrder: false,
-      earlyBirdApplied: false,
-      birdCount: 0,
-      baseAccommodationTotal: 0,
-      cnySurchargeTotal: 0,
-      grossAccommodationTotal: 0,
-      totalAccommodationDiscount: 0,
-      netAccommodationTotal: 0,
-      customServicesTotal: 0,
-      rawOrderTotal: 0,
-      roundingAdjustment: 0,
-      finalRoundedTotal: 0,
-      birdLines: [],
-      serviceLines: [],
-      summaryNotes: [],
-    };
-  }
-
-  const tierMap = new Map(priceTiers.map((t) => [t.id, t]));
-  const totalNights = nightDates.length;
-
-  // Count how many stay nights fall inside CNY peak surcharge window (2027-02-05 .. 2027-02-09)
-  const cnyPeakNights = nightDates.filter(
-    (d) => d >= cnyConfig.peakSurchargeStart && d <= cnyConfig.peakSurchargeEnd,
-  ).length;
-  const regularNights = totalNights - cnyPeakNights;
-  const isCnyOrder = cnyPeakNights > 0;
-
-  const earlyBirdApplied =
-    isCnyOrder &&
-    Boolean(input.bookingDate) &&
-    (input.bookingDate as string) <= cnyConfig.earlyBirdDeadline;
-
-  // Determine which birds are marked same-cage half-price (lowest price first per cageGroup)
-  const sameCageHalfPriceIds = new Set<string>();
-  const cageGroups = new Map<string, { bird: BookingBirdEntry; nightlyRate: number }[]>();
-
-  for (const bird of input.birds) {
-    if (bird.cageMode === 'same_cage') {
-      const tier = tierMap.get(bird.tierId);
-      const rate = tier?.nightlyRate ?? 300;
-      const key = bird.cageGroup.trim() || 'default-cage';
-      const list = cageGroups.get(key) ?? [];
-      list.push({ bird, nightlyRate: rate });
-      cageGroups.set(key, list);
-    }
-  }
-
-  for (const groupBirds of cageGroups.values()) {
-    // Lowest price birds receive the half-price discount
-    groupBirds.sort((a, b) => a.nightlyRate - b.nightlyRate);
-    const halfCount = Math.floor(groupBirds.length / 2);
-    for (let i = 0; i < halfCount; i++) {
-      sameCageHalfPriceIds.add(groupBirds[i].bird.id);
-    }
-  }
-
-  // Separate-cage multi-bird discount: every full group of 3 eligible birds gets 5% off (no stacking beyond 95折)
-  const separateEligibleIds = new Set<string>();
-  if (!isCnyOrder) {
-    const separateBirds = input.birds.filter((b) => b.cageMode === 'separate');
-    const qualifiedCount =
-      Math.floor(separateBirds.length / promotionConfig.separateCageGroupSize) *
-      promotionConfig.separateCageGroupSize;
-    for (let i = 0; i < qualifiedCount; i++) {
-      separateEligibleIds.add(separateBirds[i].id);
-    }
-  }
-
-  // Compute order-level additive discounts
-  const generalLengthTier = !isCnyOrder
-    ? getBestLengthTier(totalNights, promotionConfig.generalLengthTiers)
-    : null;
-  const cnyLengthTier = isCnyOrder
-    ? getBestLengthTier(totalNights, promotionConfig.cnyLengthTiers)
-    : null;
-
-  const activeSelectedTasks = !isCnyOrder
-    ? taskOptions.filter((t) => t.active && input.selectedTaskIds.includes(t.id))
-    : [];
-
-  const summaryNotes: string[] = [];
-  if (isCnyOrder) {
-    summaryNotes.push(
-      `住宿期間含 ${cnyPeakNights} 晚春節尖峰日（+${cnyConfig.peakSurchargePerBirdNight} 元／隻／晚，先加價後計算折扣）。`,
-    );
-    summaryNotes.push('春節優惠與一般任務、分籠多隻及一般天數優惠分開計算，不混用疊加。');
-  }
-  if (sameCageHalfPriceIds.size > 0) {
-    summaryNotes.push('同籠偶數隻（取最低價者）享半價優惠，且半價鳥不另疊加其他折扣。');
-  }
-
-  const birdLines: BirdLineBreakdown[] = [];
-  let baseAccommodationTotal = 0;
-  let cnySurchargeTotal = 0;
-  let totalAccommodationDiscount = 0;
-
-  for (let idx = 0; idx < input.birds.length; idx++) {
-    const bird = input.birds[idx];
-    const tier = tierMap.get(bird.tierId) ?? priceTiers[0];
-    const baseRatePerNight = tier.nightlyRate;
-    const birdBaseTotal = baseRatePerNight * totalNights;
-    const birdCnyTotal = cnyPeakNights * cnyConfig.peakSurchargePerBirdNight;
-    const preDiscountTotal = birdBaseTotal + birdCnyTotal;
-
-    const isSameCageHalfPrice = sameCageHalfPriceIds.has(bird.id);
-    const discountLabels: string[] = [];
-    let rawPercentOff = 0;
-
-    if (isSameCageHalfPrice) {
-      rawPercentOff = 50;
-      discountLabels.push('同籠偶數隻半價（不另疊加）');
-    } else if (isCnyOrder) {
-      if (earlyBirdApplied) {
-        rawPercentOff += cnyConfig.earlyBirdPercentOff;
-        discountLabels.push(`春節早鳥 -${cnyConfig.earlyBirdPercentOff}%`);
-      }
-      if (cnyLengthTier) {
-        rawPercentOff += cnyLengthTier.percentOff;
-        discountLabels.push(`春節${cnyLengthTier.label} -${cnyLengthTier.percentOff}%`);
-      }
-      if (rawPercentOff > promotionConfig.maxDiscountPercentCap) {
-        rawPercentOff = promotionConfig.maxDiscountPercentCap;
-        discountLabels.push(`優惠上限 75 折（最高折 -${promotionConfig.maxDiscountPercentCap}%）`);
-      }
+  // 客製化服務：只產生純算式，一律不打折
+  let servicesTotal = 0;
+  const serviceLines: QuoteServiceLine[] = [];
+  const serviceExprs: string[] = [];
+  for (const sv of input.services ?? []) {
+    const cnt = sv.count ?? 1;
+    let times: number;
+    let timesExpr: string;
+    if (sv.daily) {
+      times = nights + 1;
+      timesExpr = `(${nightsExpr}+1)`;
     } else {
-      if (separateEligibleIds.has(bird.id)) {
-        rawPercentOff += promotionConfig.separateCagePercentOff;
-        discountLabels.push(`分籠滿 3 隻 -${promotionConfig.separateCagePercentOff}%`);
-      }
-      if (generalLengthTier) {
-        rawPercentOff += generalLengthTier.percentOff;
-        discountLabels.push(`${generalLengthTier.label} -${generalLengthTier.percentOff}%`);
-      }
-      for (const task of activeSelectedTasks) {
-        rawPercentOff += task.percentOff;
-        discountLabels.push(`${task.label} -${task.percentOff}%`);
-      }
-      if (rawPercentOff > promotionConfig.maxDiscountPercentCap) {
-        rawPercentOff = promotionConfig.maxDiscountPercentCap;
-        discountLabels.push(`優惠上限 75 折（最高折 -${promotionConfig.maxDiscountPercentCap}%）`);
-      }
+      times = sv.times ?? 1;
+      timesExpr = times !== 1 ? String(times) : '';
     }
-
-    const discountAmount = Math.round(preDiscountTotal * (rawPercentOff / 100));
-    const finalBirdTotal = preDiscountTotal - discountAmount;
-
-    baseAccommodationTotal += birdBaseTotal;
-    cnySurchargeTotal += birdCnyTotal;
-    totalAccommodationDiscount += discountAmount;
-
-    birdLines.push({
-      birdId: bird.id,
-      label: bird.label?.trim() || `鳥寶 ${idx + 1}`,
-      tierLabel: tier.label,
-      cageMode: bird.cageMode,
-      cageGroup: bird.cageGroup,
-      baseRatePerNight,
-      cnySurchargePerNight: cnyConfig.peakSurchargePerBirdNight,
-      regularNights,
-      cnyNights: cnyPeakNights,
-      preDiscountTotal,
-      isSameCageHalfPrice,
-      discountPercent: rawPercentOff,
-      discountLabels,
-      discountAmount,
-      finalBirdTotal,
-    });
+    const amt = sv.unitPrice * cnt * times;
+    servicesTotal += amt;
+    let expr = String(sv.unitPrice);
+    if (cnt !== 1) expr += `*${cnt}`;
+    if (timesExpr) expr += `*${timesExpr}`;
+    serviceExprs.push(expr);
+    serviceLines.push({ name: sv.name, expr, amount: amt });
   }
 
-  const grossAccommodationTotal = baseAccommodationTotal + cnySurchargeTotal;
-  const netAccommodationTotal = grossAccommodationTotal - totalAccommodationDiscount;
+  const total200 = lodging200 + servicesTotal * 200;
+  const final = Math.floor((total200 + 1000) / 2000) * 10; // 整筆一次四捨五入到十位
+  const listPrice2 = original2 + servicesTotal * 2;
+  const discount2 = listPrice2 - final * 2;
 
-  // Custom services billed by exact unit
-  const serviceMap = new Map(customServices.map((s) => [s.id, s]));
-  const serviceLines: ServiceLineBreakdown[] = [];
-  let customServicesTotal = 0;
-
-  for (const sel of input.selectedServices) {
-    if (sel.quantity <= 0) continue;
-    const svc = serviceMap.get(sel.serviceId);
-    if (!svc || !svc.active) continue;
-    const multiplier = svc.unit === 'per_unit_day' ? totalNights : 1;
-    const subtotal = svc.price * sel.quantity * multiplier;
-    customServicesTotal += subtotal;
-    serviceLines.push({
-      serviceId: svc.id,
-      name: svc.name,
-      unit: svc.unit,
-      unitLabel: svc.unitLabel,
-      unitPrice: svc.price,
-      quantity: sel.quantity,
-      multiplier,
-      subtotal,
-    });
+  if (touches) {
+    notes.push('此訂單包含過年，過年中（2/5–2/9 晚）不適用同籠半價、多鳥及任務優惠。');
+    if (selfCage && !covers) {
+      notes.push('自備鳥籠且未涵蓋整個過年期間，不適用早鳥優惠。');
+    }
   }
-
-  const rawOrderTotal = netAccommodationTotal + customServicesTotal;
-  const finalRoundedTotal = roundToNearestTen(rawOrderTotal);
-  const roundingAdjustment = finalRoundedTotal - rawOrderTotal;
+  if (longStayEligible && !flat75) {
+    notes.push('住宿 28 晚以上可洽詢店家長住 75 折優惠（此處依一般規則試算）。');
+  }
 
   return {
-    valid: true,
-    checkInDate: input.checkInDate,
-    checkOutDate: input.checkOutDate,
-    totalNights,
-    cnyPeakNights,
-    isCnyOrder,
-    earlyBirdApplied,
-    birdCount: input.birds.length,
-    baseAccommodationTotal,
-    cnySurchargeTotal,
-    grossAccommodationTotal,
-    totalAccommodationDiscount,
-    netAccommodationTotal,
-    customServicesTotal,
-    rawOrderTotal,
-    roundingAdjustment,
-    finalRoundedTotal,
-    birdLines,
+    ok: true,
+    nights,
+    serviceDays: nights + 1,
+    includesCny: touches,
+    coversCny: covers,
+    cnyNights: nightDates.filter(isCnyNight).length,
+    earlyBirdPct: early,
+    stayTierPct: stay,
+    taskPct,
+    cnyFactorPct: cnyFactor,
+    longStay75: flat75,
+    longStayEligible,
+    roles,
+    terms: outTerms,
+    nightsExpr,
+    lodgingFormula: parts.join('+') + `=${formatUnits200(lodging200, true)}`,
+    fullFormula: [...parts, ...serviceExprs].join('+') + `=${formatUnits200(total200, true)}`,
     serviceLines,
-    summaryNotes,
+    lodgingOriginal: original2 / 2,
+    lodging: lodging200 / 200,
+    servicesTotal,
+    totalBeforeRounding: total200 / 200,
+    listPrice: listPrice2 / 2,
+    discount: discount2 / 2,
+    final,
+    fmt: {
+      lodging: formatUnits200(lodging200, true),
+      totalBeforeRounding: formatUnits200(total200, true),
+      listPrice: formatUnits200(listPrice2 * 100, true),
+      discount: formatUnits200(discount2 * 100, true),
+      final: formatUnits200(final * 200, true),
+    },
+    notes,
   };
 }
 
-/**
- * Formats a shareable plain-text quote summary for customers to copy & send.
- */
-export function formatQuoteText(result: TieredBoardingResult): string {
-  if (!result.valid) return '';
+// ── 報價單（純文字，照 SKILL.md「報價單格式」）────────────
+export interface QuoteCustomer {
+  name?: string;
+  phone?: string;
+  area?: string;
+  reason?: string;
+}
+
+export interface QuoteTextOptions {
+  customer?: QuoteCustomer;
+  /** 已完成任務的報價寫法，例如「臉書打卡95折」 */
+  taskLabels?: string[];
+}
+
+const orBlank = (v?: string) => (v && v.trim() ? v.trim() : '未填入');
+
+/** 電話只保留數字 */
+function normalizePhone(v?: string): string {
+  if (!v || !v.trim()) return '未填入';
+  const digits = v.replace(/[^\d]/g, '');
+  return digits || v.trim();
+}
+
+function birdListText(input: QuoteInput): string {
+  const cageCounts = new Map<string, number>();
+  input.birds.forEach((b) => {
+    if (b.cage) cageCounts.set(b.cage, (cageCounts.get(b.cage) ?? 0) + 1);
+  });
+  const realCages = [...cageCounts.entries()].filter(([, n]) => n > 1).map(([c]) => c);
+  const groups = new Map<string, { name: string; price: number; cage: string | null; n: number }>();
+  input.birds.forEach((b) => {
+    const cage = b.cage && realCages.includes(b.cage) ? b.cage : null;
+    const key = `${b.name}|${b.price}|${cage ?? ''}`;
+    const g = groups.get(key);
+    if (g) g.n += 1;
+    else groups.set(key, { name: b.name, price: b.price, cage, n: 1 });
+  });
+  return [...groups.values()]
+    .map((g) => {
+      let s = `${g.name}${g.price}*${g.n}`;
+      if (g.cage) s += realCages.length > 1 ? `（同籠${g.cage}）` : '（同籠）';
+      return s;
+    })
+    .join('、');
+}
+
+function receptionText(input: QuoteInput): string {
+  const list = (input.manualReception ?? []).filter((m) => parseIso(m.date) != null);
+  if (!list.length) return '';
+  return (
+    '＋人工接待' +
+    list
+      .map((m) => `${shortDate(m.date)}（${m.fraction === 0.5 ? '2小時內，0.5天' : '2-4小時，1天'}）`)
+      .join('、')
+  );
+}
+
+/** 條件優惠、優惠條件兩行的文字說明 */
+export function describeDiscounts(r: QuoteSuccess): { conditions: string[]; summary: string } {
+  const conditions: string[] = [];
+  const zhe = (pct: number) => pctToZhe(pct);
+
+  if (r.longStay75) {
+    conditions.push('長住28晚以上全單75折');
+  } else if (r.includesCny) {
+    if (r.earlyBirdPct) conditions.push('過年早鳥95折');
+    if (r.stayTierPct) conditions.push(`過年住宿滿${r.stayTierPct === 5 ? 8 : r.stayTierPct === 10 ? 14 : 28}天${zhe(r.stayTierPct)}`);
+    conditions.push(`過年中（2/5-2/9）每晚加價${CNY_SURCHARGE}元`);
+  } else if (r.stayTierPct) {
+    conditions.push(`住宿滿${r.stayTierPct === 5 ? 7 : r.stayTierPct === 10 ? 14 : 28}天${zhe(r.stayTierPct)}`);
+  }
+
+  const pairDescs: string[] = [];
+  const summaryParts: string[] = [];
+  const seenPair = new Set<number>();
+  if (!r.longStay75) {
+    for (const role of r.roles) {
+      if (role.partner == null || seenPair.has(role.index)) continue;
+      const other = r.roles[role.partner];
+      seenPair.add(role.index);
+      seenPair.add(other.index);
+      if (role.kind === 'pair-equal') {
+        pairDescs.push(`${role.name}第二隻半價`);
+        summaryParts.push(
+          role.name === other.name ? `兩隻${role.name}合併75折` : `${role.name}與${other.name}合併75折`,
+        );
+      } else {
+        const half = role.kind === 'pair-half' ? role : other;
+        const full = role.kind === 'pair-half' ? other : role;
+        pairDescs.push(`${half.name}半價`);
+        summaryParts.push(`${full.name}與${half.name}同籠（${half.name}半價）`);
+      }
+    }
+    if (pairDescs.length) conditions.push(`同籠第二隻半價（${pairDescs.join('、')}）`);
+    const multiBirds = r.roles.filter((x) => x.kind === 'solo' && x.multi);
+    if (multiBirds.length) conditions.push(`非同籠多鳥95折（${multiBirds.map((x) => x.name).join('、')}）`);
+    const odds = r.roles.filter((x) => x.kind === 'odd');
+    if (odds.length) summaryParts.push(`同籠單數的${odds.map((x) => x.name).join('、')}原價計算`);
+  }
+
+  // 分籠的鳥依折扣分組
+  const solos = r.roles.filter((x) => x.kind === 'solo');
+  const byPct = new Map<number, string[]>();
+  for (const s of solos) {
+    const list = byPct.get(s.discountPct) ?? [];
+    list.push(s.name);
+    byPct.set(s.discountPct, list);
+  }
+  const soloParts = [...byPct.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([pct, names]) => {
+      const who = byPct.size === 1 && summaryParts.length ? '其他鸚鵡' : names.join('、');
+      return pct > 0 ? `${who}享有${zhe(pct)}優惠` : `${who}原價計算`;
+    });
+
+  let summary: string;
+  if (r.longStay75) {
+    summary = '所有鳥寶每晚一律75折（過年中為加價後75折），客製化服務不打折';
+  } else if (summaryParts.length && soloParts.length) {
+    summary = `除${summaryParts.join('、')}外，${soloParts.join('、')}`;
+  } else {
+    summary = [...summaryParts, ...soloParts].join('、');
+  }
+  if (r.includesCny && !r.longStay75) {
+    summary += `；過年中（2/5-2/9晚）所有鳥寶每晚加價${CNY_SURCHARGE}元後${
+      r.cnyFactorPct < 100 ? `享${zhe(100 - r.cnyFactorPct)}（早鳥＋過年天數優惠）` : '原價計算'
+    }，不適用同籠、多鳥及任務優惠`;
+  }
+  summary += '（優惠採用加法計算）';
+  return { conditions, summary };
+}
+
+export function formatQuoteText(input: QuoteInput, r: QuoteSuccess, opts: QuoteTextOptions = {}): string {
+  const c = opts.customer ?? {};
+  const { conditions, summary } = describeDiscounts(r);
+  const tasks = opts.taskLabels ?? [];
   const lines: string[] = [
-    '【鸚鵡客棧 Parrot Inn 住宿試算明細】',
-    `入住／退宿：${result.checkInDate} → ${result.checkOutDate}（共 ${result.totalNights} 晚）`,
-    `鳥寶數量：${result.birdCount} 隻${result.isCnyOrder ? `（含 ${result.cnyPeakNights} 晚春節尖峰日）` : ''}`,
+    '【鸚鵡客棧 Parrot Inn 住宿報價明細】',
+    `顧客姓名：${orBlank(c.name)}`,
+    `顧客電話：${normalizePhone(c.phone)}`,
+    `居住地區：${orBlank(c.area)}`,
+    `住宿原因：${orBlank(c.reason)}`,
+    '---',
+    `住宿時間：${shortDate(input.checkin)}-${shortDate(input.checkout)}（共 ${r.nights} 晚）${receptionText(input)}`,
+    `鳥寶品種及數量：${birdListText(input)}${input.selfCage ? '（自備鳥籠）' : ''}`,
+    '---',
+    `條件優惠：${conditions.length ? conditions.join('、') : '無'}`,
+    `活動優惠：${tasks.length ? tasks.join('、') : '無'}`,
+    `優惠條件：${summary}`,
+    '---',
+    r.fullFormula,
+    `四捨五入後${r.serviceLines.length ? '總' : '住宿'}費用為${r.final}元`,
     '---',
   ];
-
-  for (const bird of result.birdLines) {
-    const modeText = bird.cageMode === 'same_cage' ? `同籠(${bird.cageGroup})` : '分籠';
-    const discText =
-      bird.discountPercent > 0 ? `｜折扣 -${bird.discountPercent}% (-$${bird.discountAmount})` : '';
-    lines.push(
-      `• ${bird.label}｜${bird.tierLabel}｜${modeText}：原價 $${bird.preDiscountTotal}${discText} → $${bird.finalBirdTotal}`,
-    );
+  if (r.serviceLines.length) {
+    lines.push('客製化服務');
+    for (const s of r.serviceLines) lines.push(`${s.name}：${s.expr}=${formatNum(s.amount)}`);
+    lines.push('---');
   }
-
-  if (result.serviceLines.length > 0) {
-    lines.push('--- 加購與客製服務 ---');
-    for (const svc of result.serviceLines) {
-      const mult = svc.multiplier > 1 ? ` × ${svc.multiplier} 晚` : '';
-      lines.push(`• ${svc.name}（${svc.unitLabel}）：$${svc.unitPrice} × ${svc.quantity}${mult} = $${svc.subtotal}`);
-    }
-  }
-
-  lines.push('---');
-  lines.push(`住宿原價合計：$${result.grossAccommodationTotal}`);
-  lines.push(`優惠折抵合計：-$${result.totalAccommodationDiscount}`);
-  if (result.customServicesTotal > 0) {
-    lines.push(`客製服務合計：$${result.customServicesTotal}`);
-  }
-  lines.push(`未四捨五入小計：$${result.rawOrderTotal}`);
-  lines.push(`四捨五入至十位數最終金額：$${result.finalRoundedTotal.toLocaleString()}`);
-  lines.push('（實際金額與檔期以官方確認為準）');
+  lines.push(
+    `住宿原價：${formatNum(r.listPrice).replace(/,/g, '')}`,
+    `優惠折抵：${formatNum(r.discount).replace(/,/g, '')}`,
+    `最終金額：${r.final}`,
+    '（實際金額與活動優惠以官方確認為準）',
+  );
   return lines.join('\n');
 }
 
+// ── 其他頁面共用的小工具 ──────────────────────────
 export function getCircularObjectIndex(
   currentIndex: number,
   delta: number,

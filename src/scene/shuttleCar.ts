@@ -8,13 +8,14 @@ export interface ShuttleCarMotionState {
   parkTimer: number;
 }
 
-export const SHUTTLE_TRIPS_BEFORE_PARK = 3;
-export const SHUTTLE_HALF_TRIPS_BEFORE_PARK = SHUTTLE_TRIPS_BEFORE_PARK * 2;
+// 單程算 1 次（來回算 2 次）：跑滿 5 次就停 5 秒，反覆循環
+export const SHUTTLE_HALF_TRIPS_BEFORE_PARK = 5;
 export const SHUTTLE_PARK_DURATION_SEC = 5;
 
 /**
  * Advances the shuttle car along the road and parks automatically at one end
- * after 10 full back-and-forth round trips (20 boundary reversals), repeating cleanly.
+ * after SHUTTLE_HALF_TRIPS_BEFORE_PARK one-way runs, stays parked for parkDuration seconds,
+ * then sets off again — repeating forever.
  * Returns the linear distance traveled during this step (for wheel rotation).
  */
 export function stepShuttleCarMotion(

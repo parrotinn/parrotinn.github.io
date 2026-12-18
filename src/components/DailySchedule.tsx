@@ -13,6 +13,19 @@ import {
 } from 'lucide-react';
 import type { DailyScheduleSlot, MediaAsset } from '../types/inn';
 
+// 每個時段卡片的淺色底（高透明度），依內容配色
+const SLOT_TINT: Record<string, string> = {
+  'sch-0900': '111, 168, 98', // 森林環境音晨喚：森林綠
+  'sch-1000': '108, 172, 210', // 整理飲食及住宿環境：清潔水藍
+  'sch-1400': '242, 160, 70', // 水果下午茶：水果橘
+  'sch-1600': '170, 140, 210', // 輕音樂午睡：柔和薰衣草
+  'sch-2000': '96, 180, 170', // 晚間整理：薄荷青
+  'sch-2100': '120, 130, 200', // 舒眠音樂助眠：夜空藍紫
+  'sch-2200': '150, 140, 175', // 寂靜柔光睡眠：月光灰紫
+};
+const tintOf = (id: string, alpha: number) =>
+  `rgba(${SLOT_TINT[id] ?? '200, 180, 150'}, ${alpha})`;
+
 interface DailyScheduleProps {
   slots: DailyScheduleSlot[];
   media: MediaAsset[];
@@ -45,13 +58,13 @@ function ScheduleIcon({
   }
 }
 
-export function DailySchedule({ slots, media }: DailyScheduleProps) {
+// media 保留在 props 以相容既有呼叫
+export function DailySchedule({ slots }: DailyScheduleProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const programmaticScrollRef = useRef(false);
   const scrollTimerRef = useRef<number | null>(null);
-  const mediaMap = new Map(media.map((m) => [m.id, m]));
 
   const scrollToSlot = (idx: number) => {
     const clamped = Math.max(0, Math.min(slots.length - 1, idx));
@@ -63,27 +76,30 @@ export function DailySchedule({ slots, media }: DailyScheduleProps) {
     programmaticScrollRef.current = true;
     if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
 
-    const targetLeft = card.offsetLeft - container.clientWidth / 2 + card.offsetWidth / 2;
-    container.scrollTo({
-      left: Math.max(0, targetLeft),
-      behavior: 'smooth',
-    });
+    // 用卡片相對於捲動容器的實際位置計算，讓選到的卡片正好置中
+    const cRect = container.getBoundingClientRect();
+    const kRect = card.getBoundingClientRect();
+    const targetLeft =
+      container.scrollLeft + (kRect.left - cRect.left) - (cRect.width - kRect.width) / 2;
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
 
     scrollTimerRef.current = window.setTimeout(() => {
       programmaticScrollRef.current = false;
-    }, 450);
+    }, 700);
   };
 
   const handleScroll = () => {
     if (programmaticScrollRef.current) return;
     const container = scrollerRef.current;
     if (!container) return;
-    const center = container.scrollLeft + container.clientWidth / 2;
+    const cRect = container.getBoundingClientRect();
+    const center = cRect.left + cRect.width / 2;
     let closestIdx = activeIndex;
     let bestDist = Infinity;
     cardRefs.current.forEach((el, idx) => {
       if (!el) return;
-      const elCenter = el.offsetLeft + el.offsetWidth / 2;
+      const r = el.getBoundingClientRect();
+      const elCenter = r.left + r.width / 2;
       const dist = Math.abs(elCenter - center);
       if (dist < bestDist) {
         bestDist = dist;
@@ -95,10 +111,7 @@ export function DailySchedule({ slots, media }: DailyScheduleProps) {
     }
   };
 
-  const activeSlot = slots[activeIndex] ?? slots[0];
-  if (!activeSlot) return null;
-
-  const activeMedia = activeSlot.mediaId ? mediaMap.get(activeSlot.mediaId) : undefined;
+  if (slots.length === 0) return null;
 
   return (
     <div className="space-y-6">
@@ -156,7 +169,7 @@ export function DailySchedule({ slots, media }: DailyScheduleProps) {
         {/* Invisible leading spacer card so 09:00 can center cleanly */}
         <div
           aria-hidden="true"
-          className="pointer-events-none w-[calc(50%-160px)] shrink-0 sm:w-[calc(50%-176px)]"
+          className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]"
         />
 
         {slots.map((slot, idx) => {
@@ -171,9 +184,14 @@ export function DailySchedule({ slots, media }: DailyScheduleProps) {
               onClick={() => scrollToSlot(idx)}
               className={`snap-center shrink-0 rounded-2xl border p-5 text-left transition-all duration-300 ease-out ${
                 isActive
-                  ? 'w-72 scale-105 border-[#B84A2A] bg-white shadow-lg sm:w-80'
-                  : 'w-56 scale-90 border-[#28221B]/12 bg-[#F9F4EA] opacity-70 hover:opacity-95'
+                  ? 'w-64 scale-105 border-[#B84A2A] shadow-lg sm:w-72'
+                  : 'w-64 scale-90 border-[#28221B]/12 opacity-75 hover:opacity-95 sm:w-72'
               }`}
+              style={{
+                // 白底上疊一層淡淡的主題色
+                backgroundImage: `linear-gradient(${tintOf(slot.id, isActive ? 0.16 : 0.12)}, ${tintOf(slot.id, isActive ? 0.16 : 0.12)})`,
+                backgroundColor: '#ffffff',
+              }}
             >
               <div className="flex items-center justify-between gap-2">
                 <span
@@ -218,46 +236,8 @@ export function DailySchedule({ slots, media }: DailyScheduleProps) {
         {/* Invisible trailing spacer card so 21:00 and 22:00 can center cleanly */}
         <div
           aria-hidden="true"
-          className="pointer-events-none w-[calc(50%-160px)] shrink-0 sm:w-[calc(50%-176px)]"
+          className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]"
         />
-      </div>
-
-      {/* Expanded Focal Detail Card */}
-      <div
-        className={`rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6 ${
-          activeMedia?.url ? 'grid items-center gap-5 sm:grid-cols-12' : 'flex items-start gap-4'
-        }`}
-      >
-        {activeMedia?.url ? (
-          <div className="overflow-hidden rounded-xl border border-[#28221B]/10 sm:col-span-5">
-            <img
-              src={activeMedia.url}
-              alt={activeMedia.alt}
-              className="block h-auto w-full"
-              referrerPolicy="no-referrer"
-            />
-          </div>
-        ) : (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EFE5D5] text-[#B84A2A]">
-            <ScheduleIcon iconKey={activeSlot.illustrationKey} className="h-6 w-6" />
-          </div>
-        )}
-
-        <div className={`flex flex-col justify-center ${activeMedia?.url ? 'sm:col-span-7' : 'flex-1'}`}>
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-[#FBF1EC] px-2.5 py-1 text-xs font-semibold text-[#B84A2A]">
-            <Clock className="h-3.5 w-3.5" />
-            <span>每日 {activeSlot.time}</span>
-          </div>
-          <h3 className="mt-2.5 text-xl font-bold text-[#28221B]">{activeSlot.title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#4F463B]">
-            {activeSlot.description}
-          </p>
-          {activeSlot.detailNote && (
-            <p className="mt-3 rounded-xl bg-[#F6F1E6] px-3.5 py-2.5 text-xs text-[#5E5346]">
-              補充說明：{activeSlot.detailNote}
-            </p>
-          )}
-        </div>
       </div>
     </div>
   );

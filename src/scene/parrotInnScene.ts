@@ -21,7 +21,7 @@ import {
   LARGE_CAGE_SPECIES,
   type ParrotSpecies,
 } from './parrotDistribution';
-import type { ShuttleCarMotionState } from './shuttleCar';
+import { SHUTTLE_PARK_DURATION_SEC, type ShuttleCarMotionState } from './shuttleCar';
 
 export interface StaffRig {
   group: THREE.Group;
@@ -38,6 +38,19 @@ export interface StaffRig {
   pauseDuration: number;
   yieldTimer: number;
   direction: 1 | -1;
+  /** 到達這個路徑點時停下來操作電腦（只有鮑伯頭女生有） */
+  workWaypoint?: number;
+  workDuration?: number;
+  /** 操作電腦剩餘秒數，> 0 代表正在操作，其他人會避讓 */
+  workTimer: number;
+  /** 操作電腦時要站的位置與面向的點 */
+  workFacing?: THREE.Vector3;
+  /** 每隔幾秒去用一次電腦（從開始操作算起） */
+  workInterval?: number;
+  /** 距離下一次去用電腦還有幾秒 */
+  workCooldown?: number;
+  /** 正在前往電腦的路上（途中不停留） */
+  seekWork?: boolean;
 }
 
 export interface DogRig {
@@ -64,6 +77,8 @@ export interface BuiltParrotInnScene {
   };
   staffRigs: StaffRig[];
   dogRigs: DogRig[];
+  /** 電腦：target 設 1 會拿出鍵盤滑鼠並亮出畫面，設 0 收回 */
+  computerState: { target: number; progress: number };
   update: (dt: number, elapsedSec: number, cameraQuaternion?: THREE.Quaternion) => void;
   dispose: () => void;
 }
@@ -163,6 +178,65 @@ function mergeStaticGroupByMaterial(
     tagInteractive(mergedGroup, objectId);
   }
   return mergedGroup;
+}
+
+/**
+ * 效能優化：把群組裡「不會各自動」的網格，依材質合併成少數幾個網格（座標留在群組本身的座標系）。
+ * keep 裡的物件（例如會擺動的手腳、會轉的輪子、會換畫面的螢幕）連同子物件都保留不合併。
+ * 群組本身仍可整體移動、旋轉。
+ */
+function mergeStaticParts(group: THREE.Object3D, keep: THREE.Object3D[] = []): void {
+  group.updateMatrixWorld(true);
+  const toLocal = group.matrixWorld.clone().invert();
+  const keepSet = new Set<THREE.Object3D>();
+  keep.forEach((k) => k.traverse((o) => keepSet.add(o)));
+  const buckets = new Map<
+    string,
+    { material: THREE.Material; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[] }
+  >();
+  const merged: THREE.Mesh[] = [];
+  group.traverse((child) => {
+    if (
+      !(child instanceof THREE.Mesh) ||
+      child instanceof THREE.InstancedMesh ||
+      keepSet.has(child) ||
+      Array.isArray(child.material)
+    ) {
+      return;
+    }
+    const src = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+    const baked = new THREE.BufferGeometry();
+    baked.setAttribute('position', src.getAttribute('position'));
+    if (!src.getAttribute('normal')) src.computeVertexNormals();
+    baked.setAttribute('normal', src.getAttribute('normal'));
+    const count = src.getAttribute('position').count;
+    baked.setAttribute(
+      'uv',
+      src.getAttribute('uv') ?? new THREE.BufferAttribute(new Float32Array(count * 2), 2),
+    );
+    baked.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLocal, child.matrixWorld));
+    const mat = child.material as THREE.Material;
+    const key = `${mat.uuid}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { material: mat, cast: child.castShadow, receive: child.receiveShadow, geos: [] };
+      buckets.set(key, bucket);
+    }
+    bucket.geos.push(baked);
+    merged.push(child);
+  });
+  if (merged.length < 2) return;
+  for (const m of merged) m.parent?.remove(m);
+  const objectId = group.userData.interactiveObjectId as InteractiveObjectId | undefined;
+  for (const bucket of buckets.values()) {
+    const geo = bucket.geos.length === 1 ? bucket.geos[0] : mergeGeometries(bucket.geos, false);
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, bucket.material);
+    mesh.castShadow = bucket.cast;
+    mesh.receiveShadow = bucket.receive;
+    if (objectId) mesh.userData.interactiveObjectId = objectId;
+    group.add(mesh);
+  }
 }
 
 interface ParrotMaterialSet {
@@ -768,9 +842,462 @@ function createSlottedRackA(
 }
 
 /**
+ * 倒掛蕨類：白色花盆開口朝下吊著，大量蕨葉從盆口往外、往下垂長，
+ * 每片葉軸兩側排列小羽片，形成蓬鬆擴張的蕨類紋理。
+ * （全部用一般 Mesh，陽台會把同材質的網格合併成一個，效能不受影響）
+ */
+export function createHangingFern(fronds = 24, reach = 0.4): THREE.Group {
+  const g = new THREE.Group();
+  const potMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.55 });
+  // 倒過來的白色花盆：底部在上、開口朝下
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.095, 0.13, 16), potMat);
+  pot.position.y = -0.24;
+  g.add(pot);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.008, 6, 20), potMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = -0.305;
+  g.add(rim);
+
+  const rachisMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.8 });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x4f9a48, roughness: 0.74, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0x5fae52, roughness: 0.74, side: THREE.DoubleSide }),
+  ];
+  const leafGeo = new THREE.PlaneGeometry(1, 1);
+  const up = new THREE.Vector3(0, 1, 0);
+  const potBottomY = -0.3;
+  const pairs = 12;
+  for (let f = 0; f < fronds; f++) {
+    const a = (f / fronds) * Math.PI * 2 + ((f * 7) % 5) * 0.09;
+    const r = reach * (0.62 + ((f * 13) % 7) * 0.07);
+    const drop = 0.7 + ((f * 5) % 4) * 0.18; // 有的平展、有的垂得深
+    const dx = Math.cos(a);
+    const dz = Math.sin(a);
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(dx * 0.06, potBottomY, dz * 0.06),
+      new THREE.Vector3(dx * r * 0.75, potBottomY - 0.02, dz * r * 0.75),
+      new THREE.Vector3(dx * r, potBottomY - r * drop, dz * r),
+    );
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.0035, 4, false), rachisMat));
+    const side = new THREE.Vector3(-dz, 0, dx);
+    const leafMat = leafMats[f % 2];
+    for (let i = 0; i < pairs; i++) {
+      const t = 0.08 + (i / pairs) * 0.9;
+      const pos = curve.getPoint(t);
+      const tangent = curve.getTangent(t);
+      const len = 0.065 * Math.sin(Math.PI * Math.min(1, t * 1.02)) + 0.018;
+      for (const sgn of [-1, 1]) {
+        const out = side.clone().multiplyScalar(sgn).addScaledVector(tangent, 0.4).normalize();
+        const normal = new THREE.Vector3().crossVectors(out, tangent).normalize();
+        if (normal.dot(up) < 0) normal.negate();
+        const yAxis = new THREE.Vector3().crossVectors(normal, out);
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, yAxis, normal));
+        leaf.scale.set(len, 0.022, 1);
+        leaf.position.copy(pos).addScaledVector(out, len / 2);
+        g.add(leaf);
+      }
+    }
+  }
+  return g;
+}
+
+/**
+ * 小藤蔓：小吊盆，細藤貼著窗面往下垂，沿途長小圓葉。
+ * 窗面在 -X 方向（藤蔓在 YZ 平面上展開），原點在吊盆底部。
+ */
+export function createTrailingVine(strands = 6, withPot = true, lengthScale = 1): THREE.Group {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.045, 0.09, 12),
+    new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.7 }),
+  );
+  if (withPot) g.add(pot);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3d6f34, roughness: 0.8 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5aa650, roughness: 0.7 });
+  const leafGeo = new THREE.SphereGeometry(0.022, 8, 6);
+  for (let i = 0; i < strands; i++) {
+    const z0 = (i / (strands - 1) - 0.5) * 0.12;
+    const len = (0.45 + ((i * 37) % 5) * 0.09) * lengthScale;
+    const sway = (i % 2 === 0 ? 1 : -1) * (0.05 + (i % 3) * 0.02);
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      pts.push(new THREE.Vector3(
+        -0.035 - t * 0.02, // 從盆口邊緣長出，貼近窗面
+        0.04 - t * (len + 0.04),
+        z0 + Math.sin(t * Math.PI * 1.5) * sway + z0 * t * 1.6,
+      ));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.0075, 5, false), stemMat));
+    const leaves = 7 + (i % 3);
+    for (let k = 0; k <= leaves; k++) {
+      const p = curve.getPoint(0.08 + (k / leaves) * 0.88);
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.scale.set(0.35, 1, 1.25 - (k / leaves) * 0.35); // 扁平貼窗的小圓葉
+      leaf.position.set(p.x + 0.006, p.y, p.z + (k % 2 === 0 ? 0.014 : -0.014));
+      g.add(leaf);
+    }
+  }
+  return g;
+}
+
+/**
+ * 站在服務人員頭上／肩膀上的小鸚鵡（Q 版），原點在腳底，面向 +Z。
+ * - cockatoo 巴丹：白色身體、黃色冠羽、黑色彎嘴
+ * - sunConure 金太陽：橘黃色身體、橘紅臉頰、綠色翅膀、綠藍尾羽
+ * - cockatiel 玄鳳：灰色身體、黃色頭與冠羽、橘色腮紅、白色翼斑
+ */
+export function createPerchedBird(kind: 'cockatoo' | 'sunConure' | 'cockatiel'): THREE.Group {
+  const g = new THREE.Group();
+  const mat = (color: number, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness });
+  const palette = {
+    cockatoo: { body: 0xf6f5f0, belly: 0xffffff, head: 0xf6f5f0, wing: 0xe6e4dc, tail: 0xe8e5da, beak: 0x2a2a2c, crest: 0xf3cf3e, cheek: 0 },
+    sunConure: { body: 0xf6a623, belly: 0xf8c43a, head: 0xf7b52c, wing: 0x3f9a4a, tail: 0x2f7d6b, beak: 0x2a2a2c, crest: 0, cheek: 0xef6a2a },
+    cockatiel: { body: 0x8e9196, belly: 0xa7aaae, head: 0xf3dc5a, wing: 0x7a7d82, tail: 0x6f7277, beak: 0x9a9690, crest: 0xf1d64e, cheek: 0xf08a3c },
+  }[kind];
+  const size = kind === 'cockatoo' ? 1.15 : 1;
+
+  // 身體、肚子、頭
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), mat(palette.body));
+  body.scale.set(0.9, 1.2, 0.95);
+  body.position.set(0, 0.05, 0);
+  g.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), mat(palette.belly));
+  belly.scale.set(0.85, 1.05, 0.6);
+  belly.position.set(0, 0.045, 0.02);
+  g.add(belly);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), mat(palette.head));
+  head.position.set(0, 0.105, 0.012);
+  g.add(head);
+  // 翅膀（身體兩側）
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(palette.wing));
+    wing.scale.set(0.38, 1.25, 0.95);
+    wing.position.set(sx * 0.033, 0.05, -0.006);
+    wing.rotation.x = 0.25;
+    g.add(wing);
+    if (kind === 'cockatiel') {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), mat(0xf2f0ea));
+      patch.scale.set(0.5, 1.4, 1);
+      patch.position.set(sx * 0.044, 0.06, 0.006);
+      g.add(patch);
+    }
+  }
+  // 尾羽（往後下方）
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.016, kind === 'cockatiel' ? 0.09 : 0.065, 8), mat(palette.tail));
+  tail.position.set(0, 0.01, -0.045);
+  tail.rotation.x = -2.2;
+  g.add(tail);
+  // 彎嘴
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.026, 8), mat(palette.beak, 0.45));
+  beak.position.set(0, 0.098, 0.044);
+  beak.rotation.x = 2.0;
+  g.add(beak);
+  // 眼睛
+  const eyeMat = mat(0x141414, 0.3);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), eyeMat);
+    eye.position.set(sx * 0.02, 0.112, 0.03);
+    g.add(eye);
+  }
+  // 臉頰
+  if (palette.cheek) {
+    for (const sx of [-1, 1]) {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), mat(palette.cheek));
+      cheek.scale.set(0.5, 1, 1);
+      cheek.position.set(sx * 0.026, 0.098, 0.02);
+      g.add(cheek);
+    }
+  }
+  // 冠羽
+  if (palette.crest) {
+    const crestMat = mat(palette.crest);
+    const crests = kind === 'cockatoo' ? [-0.35, 0, 0.35] : [-0.12, 0.08];
+    crests.forEach((rz, i) => {
+      const len = kind === 'cockatoo' ? 0.055 - Math.abs(rz) * 0.03 : 0.06 - i * 0.012;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.008, len, 6), crestMat);
+      c.position.set(rz * 0.03, 0.135 + len * 0.35, 0.0);
+      c.rotation.set(kind === 'cockatoo' ? -0.55 : -0.3, 0, rz);
+      g.add(c);
+    });
+  }
+  // 腳
+  const footMat = mat(0x8a8a8a, 0.6);
+  for (const sx of [-1, 1]) {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.02, 6), footMat);
+    foot.position.set(sx * 0.012, 0.008, 0.008);
+    g.add(foot);
+  }
+  g.scale.setScalar(size);
+  return g;
+}
+
+/**
+ * 大葉藤蔓（像黃金葛）：幾條藤從吊點往下垂，沿途長著大片心形葉子，
+ * 葉色深綠與黃綠交錯（黃金葛的斑葉感）。原點在吊點。
+ */
+export function createPothosVine(strands = 5, lengthScale = 1): THREE.Group {
+  const g = new THREE.Group();
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x4f7f3a, roughness: 0.8 });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.6, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0x7fb24a, roughness: 0.6, side: THREE.DoubleSide }),
+  ];
+  // 心形葉片（尖端朝下）
+  const heart = new THREE.Shape();
+  heart.moveTo(0, -0.05);
+  heart.bezierCurveTo(0.04, -0.02, 0.05, 0.02, 0.03, 0.035);
+  heart.bezierCurveTo(0.015, 0.045, 0.003, 0.038, 0, 0.028);
+  heart.bezierCurveTo(-0.003, 0.038, -0.015, 0.045, -0.03, 0.035);
+  heart.bezierCurveTo(-0.05, 0.02, -0.04, -0.02, 0, -0.05);
+  const leafGeo = new THREE.ShapeGeometry(heart, 6);
+  for (let i = 0; i < strands; i++) {
+    const a = (i / strands) * Math.PI * 2 + 0.3;
+    const len = (0.4 + ((i * 11) % 4) * 0.08) * lengthScale;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(Math.cos(a) * 0.08, -len * 0.3, Math.sin(a) * 0.08),
+      new THREE.Vector3(Math.cos(a) * 0.12, -len * 0.65, Math.sin(a) * 0.12),
+      new THREE.Vector3(Math.cos(a) * 0.1, -len, Math.sin(a) * 0.1),
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.006, 5, false), stemMat));
+    const leaves = 6;
+    for (let k = 0; k < leaves; k++) {
+      const t = 0.12 + (k / leaves) * 0.85;
+      const p = curve.getPoint(t);
+      const leaf = new THREE.Mesh(leafGeo, leafMats[(i + k) % 2]);
+      const side = k % 2 === 0 ? 1 : -1;
+      leaf.position.copy(p);
+      // 葉子朝外、微微下垂，左右交錯
+      leaf.rotation.set(-0.35, a + side * 0.7 + Math.PI / 2, side * 0.3);
+      leaf.scale.setScalar(1.15 - t * 0.35);
+      g.add(leaf);
+    }
+  }
+  return g;
+}
+
+/**
+ * 開花藤蔓（像紫藤）：幾條藤從吊點往下垂，沿途有綠葉，下半段掛著一串串小花瓣。
+ * 原點在吊點。
+ */
+export function createFlowerVine(flowerColor: number, strands = 5): THREE.Group {
+  const g = new THREE.Group();
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x4a7a40, roughness: 0.8 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5c9e4e, roughness: 0.72 });
+  const petalMat = new THREE.MeshStandardMaterial({ color: flowerColor, roughness: 0.7 });
+  const petalGeo = new THREE.SphereGeometry(0.016, 6, 5);
+  const leafGeo = new THREE.SphereGeometry(0.02, 6, 5);
+  for (let i = 0; i < strands; i++) {
+    const a = (i / strands) * Math.PI * 2;
+    const len = 0.32 + ((i * 7) % 4) * 0.06;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(Math.cos(a) * 0.06, -len * 0.35, Math.sin(a) * 0.06),
+      new THREE.Vector3(Math.cos(a) * 0.09, -len * 0.7, Math.sin(a) * 0.09),
+      new THREE.Vector3(Math.cos(a) * 0.08, -len, Math.sin(a) * 0.08),
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.005, 4, false), stemMat));
+    for (let k = 1; k <= 4; k++) {
+      const p = curve.getPoint(k * 0.12);
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.scale.set(1, 0.5, 1.4);
+      leaf.position.set(p.x + (k % 2 ? 0.015 : -0.015), p.y, p.z);
+      g.add(leaf);
+    }
+    // 下半段一串花：越往下越小
+    for (let k = 0; k < 12; k++) {
+      const t = 0.5 + (k / 12) * 0.5;
+      const p = curve.getPoint(t);
+      const spread = 0.03 * (1 - (t - 0.5) * 1.4);
+      const petal = new THREE.Mesh(petalGeo, petalMat);
+      const ang = k * 2.1;
+      petal.position.set(p.x + Math.cos(ang) * spread, p.y, p.z + Math.sin(ang) * spread);
+      petal.scale.setScalar(1 - (t - 0.5) * 0.9);
+      g.add(petal);
+    }
+  }
+  return g;
+}
+
+/**
+ * 龜背芋盆栽：長葉柄從盆中往外撐開，頂端是有深裂口與孔洞的大片心形葉子。
+ * height 為整株最高點（約到第二層鳥籠，1.2m）。原點在盆底。
+ */
+export function createMonstera(height = 1.2): THREE.Group {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.15, 0.36, 16),
+    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.78 }),
+  );
+  pot.position.y = 0.18;
+  pot.castShadow = true;
+  g.add(pot);
+  const soil = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.185, 0.185, 0.03, 16),
+    new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.95 }),
+  );
+  soil.position.y = 0.355;
+  g.add(soil);
+
+  // 龜背芋葉形：寬大的心形，葉緣有幾道細長裂口切向中脈，靠近中脈有小孔
+  const L = 0.36; // 葉長（葉基到葉尖）
+  const W = 0.44; // 葉寬
+  const halfWidthAt = (t: number) => (W / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)), 0.7);
+  const slitTs = [0.28, 0.45, 0.62, 0.78];
+  const sidePts = (sgn: number): [number, number][] => {
+    const pts: [number, number][] = [];
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const y = t * L;
+      const slit = slitTs.find((st) => Math.abs(t - st) < 0.5 / steps);
+      if (slit !== undefined) {
+        // 細長裂口：葉緣 → 往內切到一半 → 回到葉緣
+        const hw = halfWidthAt(t);
+        pts.push([sgn * hw, y - 0.008]);
+        pts.push([sgn * hw * 0.42, y + 0.004]);
+        pts.push([sgn * hw, y + 0.01]);
+      } else {
+        pts.push([sgn * halfWidthAt(t), y]);
+      }
+    }
+    return pts;
+  };
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0.03); // 心形凹口
+  for (const [x, y] of sidePts(1)) leafShape.lineTo(x, y);
+  leafShape.lineTo(0, L);
+  for (const [x, y] of sidePts(-1).reverse()) leafShape.lineTo(x, y);
+  leafShape.closePath();
+  for (const [hx, hy] of [[0.05, 0.14], [-0.05, 0.2], [0.045, 0.26], [-0.045, 0.1]]) {
+    const hole = new THREE.Path();
+    hole.absellipse(hx, hy, 0.011, 0.018, 0, Math.PI * 2, false, 0);
+    leafShape.holes.push(hole);
+  }
+  const leafGeo = new THREE.ShapeGeometry(leafShape, 6);
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x2f6f35, roughness: 0.5, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0x3d8a43, roughness: 0.5, side: THREE.DoubleSide }),
+  ];
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x4d8a43, roughness: 0.7 });
+  const up = new THREE.Vector3(0, 1, 0);
+  const k = height / 1.2;
+
+  // [水平角度, 葉柄長, 葉柄外傾, 葉子大小]：上半部 6 片較直立往上長，下半部 4 片較矮
+  const leaves: [number, number, number, number][] = [
+    [0.3, 0.6, 0.22, 1.0],
+    [1.35, 0.68, 0.16, 1.05],
+    [2.4, 0.56, 0.26, 0.95],
+    [3.45, 0.66, 0.18, 1.0],
+    [4.5, 0.58, 0.24, 0.95],
+    [5.5, 0.7, 0.14, 1.0],
+    // 下半部：葉柄短、葉子小一點，填滿盆口上方
+    [0.85, 0.22, 0.5, 0.78],
+    [2.95, 0.26, 0.45, 0.8],
+    [4.95, 0.2, 0.55, 0.75],
+    [1.95, 0.3, 0.4, 0.82],
+  ];
+  leaves.forEach(([yaw, len, lean, size], i) => {
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const base = new THREE.Vector3(cy * 0.04, 0.36, sy * 0.04);
+    const dir = new THREE.Vector3(cy * lean, 1, sy * lean).normalize();
+    const stemLen = len * k * 0.82; // 讓最高的葉尖約落在 height
+    const stemGeo = new THREE.CylinderGeometry(0.008, 0.012, stemLen, 6);
+    stemGeo.translate(0, stemLen / 2, 0);
+    const stem = new THREE.Mesh(stemGeo, stemMat);
+    stem.position.copy(base);
+    stem.quaternion.setFromUnitVectors(up, dir);
+    g.add(stem);
+    const tip = base.clone().addScaledVector(dir, stemLen);
+    // 葉片從葉柄頂端往上長
+    // 葉尖朝上、只微微往外；葉面朝外上方
+    const outward = new THREE.Vector3(cy * 0.55, 0.85, sy * 0.55).normalize();
+    const normal = new THREE.Vector3(cy, 0.45, sy);
+    normal.addScaledVector(outward, -normal.dot(outward)).normalize();
+    const xAxis = new THREE.Vector3().crossVectors(outward, normal).normalize();
+    const leaf = new THREE.Mesh(leafGeo, leafMats[i % 2]);
+    leaf.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, outward, normal));
+    leaf.position.copy(tip);
+    leaf.scale.setScalar(size * k);
+    leaf.castShadow = true;
+    g.add(leaf);
+  });
+  return g;
+}
+
+/**
+ * 掛板鹿角蕨：一塊直立的長方形木板上，緊貼著種了一大一小兩株鹿角蕨。
+ * 每株底部有貼板的圓形盾葉，鹿角狀的葉片從植株中心「往上」長、末端分岔。
+ * 木板面向 +Z（房間內側），原點在木板中心。
+ */
+export function createStaghornBoard(): THREE.Group {
+  const g = new THREE.Group();
+  const boardW = 0.34;
+  const boardH = 0.44;
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(boardW, boardH, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x8a5e3b, roughness: 0.88 }),
+  );
+  board.castShadow = true;
+  g.add(board);
+
+  const shieldMat = new THREE.MeshStandardMaterial({ color: 0x8c9a4e, roughness: 0.8 });
+  const frondMat = new THREE.MeshStandardMaterial({ color: 0x4f8a43, roughness: 0.72 });
+  const down = new THREE.Vector3(0, -1, 0);
+
+  // 一片葉子：尖端在植株中心，往 dir 方向長、越長越寬，末端分岔成鹿角
+  const addFrond = (origin: THREE.Vector3, angle: number, len: number, width: number) => {
+    const dir = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0.28).normalize();
+    const geo = new THREE.ConeGeometry(width, len, 6);
+    geo.translate(0, -len / 2, 0);
+    const frond = new THREE.Mesh(geo, frondMat);
+    frond.scale.set(1, 1, 0.3);
+    frond.position.copy(origin);
+    frond.quaternion.setFromUnitVectors(down, dir);
+    frond.castShadow = true;
+    g.add(frond);
+    const tip = origin.clone().add(dir.clone().multiplyScalar(len * 0.92));
+    for (const side of [-0.4, 0.4]) {
+      const forkDir = new THREE.Vector3(Math.cos(angle + side), Math.sin(angle + side), 0.2).normalize();
+      const forkLen = len * 0.36;
+      const fg = new THREE.ConeGeometry(width * 0.6, forkLen, 5);
+      fg.translate(0, -forkLen / 2, 0);
+      const fork = new THREE.Mesh(fg, frondMat);
+      fork.scale.set(1, 1, 0.3);
+      fork.position.copy(tip);
+      fork.quaternion.setFromUnitVectors(down, forkDir);
+      g.add(fork);
+    }
+  };
+
+  // 一株：盾葉＋往上展開的葉片（角度集中在 45°～135°，也就是朝上）
+  const addPlant = (cx: number, cy: number, size: number) => {
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(0.075 * size, 14, 10), shieldMat);
+    shield.scale.set(1, 0.85, 0.4);
+    shield.position.set(cx, cy, 0.03);
+    g.add(shield);
+    const origin = new THREE.Vector3(cx, cy, 0.05);
+    const angles = [55, 75, 92, 110, 128];
+    angles.forEach((deg, i) => {
+      const k = i === 2 ? 1.15 : i === 1 || i === 3 ? 1.05 : 0.9;
+      addFrond(origin, (deg * Math.PI) / 180, 0.3 * size * k, 0.05 * size);
+    });
+  };
+
+  // 大株在左下、小株緊貼在右邊略高的位置
+  addPlant(-0.05, -0.1, 1);
+  addPlant(0.09, -0.02, 0.6);
+  return g;
+}
+
+/**
  * Builds natural wooden branch play stand (F: 60x60x120cm).
  */
-function createBranchStand(woodMat: THREE.Material, matFloorColor = 0x564d44): THREE.Group {
+export function createBranchStand(woodMat: THREE.Material, matFloorColor = 0x564d44): THREE.Group {
   const g = new THREE.Group();
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.78, metalness: 0.15 });
   const forkMat = new THREE.MeshStandardMaterial({ color: 0x43484e, roughness: 0.5, metalness: 0.55 });
@@ -800,24 +1327,57 @@ function createBranchStand(woodMat: THREE.Material, matFloorColor = 0x564d44): T
   pad.castShadow = true;
   g.add(pad);
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.048, 1.05, 8), woodMat);
-  trunk.position.set(0, wheelLift + 0.54, 0);
-  trunk.rotation.z = 0.08;
+  const trunkLen = 1.05;
+  const trunkCenterY = wheelLift + 0.54;
+  const trunkLean = 0.08;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.048, trunkLen, 8), woodMat);
+  trunk.position.set(0, trunkCenterY, 0);
+  trunk.rotation.z = trunkLean;
   trunk.castShadow = true;
   g.add(trunk);
 
-  const branches = [
-    { pos: [0.14, 0.78, 0.05], rot: [0.2, 0, -1.0], len: 0.46 },
-    { pos: [-0.15, 0.88, -0.06], rot: [-0.15, 0.3, 1.1], len: 0.42 },
-    { pos: [0.05, 1.04, -0.14], rot: [-0.9, 0.2, 0.15], len: 0.36 },
-    { pos: [-0.05, 0.62, 0.14], rot: [0.85, -0.1, -0.25], len: 0.34 },
+  // 主幹上某個高度的中心點（主幹往 -X 微傾）
+  const trunkPoint = (y: number) =>
+    new THREE.Vector3(-Math.tan(trunkLean) * (y - trunkCenterY), y, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  // 從 base 點往 dir 方向長出一根樹枝，根部埋進主幹裡，接縫處加一個小節點
+  const addLimb = (base: THREE.Vector3, dir: THREE.Vector3, len: number, rBase: number, rTip: number) => {
+    const geo = new THREE.CylinderGeometry(rTip, rBase, len, 7);
+    geo.translate(0, len / 2, 0);
+    const limb = new THREE.Mesh(geo, woodMat);
+    limb.position.copy(base);
+    limb.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+    limb.castShadow = true;
+    g.add(limb);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(rBase * 1.15, 8, 6), woodMat);
+    knot.position.copy(base);
+    g.add(knot);
+    return base.clone().add(dir.clone().normalize().multiplyScalar(len));
+  };
+
+  // [高度, 水平角度, 仰角, 長度]
+  const limbs: [number, number, number, number][] = [
+    [0.5, 0.4, 0.35, 0.34],
+    [0.66, 2.3, 0.45, 0.4],
+    [0.8, -1.0, 0.4, 0.42],
+    [0.92, 3.6, 0.55, 0.36],
+    [1.02, 1.2, 0.7, 0.3],
   ];
-  for (const b of branches) {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.024, b.len, 7), woodMat);
-    br.position.set(b.pos[0], wheelLift + b.pos[1], b.pos[2]);
-    br.rotation.set(b.rot[0], b.rot[1], b.rot[2]);
-    br.castShadow = true;
-    g.add(br);
+  for (const [h, yaw, pitch, len] of limbs) {
+    const base = trunkPoint(wheelLift + h);
+    const dir = new THREE.Vector3(
+      Math.cos(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.sin(yaw) * Math.cos(pitch),
+    );
+    const tip = addLimb(base, dir, len, 0.024, 0.016);
+    // 末端分出一根小枝，像真的樹枝分岔
+    const twig = new THREE.Vector3(
+      Math.cos(yaw + 0.7) * Math.cos(pitch + 0.5),
+      Math.sin(pitch + 0.5),
+      Math.sin(yaw + 0.7) * Math.cos(pitch + 0.5),
+    );
+    addLimb(tip.clone().sub(dir.clone().normalize().multiplyScalar(len * 0.35)), twig, len * 0.45, 0.014, 0.01);
   }
 
   return g;
@@ -828,57 +1388,70 @@ function createBranchStand(woodMat: THREE.Material, matFloorColor = 0x564d44): T
  * Male: light grey sleeveless shirt, black shorts, white shoes + white socks.
  * Female: white short-sleeve tee, light denim jeans, white shoes.
  */
-function createChibiStaff(
-  variant: 'male' | 'female',
+export function createChibiStaff(
+  variant: 'male' | 'female' | 'bob',
   shadowTex: THREE.CanvasTexture,
   waypoints: THREE.Vector3[],
 ): StaffRig {
   const group = new THREE.Group();
+  // 'bob'：短鮑伯頭女生（米白上衣＋咖啡色圍裙＋藍灰裙子＋咖啡色鞋），對應團隊成員第三位插圖
+  const isBob = variant === 'bob';
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4cfb0, roughness: 0.68 });
   const hairMat = new THREE.MeshStandardMaterial({
-    color: variant === 'male' ? 0x2a231f : 0x3b2a22,
+    color: variant === 'male' ? 0x1f1c1a : isBob ? 0x5a3a2a : 0x3b2a22,
     roughness: 0.75,
   });
   const shirtMat = new THREE.MeshStandardMaterial({
-    color: variant === 'male' ? 0xc8ccd0 : 0xf7f7f5,
+    // 男生照團隊成員第二位插圖：橄欖綠背心
+    color: variant === 'male' ? 0x7f8e68 : isBob ? 0xf7f1e5 : 0xf7f7f5,
     roughness: 0.82,
   });
   const bottomMat = new THREE.MeshStandardMaterial({
-    color: variant === 'male' ? 0x232528 : 0x7ea6c8,
+    color: variant === 'male' ? 0x33363b : isBob ? 0x4a5a6b : 0x7ea6c8,
     roughness: 0.8,
   });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.55 });
+  const shoeMat = new THREE.MeshStandardMaterial({
+    color: isBob ? 0x7a4e3a : variant === 'male' ? 0xcfd3d6 : 0xf4f4f2,
+    roughness: 0.55,
+  });
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.3 });
 
   addContactShadow(group, shadowTex, 0.5, 0.5, 0.015);
 
   // Legs
   const legGeo = new THREE.CylinderGeometry(0.048, 0.042, variant === 'male' ? 0.28 : 0.34, 10);
-  const leftLeg = new THREE.Mesh(legGeo, variant === 'male' ? skinMat : bottomMat);
+  const leftLeg = new THREE.Mesh(legGeo, variant === 'female' ? bottomMat : skinMat);
   leftLeg.position.set(-0.08, 0.2, 0);
   leftLeg.castShadow = true;
   group.add(leftLeg);
 
-  const rightLeg = new THREE.Mesh(legGeo, variant === 'male' ? skinMat : bottomMat);
+  const rightLeg = new THREE.Mesh(legGeo, variant === 'female' ? bottomMat : skinMat);
   rightLeg.position.set(0.08, 0.2, 0);
   rightLeg.castShadow = true;
   group.add(rightLeg);
 
-  // White socks + shoes attached to each leg
+  // 鞋子（男生是灰色拖鞋）
   for (const leg of [leftLeg, rightLeg]) {
     if (variant === 'male') {
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.044, 0.09, 8), shoeMat);
-      sock.position.y = -0.1;
-      leg.add(sock);
+      const slipper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 14), shoeMat);
+      slipper.scale.set(0.85, 1, 1.25);
+      slipper.position.set(0, -0.17, 0.03);
+      leg.add(slipper);
+      continue;
     }
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.16), shoeMat);
     shoe.position.set(0, -0.16, 0.03);
     leg.add(shoe);
   }
 
-  // Shorts / Jeans hip
-  const hip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.2), bottomMat);
-  hip.position.y = 0.42;
+  // Shorts / Jeans hip（鮑伯頭女生是 A 字裙）
+  const hip = new THREE.Mesh(
+    isBob
+      ? new THREE.CylinderGeometry(0.15, 0.21, 0.22, 14)
+      : new THREE.BoxGeometry(0.28, 0.18, 0.2),
+    bottomMat,
+  );
+  hip.position.y = isBob ? 0.41 : 0.42;
   hip.castShadow = true;
   group.add(hip);
 
@@ -900,7 +1473,51 @@ function createChibiStaff(
   rightArm.castShadow = true;
   group.add(rightArm);
 
-  if (variant === 'female') {
+  if (isBob) {
+    // 咖啡色圍裙：貼合身體弧度的胸片＋腰帶＋往外散開的下襬＋掛脖帶＋口袋
+    const apronMat = new THREE.MeshStandardMaterial({
+      color: 0x9c6b4e,
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+    });
+    const apronDark = new THREE.MeshStandardMaterial({ color: 0x7e5238, roughness: 0.85 });
+    const bib = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.143, 0.152, 0.2, 16, 1, true, -0.62, 1.24),
+      apronMat,
+    );
+    bib.position.y = 0.66;
+    group.add(bib);
+    const lowerApron = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.158, 0.222, 0.24, 18, 1, true, -0.78, 1.56),
+      apronMat,
+    );
+    lowerApron.position.y = 0.4;
+    group.add(lowerApron);
+    const waistBand = new THREE.Mesh(new THREE.TorusGeometry(0.154, 0.011, 6, 28), apronDark);
+    waistBand.rotation.x = Math.PI / 2;
+    waistBand.position.y = 0.54;
+    group.add(waistBand);
+    // 背後的蝴蝶結
+    for (const sx of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), apronDark);
+      loop.scale.set(1.3, 0.8, 0.5);
+      loop.position.set(sx * 0.03, 0.54, -0.16);
+      group.add(loop);
+    }
+    // 掛脖帶
+    for (const sx of [-1, 1]) {
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 6), apronDark);
+      strap.position.set(sx * 0.052, 0.815, 0.112);
+      strap.rotation.set(-0.45, 0, sx * 0.3); // 上端往脖子中央收
+      group.add(strap);
+    }
+    // 胸前口袋
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.01), apronDark);
+    pocket.position.set(0, 0.63, 0.152);
+    group.add(pocket);
+  }
+
+  if (variant !== 'male') {
     const sleeveGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.11, 8);
     const lSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
     lSleeve.position.y = 0.08;
@@ -923,6 +1540,55 @@ function createChibiStaff(
   );
   hair.position.set(0, 1.09, -0.015);
   group.add(hair);
+
+  if (variant === 'male') {
+    // 刺刺短髮
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 6), hairMat);
+      spike.position.set(Math.sin(a) * 0.12, 1.27, Math.cos(a) * 0.12 - 0.02);
+      spike.rotation.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
+      group.add(spike);
+    }
+    // 頭上站著的巴丹鸚鵡
+    const cockatoo = createPerchedBird('cockatoo');
+    cockatoo.position.set(0.07, 1.27, 0.0);
+    cockatoo.scale.setScalar(1.6);
+    group.add(cockatoo);
+  }
+
+  if (isBob) {
+    // 鮑伯頭：包住兩側與後腦、長度到下巴
+    const bob = new THREE.Mesh(
+      // 前方臉部留空（phi 以 +Z 為 0.5π），其餘包住
+      new THREE.SphereGeometry(0.245, 18, 14, Math.PI * 0.68, Math.PI * 1.64, 0, Math.PI * 0.72),
+      hairMat,
+    );
+    bob.position.set(0, 1.07, -0.01);
+    group.add(bob);
+    // 瀏海
+    const bangs = new THREE.Mesh(
+      new THREE.SphereGeometry(0.236, 16, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.12, Math.PI * 0.2),
+      hairMat,
+    );
+    bangs.position.set(0, 1.07, 0);
+    group.add(bangs);
+  }
+
+  if (variant === 'female') {
+    // 右肩（角色面向 +Z，右手邊是 -X）站著金太陽
+    const conure = createPerchedBird('sunConure');
+    conure.position.set(-0.25, 0.8, 0.02);
+    conure.scale.setScalar(1.35);
+    group.add(conure);
+  }
+  if (isBob) {
+    // 左肩站著玄鳳（右手操作滑鼠，不擋到）
+    const tiel = createPerchedBird('cockatiel');
+    tiel.position.set(0.25, 0.8, 0.02);
+    tiel.scale.setScalar(1.35);
+    group.add(tiel);
+  }
 
   if (variant === 'female') {
     // Ponytail
@@ -950,11 +1616,12 @@ function createChibiStaff(
     waypoints,
     segmentIndex: 0,
     segmentT: 0,
-    speed: variant === 'male' ? 0.62 : 0.5,
-    bobOffset: variant === 'male' ? 0 : Math.PI,
+    speed: variant === 'male' ? 0.62 : isBob ? 0.46 : 0.5,
+    bobOffset: variant === 'male' ? 0 : isBob ? Math.PI * 0.5 : Math.PI,
     pauseTimer: 0,
-    pauseDuration: variant === 'male' ? 1.5 : 1.9,
+    pauseDuration: variant === 'male' ? 1.5 : isBob ? 2.2 : 1.9,
     yieldTimer: 0,
+    workTimer: 0,
     direction: 1,
   };
 }
@@ -1248,6 +1915,27 @@ export function buildParrotInnScene(
   const exhaustDarkMat = new THREE.MeshStandardMaterial({ color: 0x35393e, roughness: 0.62 });
   const exhaustBladeMat = new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.42, metalness: 0.35 });
   const fanRotors: THREE.Group[] = [];
+  // 之後會整組合併成少數網格的靜態群組（效能優化）
+  const staticGroups: THREE.Object3D[] = [];
+  // 室內面：白色浮雕扇葉，後方底色略灰，讓立體感更明顯
+  const exhaustRecessMat = new THREE.MeshStandardMaterial({ color: 0xd9d7d1, roughness: 0.75 });
+  const exhaustBladeFaceMat = new THREE.MeshStandardMaterial({ color: 0xfbfaf7, roughness: 0.42 });
+  // 室內面扇葉的形狀：從中心往外、尾端圓弧並略微彎曲的葉片
+  const fanBladeShape = new THREE.Shape();
+  fanBladeShape.moveTo(0.022, -0.012);
+  fanBladeShape.quadraticCurveTo(0.07, -0.03, 0.098, -0.006);
+  fanBladeShape.quadraticCurveTo(0.104, 0.022, 0.078, 0.034);
+  fanBladeShape.quadraticCurveTo(0.05, 0.026, 0.022, 0.012);
+  fanBladeShape.closePath();
+  // 浮雕扇葉：有厚度、邊緣圓角，從底面微微凸起
+  const fanBladeFaceGeo = new THREE.ExtrudeGeometry(fanBladeShape, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 4,
+    curveSegments: 8,
+  });
   const windWisps: {
     mesh: THREE.Mesh;
     mat: THREE.MeshBasicMaterial;
@@ -1290,6 +1978,7 @@ export function buildParrotInnScene(
     winGroup.add(mullion);
     winGroup.position.set(wx, 1.52, -halfD - t / 2);
     root.add(winGroup);
+    staticGroups.push(winGroup);
 
     // Uniform square through-window exhaust fan flush in the upper-right corner (no round sleeve)
     const fanX = wx + 0.505 - fanSize / 2; // wx + 0.375 -> flush with right frame inner edge
@@ -1327,10 +2016,20 @@ export function buildParrotInnScene(
     indoorBezel.position.z = 0.09;
     fanGroup.add(indoorBezel);
 
-    for (const sy of [-0.06, 0, 0.06]) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.012, 0.01), exhaustFanMat);
-      slat.position.set(0, sy, 0.106);
-      fanGroup.add(slat);
+    // 室內面：內嵌的圓形凹槽＋白色扇葉紋路（靜態，不轉動）
+    const recess = new THREE.Mesh(new THREE.CircleGeometry(0.108, 32), exhaustRecessMat);
+    recess.position.z = 0.1025;
+    fanGroup.add(recess);
+    // 軸心：圓潤的浮雕凸起
+    const fanHubFace = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 10), exhaustBladeFaceMat);
+    fanHubFace.scale.set(1, 1, 0.55);
+    fanHubFace.position.z = 0.1035;
+    fanGroup.add(fanHubFace);
+    for (let b = 0; b < 5; b++) {
+      const blade = new THREE.Mesh(fanBladeFaceGeo, exhaustBladeFaceMat);
+      blade.rotation.z = (b / 5) * Math.PI * 2;
+      blade.position.z = 0.1028;
+      fanGroup.add(blade);
     }
 
     // Slim square outdoor trim & rain lip (-Z exterior face, exact same 0.26 x 0.26 footprint)
@@ -1375,9 +2074,9 @@ export function buildParrotInnScene(
       rotor.add(bladePivot);
     }
     fanGroup.add(rotor);
-    fanRotors.push(rotor);
 
     root.add(fanGroup);
+    staticGroups.push(fanGroup);
 
     // Finer, light-blue pig-tail corkscrew airflow spirals (count halved: 2 per fan)
     const extStartZ = -halfD - t - 0.14;
@@ -1578,42 +2277,11 @@ export function buildParrotInnScene(
   entryDoormat.receiveShadow = true;
   root.add(entryDoormat);
 
-  // Potted green plant on the RIGHT side when entering (+Z side), height matching a 2-tier rack (~1.19 m)
-  const entryPlantGroup = new THREE.Group();
-  const entryPot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.2, 0.15, 0.4, 12),
-    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.78 }),
-  );
-  entryPot.position.y = 0.2;
-  entryPot.castShadow = true;
-  entryPlantGroup.add(entryPot);
-  const entrySoil = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12),
-    new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.95 }),
-  );
-  entrySoil.position.y = 0.39;
-  entryPlantGroup.add(entrySoil);
-  const entryLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7d3c, roughness: 0.72 });
-  // Lower ring of broad leaves
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2;
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.62, 6), entryLeafMat);
-    leaf.position.set(Math.cos(angle) * 0.12, 0.68, Math.sin(angle) * 0.12);
-    leaf.rotation.set(Math.sin(angle) * 0.48, angle, -Math.cos(angle) * 0.48);
-    leaf.castShadow = true;
-    entryPlantGroup.add(leaf);
-  }
-  // Tall crown leaves reaching ~1.19 m (matching 2-tier rack A height)
-  for (let i = 0; i < 5; i++) {
-    const angle = (i / 5) * Math.PI * 2 + 0.35;
-    const tallLeaf = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.78, 6), entryLeafMat);
-    tallLeaf.position.set(Math.cos(angle) * 0.07, 0.84, Math.sin(angle) * 0.07);
-    tallLeaf.rotation.set(Math.sin(angle) * 0.24, angle, -Math.cos(angle) * 0.24);
-    tallLeaf.castShadow = true;
-    entryPlantGroup.add(tallLeaf);
-  }
+  // 門口進門右手邊（+Z 側）：龜背芋盆栽，高度約到第二層鳥籠（~1.2m）
+  const entryPlantGroup = createMonstera(1.2);
   entryPlantGroup.position.set(-halfW + 0.39, floorTopY, halfD - 0.28);
   root.add(entryPlantGroup);
+  staticGroups.push(entryPlantGroup);
 
   // South (Front) wall completely removed for unobstructed cutaway viewing
 
@@ -1764,54 +2432,25 @@ export function buildParrotInnScene(
   sinkGroup.position.set(dividerX + 1.35, floorTopY, -halfD + 0.45);
   balconyGroup.add(sinkGroup);
 
-  // Hanging staghorn fern (鹿角蕨) mounted on the balcony north window above the sink
-  const fernGroup = new THREE.Group();
-  const mountDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10),
-    new THREE.MeshStandardMaterial({ color: 0x7c5333, roughness: 0.88 }),
-  );
-  mountDisc.rotation.x = Math.PI / 2;
-  fernGroup.add(mountDisc);
-  const fernMat = new THREE.MeshStandardMaterial({ color: 0x457d3e, roughness: 0.75 });
-  for (let i = 0; i < 6; i++) {
-    const spread = (i - 2.5) * 0.26;
-    const frond = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.34, 5), fernMat);
-    frond.position.set(Math.sin(spread) * 0.12, -0.14 - (i % 2) * 0.04, 0.08);
-    frond.rotation.set(0.35 + Math.PI, 0, spread * 0.9);
-    fernGroup.add(frond);
-  }
-  fernGroup.position.set(dividerX + 1.48, 1.62, -halfD + 0.08);
-  balconyGroup.add(fernGroup);
+  // 鹿角蕨：長方形木板上緊貼著一大一小兩株，掛在水槽上方的北側窗前
+  const staghorn = createStaghornBoard();
+  staghorn.position.set(dividerX + 1.5, 1.6, -halfD + 0.08);
+  balconyGroup.add(staghorn);
 
-  // Three hanging balcony ceiling & window-top green plants (matching user's IMG_0416 reference photo)
-  const balPotMat = new THREE.MeshStandardMaterial({ color: 0x3f4649, roughness: 0.72 });
-  const balLeafMatA = new THREE.MeshStandardMaterial({ color: 0x2f7539, roughness: 0.76 });
-  const balLeafMatB = new THREE.MeshStandardMaterial({ color: 0x4b8f50, roughness: 0.74 });
-  const makeHangingPlant = (fronds: number, length: number, radius: number, mat: THREE.Material) => {
-    const g = new THREE.Group();
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.065, 0.12, 10), balPotMat);
-    g.add(pot);
-    for (let i = 0; i < fronds; i++) {
-      const a = (i / fronds) * Math.PI * 2;
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(radius, length, 5), i % 2 === 0 ? mat : balLeafMatB);
-      frond.position.set(Math.cos(a) * 0.09, -length * 0.42 - (i % 3) * 0.04, Math.sin(a) * 0.09);
-      frond.rotation.set(Math.sin(a) * 0.38 + Math.PI, a, -Math.cos(a) * 0.38);
-      g.add(frond);
-    }
-    return g;
-  };
-  // 1. Center hanging plant moved to the middle-rightmost East window edge
-  const balPlantCenter = makeHangingPlant(10, 0.52, 0.05, balLeafMatA);
-  balPlantCenter.position.set(halfW - 0.14, 2.28, -0.01);
-  balconyGroup.add(balPlantCenter);
-  // 2. Middle hanging plant shifted ~15cm left from previous offset
-  const balPlantMidRight = makeHangingPlant(9, 0.5, 0.048, balLeafMatB);
-  balPlantMidRight.position.set(halfW - 0.59, 2.28, -0.08);
-  balconyGroup.add(balPlantMidRight);
-  // 3. Bottom hanging plant shifted ~15cm left from previous offset
-  const balPlantSouthRight = makeHangingPlant(8, 0.48, 0.045, balLeafMatA);
-  balPlantSouthRight.position.set(halfW - 0.59, 2.28, 1.35);
-  balconyGroup.add(balPlantSouthRight);
+  // 陽台吊掛綠植（參考 IMG_0416）
+  // 1. 右側（東窗邊）：小藤蔓吊盆，細藤貼著窗戶往下垂
+  const balVine = createTrailingVine(6);
+  balVine.rotation.y = Math.PI; // 藤朝窗戶那一側垂
+  balVine.position.set(halfW - 0.085, 2.24, -0.01);
+  balconyGroup.add(balVine);
+  // 2. 中間：拱形下垂的蕨類吊盆
+  const balFernMid = createHangingFern(26, 0.42);
+  balFernMid.position.set(halfW - 0.69, 2.4, -0.08);
+  balconyGroup.add(balFernMid);
+  // 3. 下方（南側）：蕨類吊盆
+  const balFernSouth = createHangingFern(24, 0.4);
+  balFernSouth.position.set(halfW - 0.69, 2.4, 1.35);
+  balconyGroup.add(balFernSouth);
 
   // Two balcony tall storage racks D (76 x 46 x 181 cm) rotated longitudinally (along Z) flanking the sink
   for (const dx of [dividerX + 0.36, halfW - 0.36]) {
@@ -2075,15 +2714,12 @@ export function buildParrotInnScene(
   pcRackGroup.add(pcDeskTop);
 
   // When facing the computer (looking -X toward the west wall), LEFT is +Z and RIGHT is -Z
-  const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.16), blackMetalMat);
-  monStand.position.set(-0.04, 0.94, 0.34);
-  pcRackGroup.add(monStand);
 
   const monitor = new THREE.Mesh(
     new THREE.BoxGeometry(0.04, 0.36, 0.58),
     new THREE.MeshStandardMaterial({ color: 0x1e2124, roughness: 0.3 }),
   );
-  monitor.position.set(-0.06, 1.18, 0.34);
+  monitor.position.set(-0.06, 1.27, 0.34); // 底部離收納盒約 10 公分
   monitor.castShadow = true;
   pcRackGroup.add(monitor);
 
@@ -2097,8 +2733,94 @@ export function buildParrotInnScene(
     }),
   );
   screen.rotation.y = Math.PI / 2;
-  screen.position.set(-0.038, 1.18, 0.34);
+  screen.position.set(-0.038, 1.27, 0.34);
   pcRackGroup.add(screen);
+  const screenIdleMat = screen.material as THREE.Material;
+
+  // 操作電腦時的畫面：「Parrot Inn 客棧優點」圖片（置中、白底）
+  const screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 1040;
+  screenCanvas.height = 600;
+  const screenTex = trackTex(new THREE.CanvasTexture(screenCanvas));
+  screenTex.colorSpace = THREE.SRGBColorSpace;
+  const screenActiveMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false });
+  {
+    const ctx = screenCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, screenCanvas.width, screenCanvas.height);
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (!ctx) return;
+      const s = Math.min(screenCanvas.width / img.width, screenCanvas.height / img.height);
+      const w = img.width * s;
+      const h = img.height * s;
+      ctx.drawImage(img, (screenCanvas.width - w) / 2, (screenCanvas.height - h) / 2, w, h);
+      screenTex.needsUpdate = true;
+    };
+    img.src = '/assets/photos/text_advantages.png';
+  }
+
+  // 螢幕正下方的黑色收納盒，同時當作螢幕底座（螢幕直接放在盒子上）
+  const storageBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 0.0825, 0.54),
+    new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.45 }),
+  );
+  storageBox.position.set(-0.01, 0.94875, 0.34);
+  storageBox.castShadow = true;
+  pcRackGroup.add(storageBox);
+  // 螢幕支架：盒子上的底板＋約 10 公分高的支柱
+  const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.2), blackMetalMat);
+  standBase.position.set(-0.05, 0.996, 0.34);
+  pcRackGroup.add(standBase);
+  const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.06), blackMetalMat);
+  standNeck.position.set(-0.075, 1.05, 0.34);
+  standNeck.castShadow = true;
+  pcRackGroup.add(standNeck);
+
+  // 收納盒正面的開口（鍵盤滑鼠從這裡拿出）
+  const boxSlot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.004, 0.03, 0.44),
+    new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.8 }),
+  );
+  boxSlot.position.set(0.0915, 0.948, 0.34);
+  pcRackGroup.add(boxSlot);
+
+  // 鍵盤、滑鼠：平常收在盒子裡，操作時拿出來放到桌面前緣
+  const keyboard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.018, 0.34),
+    new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.5 }),
+  );
+  const mouse = new THREE.Mesh(
+    new THREE.SphereGeometry(0.026, 12, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.45 }),
+  );
+  mouse.scale.set(1.2, 0.55, 0.85);
+  keyboard.visible = false;
+  mouse.visible = false;
+  pcRackGroup.add(keyboard, mouse);
+  const kbStored = new THREE.Vector3(0.0, 0.948, 0.34);
+  const kbOut = new THREE.Vector3(0.2, 0.917, 0.34);
+  const mouseStored = new THREE.Vector3(0.0, 0.948, 0.2);
+  const mouseOut = new THREE.Vector3(0.2, 0.92, 0.1);
+  const computerState = { target: 0, progress: 0 };
+  const updateComputer = (dt: number) => {
+    const step = dt / 0.8; // 拿出／收回約 0.8 秒
+    if (computerState.progress < computerState.target) {
+      computerState.progress = Math.min(computerState.target, computerState.progress + step);
+    } else if (computerState.progress > computerState.target) {
+      computerState.progress = Math.max(computerState.target, computerState.progress - step);
+    }
+    const p = computerState.progress;
+    const lift = 0; // 從盒子正面開口直接滑出／滑入
+    keyboard.visible = mouse.visible = p > 0.3; // 還在盒子裡時藏起來
+    keyboard.position.lerpVectors(kbStored, kbOut, p);
+    keyboard.position.y += lift;
+    mouse.position.lerpVectors(mouseStored, mouseOut, p);
+    mouse.position.y += lift;
+    (screen as THREE.Mesh).material = computerState.target === 1 && p > 0.6 ? screenActiveMat : screenIdleMat;
+  };
 
   // Small potted palm plant on the RIGHT (-Z) side when facing the computer
   const pot = new THREE.Mesh(
@@ -2122,34 +2844,45 @@ export function buildParrotInnScene(
 
   // --- CEILING FOLIAGE & FLOWERS (airy hanging vines & wisteria clusters, no solid slab blocking overview) ---
   const ceilingFoliage = new THREE.Group();
-  const vineMat = new THREE.MeshStandardMaterial({ color: 0x4c8549, roughness: 0.82 });
-  const purpleFlowerMat = new THREE.MeshStandardMaterial({ color: 0xa78bc4, roughness: 0.78 });
-  const whiteFlowerMat = new THREE.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.78 });
 
   // Thin open steel ceiling wire strips supporting the hanging foliage
-  const stripMat = new THREE.MeshStandardMaterial({ color: 0x4c8549, roughness: 0.85, transparent: true, opacity: 0.72 });
+  const stripMat = new THREE.MeshStandardMaterial({ color: 0x4c8549, roughness: 0.85 });
   for (const sz of [-0.32, 0.32]) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.025, 0.08), stripMat);
+    // 細綠線吊架
+    const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 2.63, 6), stripMat);
+    strip.rotation.z = Math.PI / 2;
     strip.position.set(0, 0, sz);
     ceilingFoliage.add(strip);
   }
 
-  for (let i = 0; i < 14; i++) {
-    const fx = -0.84 + (i % 7) * 0.28;
-    const fz = i < 7 ? -0.32 : 0.32;
-    const isFlower = i % 2 === 0;
-    const fMat = isFlower ? (i % 4 === 0 ? purpleFlowerMat : whiteFlowerMat) : vineMat;
-    const droop = new THREE.Mesh(
-      new THREE.ConeGeometry(isFlower ? 0.055 : 0.065, isFlower ? 0.38 : 0.32, 6),
-      fMat,
-    );
-    droop.rotation.x = Math.PI;
-    droop.position.set(fx, -0.18 - (i % 3) * 0.04, fz);
-    ceilingFoliage.add(droop);
+  // 吊線往兩側各延伸約半個鳥籠（0.39m）；每排 3 叢（左、中、右），叢與叢之間留空格
+  const clusterCenters = [-0.95, 0, 0.95];
+  const plantSpots: number[] = clusterCenters.flatMap((c) => [c - 0.12, c + 0.12]);
+  for (let i = 0; i < plantSpots.length * 2; i++) {
+    const row = i < plantSpots.length ? 0 : 1;
+    const fx = plantSpots[i % plantSpots.length];
+    const fz = row === 0 ? -0.32 : 0.32;
+    const kind = (i + row) % 3; // 0 細藤蔓、1 大葉藤蔓、2 開花藤蔓；兩排錯開
+    let plant: THREE.Group;
+    if (kind === 0) {
+      plant = createTrailingVine(5, false, 0.6);
+      plant.rotation.y = (i * 1.3) % Math.PI;
+    } else if (kind === 1) {
+      // 大葉藤蔓（黃金葛／爬牆虎那類）
+      plant = createPothosVine(5, 0.75);
+      plant.rotation.y = i * 0.9;
+    } else {
+      plant = createFlowerVine(i % 2 === 0 ? 0xb79ad6 : 0xf4efe6);
+    }
+    plant.position.x = fx;
+    plant.position.z = fz;
+    plant.position.y += -0.02;
+    ceilingFoliage.add(plant);
   }
   // Aligned directly above the central 2x2 mobile rack island (-1.92..-0.36, -0.18..+0.36)
   ceilingFoliage.position.set(-1.14, 2.46, 0.09);
-  root.add(ceilingFoliage);
+  // 植物由大量小網格組成，合併成少數幾個網格以維持流暢
+  root.add(mergeStaticGroupByMaterial(ceilingFoliage));
 
   // --- OBJECT 08: 空調設備 (Longitudinal ducted AC shifted +30cm right and +20cm up) ---
   const acGroup = new THREE.Group();
@@ -2329,8 +3062,29 @@ export function buildParrotInnScene(
     new THREE.Vector3(2.14, floorTopY, -0.85),          // Exit via north side-door leaf
     new THREE.Vector3(0.72, floorTopY, -1.05),          // North corridor east
   ]);
+  // 第三位：鮑伯頭女生。活動範圍比原本的女生小（不進陽台、不到東側），比狗狗大：
+  // 門口露台＋住宿區西側走道與南北走道西段
+  const bobRig = createChibiStaff('bob', shadowTex, [
+    new THREE.Vector3(-3.5, floorTopY, 0.35),           // West aisle middle
+    new THREE.Vector3(-3.5, floorTopY, 1.48),           // West aisle near main entrance
+    new THREE.Vector3(porchWalkX, floorTopY, 1.48),     // Step outside onto dog porch
+    new THREE.Vector3(porchWalkX + 0.18, floorTopY, 0.2),   // Porch middle
+    new THREE.Vector3(porchWalkX, floorTopY, 1.48),     // Back to entrance
+    new THREE.Vector3(-3.5, floorTopY, 1.48),           // Enter inside
+    new THREE.Vector3(-2.2, floorTopY, 1.2),            // South corridor west
+    new THREE.Vector3(-3.5, floorTopY, 1.2),            // Back to west aisle
+    new THREE.Vector3(-3.85, floorTopY, 0.44),          // 站在電腦前操作 10 秒
+    new THREE.Vector3(-3.5, floorTopY, -0.9),           // West aisle north
+    new THREE.Vector3(-2.3, floorTopY, -1.02),          // North corridor west
+    new THREE.Vector3(-3.5, floorTopY, -0.9),           // Back
+  ]);
+  bobRig.workWaypoint = 8;
+  bobRig.workDuration = 10;
+  bobRig.workInterval = 40; // 很喜歡用電腦：每 40 秒用 10 秒
+  bobRig.workCooldown = 8; // 開場不久就會去用一次
+  bobRig.workFacing = new THREE.Vector3(-4.6, floorTopY, 0.44); // 面向西牆的螢幕
   const staffCluster = new THREE.Group();
-  staffCluster.add(maleRig.group, femaleRig.group);
+  staffCluster.add(maleRig.group, femaleRig.group, bobRig.group);
   tagInteractive(staffCluster, 'obj-04-staff');
   root.add(staffCluster);
   interactables.push(staffCluster);
@@ -2545,24 +3299,38 @@ export function buildParrotInnScene(
     new THREE.Vector3(porchCenterX - 0.34, floorTopY, -1.65),
   ]);
 
+  // --- 效能優化：靜態部分合併成少數網格（手機上明顯更順） ---
+  for (const g of staticGroups) mergeStaticParts(g);
+  for (const rig of [maleRig, femaleRig, bobRig]) {
+    mergeStaticParts(rig.group, [rig.leftLeg, rig.rightLeg, rig.leftArm, rig.rightArm]);
+  }
+  tagInteractive(staffCluster, 'obj-04-staff');
+  for (const dog of [blackDog, shibaDog]) mergeStaticParts(dog.group, [dog.tail, ...dog.legs]);
+  mergeStaticParts(carGroup, wheels);
+  mergeStaticParts(cartGroup);
+  mergeStaticParts(pcRackGroup, [keyboard, mouse, screen]);
+
   return {
     root,
     interactables,
     hotspotAnchors,
     carGroup,
     carState: {
-      z: 0,
+      // 一開始先停在道路一端 5 秒，再出發
+      z: -1.15,
       dir: 1,
       minZ: -1.15,
       maxZ: 1.15,
       speed: 1.15,
       halfTrips: 0,
-      parkTimer: 0,
+      parkTimer: SHUTTLE_PARK_DURATION_SEC,
       wheels,
     },
-    staffRigs: [maleRig, femaleRig],
+    staffRigs: [maleRig, femaleRig, bobRig],
+    computerState,
     dogRigs: [blackDog, shibaDog],
     update: (dt: number, elapsedSec: number, cameraQuaternion?: THREE.Quaternion) => {
+      updateComputer(dt);
       // Gentle fan blade spin (both north window exhaust fans & ceiling circular circulation fans)
       for (const rotor of fanRotors) {
         rotor.rotation.z -= dt * 2.8;

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -13,6 +12,8 @@ interface SceneViewportProps {
   onSelectObject: (id: InteractiveObjectId) => void;
   onSceneReady?: () => void;
   onWebglError?: (msg: string) => void;
+  /** 每次數字改變就把鏡頭平滑重置回初始視角（左上角 Logo 觸發） */
+  resetViewSignal?: number;
 }
 
 const _proj = new THREE.Vector3();
@@ -43,6 +44,7 @@ export function SceneViewport({
   onSelectObject,
   onSceneReady,
   onWebglError,
+  resetViewSignal = 0,
 }: SceneViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hotspotRefs = useRef<Map<InteractiveObjectId, HTMLButtonElement>>(new Map());
@@ -65,10 +67,16 @@ export function SceneViewport({
   }, [selectedObjectId]);
 
   useEffect(() => {
+    if (resetViewSignal > 0) resetViewRef.current();
+  }, [resetViewSignal]);
+
+  useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareGl();
+    // 手機／平板（觸控為主）：降低解析度倍率與陰影貼圖大小，畫面更順
+    const isMobileDevice = window.matchMedia('(pointer: coarse)').matches;
     let renderer: THREE.WebGLRenderer;
 
     try {
@@ -85,9 +93,12 @@ export function SceneViewport({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.95;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2),
+    );
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap 在新版 three.js 已移除（會自動退回 PCF），直接用 PCF 避免每次啟動的警告
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -131,7 +142,8 @@ export function SceneViewport({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: null };
-    controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    // 雙指交給下方自訂的手勢處理（OrbitControls 的雙指旋轉是「雙指一起拖」，不是轉動手指）
+    controls.touches = { ONE: THREE.TOUCH.PAN, TWO: -1 as unknown as THREE.TOUCH };
     controls.screenSpacePanning = false; // 沿地面平移，鏡頭高度不變
     controls.enableRotate = true;
     controls.maxPolarAngle = Math.PI * 0.45;
@@ -159,6 +171,59 @@ export function SceneViewport({
       }
     };
 
+    // 手機雙指手勢（以目前畫面中心為軸）：
+    // - 兩指轉動：水平旋轉整個場景
+    // - 兩指捏合／張開：縮放
+    // - 兩指一起上下滑：改變俯視角度
+    const touchPts = new Map<number, { x: number; y: number }>();
+    let twoPrev: { angle: number; dist: number; midY: number } | null = null;
+    const _sph = new THREE.Spherical();
+    const _off = new THREE.Vector3();
+    const twoFingerState = () => {
+      const [a, b] = [...touchPts.values()];
+      return {
+        angle: Math.atan2(b.y - a.y, b.x - a.x),
+        dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        midY: (a.y + b.y) / 2,
+      };
+    };
+    const onTouchPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touchPts.size === 2) {
+        twoPrev = twoFingerState();
+        if (!selectedIdRef.current) transitionActiveRef.current = false;
+      }
+    };
+    const onTouchPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !touchPts.has(e.pointerId)) return;
+      touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touchPts.size !== 2 || !twoPrev || !controls.enabled) return;
+      const now = twoFingerState();
+      let dAngle = now.angle - twoPrev.angle;
+      if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+      if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+      const zoom = twoPrev.dist / now.dist;
+      const dTilt = ((now.midY - twoPrev.midY) / Math.max(1, renderer.domElement.clientHeight)) * Math.PI;
+      twoPrev = now;
+      _off.copy(camera.position).sub(controls.target);
+      _sph.setFromVector3(_off);
+      _sph.theta += dAngle; // 手指順時針轉，畫面也順時針轉
+      _sph.phi = THREE.MathUtils.clamp(_sph.phi - dTilt, controls.minPolarAngle, controls.maxPolarAngle);
+      _sph.radius = THREE.MathUtils.clamp(_sph.radius * zoom, controls.minDistance, controls.maxDistance);
+      _off.setFromSpherical(_sph);
+      camera.position.copy(controls.target).add(_off);
+      camera.lookAt(controls.target);
+    };
+    const onTouchPointerUp = (e: PointerEvent) => {
+      touchPts.delete(e.pointerId);
+      if (touchPts.size < 2) twoPrev = null;
+    };
+    renderer.domElement.addEventListener('pointerdown', onTouchPointerDown);
+    renderer.domElement.addEventListener('pointermove', onTouchPointerMove);
+    renderer.domElement.addEventListener('pointerup', onTouchPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onTouchPointerUp);
+
     controls.addEventListener('start', () => {
       if (!selectedIdRef.current) {
         transitionActiveRef.current = false;
@@ -172,7 +237,7 @@ export function SceneViewport({
     const keyLight = new THREE.DirectionalLight(0xffecc9, 1.48);
     keyLight.position.set(-7, 15, 10);
     keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 38;
     keyLight.shadow.camera.left = -13;
@@ -387,7 +452,7 @@ export function SceneViewport({
       lastTime = now;
       const elapsedSec = now / 1000;
 
-      // 1. Update shuttle car moving back & forth, parking cleanly at road end after 3 round-trips
+      // 1. Update shuttle car moving back & forth, parking 5s after every 5 one-way runs
       const car = built.carState;
       const traveled = stepShuttleCarMotion(car, dt);
       built.carGroup.position.z = car.z;
@@ -403,6 +468,41 @@ export function SceneViewport({
       const floorTopY = FLOOR_DIMS.floorThickness;
       for (let ri = 0; ri < built.staffRigs.length; ri++) {
         const rig = built.staffRigs[ri];
+        // 用電腦的計時：時間到就沿路線（選比較近的方向）走去電腦，途中不停留
+        if (rig.workInterval && rig.workWaypoint !== undefined) {
+          rig.workCooldown = (rig.workCooldown ?? rig.workInterval) - dt;
+          if (rig.workCooldown <= 0 && rig.workTimer <= 0 && !rig.seekWork) {
+            rig.seekWork = true;
+            rig.pauseTimer = 0;
+            const n = rig.waypoints.length;
+            const next = (rig.segmentIndex + 1) % n;
+            const fwd = (rig.workWaypoint - next + n) % n;
+            const back = (rig.segmentIndex - rig.workWaypoint + n) % n;
+            rig.direction = back < fwd ? -1 : 1;
+          }
+        }
+        // 操作電腦中：站定面向螢幕，雙手打字；時間到就把鍵盤滑鼠收回
+        if (rig.workTimer > 0) {
+          rig.workTimer = Math.max(0, rig.workTimer - dt);
+          rig.group.position.y = floorTopY;
+          if (rig.workFacing) {
+            rig.group.lookAt(rig.workFacing.x, rig.group.position.y, rig.workFacing.z);
+          }
+          rig.leftLeg.rotation.x *= 0.8;
+          rig.rightLeg.rotation.x *= 0.8;
+          // 手臂以肩膀為支點往前伸（圓柱的中心往前上方移，讓上端留在肩膀）
+          rig.leftArm.rotation.x = -1.05 + Math.sin(elapsedSec * 17) * 0.07;
+          rig.rightArm.rotation.x = -1.05 + Math.sin(elapsedSec * 17 + 1.6) * 0.07;
+          rig.leftArm.position.set(-0.19, 0.75, 0.12);
+          rig.rightArm.position.set(0.19, 0.75, 0.12);
+          if (rig.workTimer === 0) {
+            rig.leftArm.position.set(-0.19, 0.68, 0);
+            rig.rightArm.position.set(0.19, 0.68, 0);
+            built.computerState.target = 0;
+            rig.pauseTimer = 0.9; // 等鍵盤滑鼠收好再離開
+          }
+          continue;
+        }
         if (rig.pauseTimer > 0) {
           rig.pauseTimer -= dt;
           rig.group.position.y = floorTopY;
@@ -422,21 +522,32 @@ export function SceneViewport({
         const nextX = from.x + (to.x - from.x) * nextT;
         const nextZ = from.z + (to.z - from.z) * nextT;
 
-        // Female staff (priority 1) yields strictly to male staff (priority 0)
-        if (ri === 1 && built.staffRigs.length > 0) {
+        // 後面的人讓前面的人：女生(1) 讓男生(0)，鮑伯頭女生(2) 讓男生與女生；
+        // 有人在操作電腦時，所有人都讓她
+        const someoneWorking = built.staffRigs.some((o, oi) => oi !== ri && o.workTimer > 0);
+        if (ri >= 1 || someoneWorking) {
           if (rig.yieldTimer > 0) {
             rig.yieldTimer = Math.max(0, rig.yieldTimer - dt);
           } else {
-            const male = built.staffRigs[0];
-            const currDist = Math.hypot(
-              rig.group.position.x - male.group.position.x,
-              rig.group.position.z - male.group.position.z,
-            );
-            const nextDist = Math.hypot(
-              nextX - male.group.position.x,
-              nextZ - male.group.position.z,
-            );
-            if (nextDist < currDist && nextDist < 1.05) {
+            let mustYield = false;
+            for (let oi = 0; oi < built.staffRigs.length; oi++) {
+              const other = built.staffRigs[oi];
+              // 只讓前面順位的人，或正在操作電腦的人
+              if (oi === ri || (oi > ri && other.workTimer <= 0)) continue;
+              const currDist = Math.hypot(
+                rig.group.position.x - other.group.position.x,
+                rig.group.position.z - other.group.position.z,
+              );
+              const nextDist = Math.hypot(
+                nextX - other.group.position.x,
+                nextZ - other.group.position.z,
+              );
+              if (nextDist < currDist && nextDist < 1.05) {
+                mustYield = true;
+                break;
+              }
+            }
+            if (mustYield) {
               rig.direction = rig.direction === 1 ? -1 : 1;
               rig.yieldTimer = 1.2;
               const target = rig.direction === 1 ? to : from;
@@ -448,18 +559,33 @@ export function SceneViewport({
         }
 
         rig.segmentT = nextT;
+        let arrivedAt = -1;
         if (rig.direction === 1 && rig.segmentT >= 1) {
           rig.segmentT = 0;
           rig.segmentIndex = (rig.segmentIndex + 1) % wpLen;
+          arrivedAt = rig.segmentIndex;
           if (rig.segmentIndex % 2 === 1) {
             rig.pauseTimer = rig.pauseDuration;
           }
         } else if (rig.direction === -1 && rig.segmentT <= 0) {
+          arrivedAt = rig.segmentIndex;
           rig.segmentT = 1;
           rig.segmentIndex = (rig.segmentIndex + wpLen - 1) % wpLen;
           if (rig.segmentIndex % 2 === 1) {
             rig.pauseTimer = rig.pauseDuration;
           }
+        }
+        if (rig.seekWork && arrivedAt >= 0) rig.pauseTimer = 0;
+        if (arrivedAt >= 0 && arrivedAt === rig.workWaypoint && rig.seekWork) {
+          rig.seekWork = false;
+          rig.workCooldown = rig.workInterval ?? 40;
+          // 走到電腦前：拿出鍵盤滑鼠，開始操作
+          rig.workTimer = rig.workDuration ?? 10;
+          rig.pauseTimer = 0;
+          built.computerState.target = 1;
+          const at = rig.waypoints[arrivedAt];
+          rig.group.position.set(at.x, floorTopY, at.z);
+          continue;
         }
         const a = rig.waypoints[rig.segmentIndex];
         const b = rig.waypoints[(rig.segmentIndex + 1) % wpLen];
@@ -630,6 +756,10 @@ export function SceneViewport({
       renderer.domElement.removeEventListener('pointercancel', handlePointerCancel);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('pointerdown', onTouchPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onTouchPointerMove);
+      renderer.domElement.removeEventListener('pointerup', onTouchPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onTouchPointerUp);
       controls.dispose();
       resetViewRef.current = () => {};
       built.dispose();
@@ -666,18 +796,6 @@ export function SceneViewport({
         className={`h-full w-full ${selectedObjectId ? 'pointer-events-none' : ''}`}
       />
 
-      {/* 重置視角按鈕（僅在總覽模式顯示） */}
-      {!selectedObjectId && (
-        <button
-          type="button"
-          onClick={() => resetViewRef.current()}
-          aria-label="重置視角"
-          className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 px-3.5 py-2 text-xs font-semibold text-[#28221B] shadow-md transition-colors hover:border-[#B84A2A] hover:bg-[#B84A2A] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B84A2A]"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          重置視角
-        </button>
-      )}
 
       {/* Crisp DOM Hotspot Pins projected from exact 3D anchors */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
