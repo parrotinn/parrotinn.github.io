@@ -116,8 +116,7 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
   return (
     <div className="space-y-6">
       {/* Quick Time Selector Dots / Labels */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
           {slots.map((slot, idx) => {
             const isActive = idx === activeIndex;
             return (
@@ -127,7 +126,7 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
                 onClick={() => scrollToSlot(idx)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
                   isActive
-                    ? 'scale-105 bg-[#B84A2A] text-white shadow-sm'
+                    ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
                     : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
                 }`}
               >
@@ -135,31 +134,10 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => scrollToSlot(activeIndex - 1)}
-            disabled={activeIndex === 0}
-            aria-label="上一個時段"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#28221B]/15 bg-white text-[#28221B] disabled:opacity-35"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToSlot(activeIndex + 1)}
-            disabled={activeIndex === slots.length - 1}
-            aria-label="下一個時段"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#28221B]/15 bg-white text-[#28221B] disabled:opacity-35"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
       </div>
 
       {/* Horizontal Swipeable Timeline Strip with Invisible Edge Spacers for True Centering */}
+      <div className="relative">
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
@@ -184,7 +162,7 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
               onClick={() => scrollToSlot(idx)}
               className={`snap-center shrink-0 rounded-2xl border p-5 text-left transition-all duration-300 ease-out ${
                 isActive
-                  ? 'w-64 scale-105 border-[#B84A2A] shadow-lg sm:w-72'
+                  ? 'w-64 scale-105 border-[#3D2B1F] shadow-lg sm:w-72'
                   : 'w-64 scale-90 border-[#28221B]/12 opacity-75 hover:opacity-95 sm:w-72'
               }`}
               style={{
@@ -196,7 +174,7 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`font-bold tracking-tight transition-all duration-300 ${
-                    isActive ? 'text-2xl text-[#B84A2A]' : 'text-lg text-[#6A5F50]'
+                    isActive ? 'text-2xl text-[#3D2B1F]' : 'text-lg text-[#6A5F50]'
                   }`}
                 >
                   {slot.time}
@@ -204,7 +182,7 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
                 <div
                   className={`flex items-center justify-center rounded-xl transition-all duration-300 ${
                     isActive
-                      ? 'h-12 w-12 bg-[#FBF1EC] text-[#B84A2A]'
+                      ? 'h-12 w-12 bg-[#EFE6DA] text-[#3D2B1F]'
                       : 'h-9 w-9 bg-[#EFE7D8] text-[#7D7161]'
                   }`}
                 >
@@ -238,6 +216,26 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
           aria-hidden="true"
           className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]"
         />
+      </div>
+
+      {/* 左右切換：放在目前卡片外側（置中卡片寬 w-64／w-72 再放大 1.05 倍），不擋到卡片內文；底色 75% 透明 */}
+      {[
+        { dir: -1, label: '上一個時段', pos: 'left-[max(0px,calc(50%-134px-46px))] sm:left-[calc(50%-151px-52px)]', Icon: ChevronLeft, hidden: activeIndex === 0 },
+        { dir: 1, label: '下一個時段', pos: 'right-[max(0px,calc(50%-134px-46px))] sm:right-[calc(50%-151px-52px)]', Icon: ChevronRight, hidden: activeIndex === slots.length - 1 },
+      ].map(({ dir, label, pos, Icon, hidden }) => (
+        <button
+          key={label}
+          type="button"
+          onClick={() => scrollToSlot(activeIndex + dir)}
+          aria-label={label}
+          tabIndex={hidden ? -1 : 0}
+          className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#3D2B1F]/20 bg-white/25 text-[#3D2B1F] shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
+            hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+        >
+          <Icon className="h-5 w-5" />
+        </button>
+      ))}
       </div>
     </div>
   );

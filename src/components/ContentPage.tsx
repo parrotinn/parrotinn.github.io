@@ -25,6 +25,7 @@ import { classifySwipeGesture } from '../utils/pricing';
 import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
 import { RefundTimeline } from './RefundTimeline';
+import { Tour3D } from './Tour3D';
 
 interface ContentPageProps {
   categoryId: NavCategoryId;
@@ -180,7 +181,7 @@ export function ContentPage({
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     const target = e.target as HTMLElement | null;
     const ignored = Boolean(
-      target?.closest('.snap-x, input, textarea, select, table, button'),
+      target?.closest('.snap-x, input, textarea, select, table, button, [data-no-swipe]'),
     );
     const t = e.touches[0];
     if (!t) return;
@@ -341,6 +342,8 @@ export function ContentPage({
     blockMedia.length === 1 && hasParagraphs && !blockMedia[0].hasText && Boolean(block.warning);
   const useCompactSideImage =
     block.id === 'cb-shop-toys' || block.id === 'cb-shop-food' || block.id === 'cb-custom-general';
+  // 專車接送：右側兩張卡片以正常字級填滿，左側圖片配合兩張卡片的總高度填滿（桌機版）
+  const useWideImage = block.id === 'cb-shuttle';
 
   return (
     <section
@@ -470,15 +473,40 @@ export function ContentPage({
             <>
               <div className="grid items-stretch gap-5 md:grid-cols-12">
                 <div
-                  className={`self-center ${useCompactSideImage ? 'md:col-span-4' : 'md:col-span-6'}`}
+                  className={
+                    useWideImage
+                      ? 'md:col-span-7'
+                      : `self-center ${useCompactSideImage ? 'md:col-span-4' : 'md:col-span-6'}`
+                  }
                 >
-                  <MediaCard asset={blockMedia[0]} />
+                  {useWideImage ? (
+                    <figure className="relative overflow-hidden rounded-2xl border border-[#28221B]/10 bg-white md:h-full">
+                      <img
+                        src={blockMedia[0].url}
+                        alt={blockMedia[0].alt}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="block h-auto w-full md:absolute md:inset-0 md:h-full md:object-cover"
+                      />
+                    </figure>
+                  ) : (
+                    <MediaCard asset={blockMedia[0]} />
+                  )}
                 </div>
                 <div
-                  className={`flex flex-col gap-4 ${useCompactSideImage ? 'md:col-span-8' : 'md:col-span-6'}`}
+                  className={`flex flex-col gap-4 ${useWideImage ? 'md:col-span-5' : useCompactSideImage ? 'md:col-span-8' : 'md:col-span-6'}`}
                 >
-                  <div className="flex-1">{renderParagraphList(block.paragraphs, true)}</div>
-                  {block.warning && renderWarning()}
+                  {useWideImage ? (
+                    <>
+                      {renderParagraphList(block.paragraphs)}
+                      {block.warning && renderWarning()}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex-1">{renderParagraphList(block.paragraphs, true)}</div>
+                      {block.warning && renderWarning()}
+                    </>
+                  )}
                 </div>
               </div>
               {renderCards()}
@@ -574,12 +602,7 @@ export function ContentPage({
         <div className="space-y-8">
           {/* Merged Daily Schedule */}
           <section className="space-y-4 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6">
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold text-[#28221B]">每日住宿日程表</h2>
-              <p className="text-xs leading-relaxed text-[#625648]">
-                09:00 森林環境音晨喚｜10:00 整理飲食及住宿環境｜14:00 水果下午茶｜16:00 輕音樂午睡｜20:00 整理飲食及住宿環境｜21:00 舒眠音樂助眠｜22:00 寂靜柔光睡眠
-              </p>
-            </div>
+            <h2 className="text-xl font-bold text-[#28221B]">每日住宿日程表</h2>
             <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
           </section>
 
@@ -1320,21 +1343,21 @@ export function ContentPage({
             <div className="flex flex-col items-start gap-2.5 sm:items-end">
               <div className="flex flex-wrap gap-2">
                 <a
-                  href={GOOGLE_WRITE_REVIEW_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#3D2B1F] px-3.5 py-2 text-xs font-semibold text-[#FAF5EE] hover:bg-[#4E3829]"
-                >
-                  留下您的評論
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-                <a
                   href={BIRD_LIFE_URL}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#B84A2A]/30 bg-[#FBF1EC] px-3.5 py-2 text-xs font-semibold text-[#B84A2A] hover:border-[#B84A2A]"
                 >
                   欣賞鳥寶生活
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <a
+                  href={GOOGLE_WRITE_REVIEW_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#3D2B1F] px-3.5 py-2 text-xs font-semibold text-[#FAF5EE] hover:bg-[#4E3829]"
+                >
+                  留下您的評論
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
                 <a
@@ -1404,14 +1427,7 @@ export function ContentPage({
         </div>
       )}
 
-      {block.specialWidget === 'env-disabled-tour' && (
-        <div className="rounded-2xl border border-dashed border-[#28221B]/20 bg-[#F8F3E8] p-8 text-center">
-          <p className="text-base font-semibold text-[#5A4F42]">3D 導覽功能規劃中</p>
-          <p className="mt-1.5 text-sm text-[#7D7161]">
-            目前您仍可於首頁透過互動式空間模型認識各區域位置與服務介紹。
-          </p>
-        </div>
-      )}
+      {block.specialWidget === 'env-disabled-tour' && <Tour3D />}
     </section>
   );
 }

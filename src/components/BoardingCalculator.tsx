@@ -44,7 +44,8 @@ const inputCls =
 const smallSelectCls =
   'block w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2.5 py-2 text-sm text-[#28221B] outline-none focus:border-[#B84A2A]';
 // 日期欄位：手機（iOS Safari）預設沒有底色，強制白底與一致高度
-const dateCls = `${inputCls} appearance-none min-h-[42px] [color-scheme:light]`;
+// 入住日、離宿日：與「住宿鳥寶」卡片同樣的底色與邊框（#FAF6EE、#28221B/10）
+const dateCls = `${inputCls.replace('bg-white', 'bg-[#FAF6EE]').replace('border-[#28221B]/18', 'border-[#28221B]/10')} appearance-none min-h-[42px] [color-scheme:light]`;
 const labelCls = 'mb-1.5 block text-xs font-semibold text-[#4A4136]';
 const sectionTitle = 'text-sm font-bold text-[#3D2B1F]';
 

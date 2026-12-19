@@ -92,7 +92,7 @@ export function SceneViewport({
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    renderer.toneMappingExposure = 0.97;
     renderer.setPixelRatio(
       isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2),
     );
@@ -231,10 +231,10 @@ export function SceneViewport({
     });
 
     // Warm / Cool Studio Lighting Rig
-    const hemi = new THREE.HemisphereLight(0xf3f7fb, 0x9b8464, 0.62);
+    const hemi = new THREE.HemisphereLight(0xf8f0e4, 0x9b8464, 0.62) // 暖白天空光;
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffecc9, 1.48);
+    const keyLight = new THREE.DirectionalLight(0xffe3b8, 1.48) // 主光略帶暖黃;
     keyLight.position.set(-7, 15, 10);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
@@ -248,7 +248,7 @@ export function SceneViewport({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xcde0f0, 0.55);
+    const rimLight = new THREE.DirectionalLight(0xe6dccf, 0.55) // 輪廓光由冷藍改淡暖灰;
     rimLight.position.set(12, 8, -9);
     scene.add(rimLight);
 
