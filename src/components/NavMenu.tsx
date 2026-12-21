@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Home, Lock, Menu, X } from 'lucide-react';
+import { ChevronRight, Home, Menu, X } from 'lucide-react';
 import { NAV_CATEGORIES } from '../data/initialData';
 import type { FaqCategoryId, NavCategoryId } from '../types/inn';
 
@@ -14,7 +14,6 @@ interface NavMenuProps {
     faqCategoryId?: FaqCategoryId | null,
   ) => void;
   onGoHome: () => void;
-  onOpenAdmin: () => void;
 }
 
 export function NavMenu({
@@ -23,9 +22,21 @@ export function NavMenu({
   activeFaqCategoryId,
   onSelectPage,
   onGoHome,
-  onOpenAdmin,
 }: NavMenuProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // Move focus into the drawer on open; return it to the trigger on close.
+  useEffect(() => {
+    if (open) {
+      closeRef.current?.focus();
+    } else if (wasOpen.current) {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open]);
   const [expandedCatId, setExpandedCatId] = useState<NavCategoryId | null>(
     activeCategoryId ?? 'boarding',
   );
@@ -92,6 +103,7 @@ export function NavMenu({
                 <p className="text-xs text-[#D7C8B9]">選擇分類瀏覽詳細介紹</p>
               </div>
               <button
+                ref={closeRef}
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="關閉選單"
@@ -168,7 +180,7 @@ export function NavMenu({
                                       setExpandedSubId(isSubExpanded ? null : sub.id)
                                     }
                                     aria-expanded={isSubExpanded}
-                                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${
+                                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                                       isActiveSub
                                         ? 'bg-[#4E3829]/15 font-semibold text-[#3D2B1F]'
                                         : 'font-medium text-[#4A382B] hover:bg-white hover:text-[#2D1F16]'
@@ -189,7 +201,7 @@ export function NavMenu({
                                           onClick={() =>
                                             handlePickSub(category.id, sub.id, false, null)
                                           }
-                                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] transition-colors ${
+                                          className={`flex w-full items-center justify-between min-h-9 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
                                             isActiveSub && !activeFaqCategoryId
                                               ? 'bg-[#4E3829] font-semibold text-[#FAF5EE]'
                                               : 'font-medium text-[#5A4636] hover:bg-white'
@@ -208,7 +220,7 @@ export function NavMenu({
                                               onClick={() =>
                                                 handlePickSub(category.id, sub.id, false, child.id)
                                               }
-                                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] transition-colors ${
+                                              className={`flex w-full items-center justify-between min-h-9 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
                                                 isActiveChild
                                                   ? 'bg-[#4E3829] font-semibold text-[#FAF5EE]'
                                                   : 'font-medium text-[#5A4636] hover:bg-white'
@@ -233,7 +245,7 @@ export function NavMenu({
                                   onClick={() =>
                                     handlePickSub(category.id, sub.id, sub.disabled)
                                   }
-                                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${
+                                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                                     sub.disabled
                                       ? 'cursor-not-allowed text-[#9B8D80]'
                                       : isActiveSub
@@ -243,7 +255,7 @@ export function NavMenu({
                                 >
                                   <span>{sub.label}</span>
                                   {sub.disabled && (
-                                    <span className="text-[11px] text-[#9B8D80]">
+                                    <span className="text-xs text-[#9B8D80]">
                                       {sub.disabledNote ?? '規劃中'}
                                     </span>
                                   )}
@@ -256,24 +268,6 @@ export function NavMenu({
                     </li>
                   );
                 })}
-                {/* Last top-level menu item: Admin Login */}
-                <li className="overflow-hidden rounded-xl border border-[#4E3829]/25 bg-[#EDE4D8]">
-                  <button
-                    type="button"
-                    data-testid="menu-admin-login-btn"
-                    onClick={() => {
-                      setOpen(false);
-                      onOpenAdmin();
-                    }}
-                    className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#4E3829] hover:text-[#FAF5EE]"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Lock className="h-4 w-4" />
-                      管理者登入
-                    </span>
-                    <ChevronRight className="h-4 w-4 opacity-70" />
-                  </button>
-                </li>
               </ul>
             </nav>
           </aside>
@@ -285,6 +279,7 @@ export function NavMenu({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-label="開啟導覽選單"

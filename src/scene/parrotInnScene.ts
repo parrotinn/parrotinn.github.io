@@ -842,22 +842,12 @@ function createSlottedRackA(
 }
 
 /**
- * 倒掛蕨類：白色花盆開口朝下吊著，大量蕨葉從盆口往外、往下垂長，
- * 每片葉軸兩側排列小羽片，形成蓬鬆擴張的蕨類紋理。
+ * 倒掛蕨類（只有植物本體、沒有花盆）：所有蕨葉從同一個根團中心長出，
+ * 外圈長葉往外、往下垂；頂部再補一圈同種的短蕨葉往上拱，把中心的接點包住，葉軸不會露出空隙。
  * （全部用一般 Mesh，陽台會把同材質的網格合併成一個，效能不受影響）
  */
 export function createHangingFern(fronds = 24, reach = 0.4): THREE.Group {
   const g = new THREE.Group();
-  const potMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.55 });
-  // 倒過來的白色花盆：底部在上、開口朝下
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.095, 0.13, 16), potMat);
-  pot.position.y = -0.24;
-  g.add(pot);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.008, 6, 20), potMat);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = -0.305;
-  g.add(rim);
-
   const rachisMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.8 });
   const leafMats = [
     new THREE.MeshStandardMaterial({ color: 0x4f9a48, roughness: 0.74, side: THREE.DoubleSide }),
@@ -865,45 +855,61 @@ export function createHangingFern(fronds = 24, reach = 0.4): THREE.Group {
   ];
   const leafGeo = new THREE.PlaneGeometry(1, 1);
   const up = new THREE.Vector3(0, 1, 0);
-  const potBottomY = -0.3;
-  const pairs = 12;
-  for (let f = 0; f < fronds; f++) {
-    const a = (f / fronds) * Math.PI * 2 + ((f * 7) % 5) * 0.09;
-    const r = reach * (0.62 + ((f * 13) % 7) * 0.07);
-    const drop = 0.7 + ((f * 5) % 4) * 0.18; // 有的平展、有的垂得深
+  const coreY = -0.27; // 根團中心（原本盆口的位置）
+
+  /** 一片蕨葉：葉軸從根團中心出發，lift > 0 往上拱、< 0 往下垂 */
+  const addFrond = (a: number, r: number, lift: number, pairs: number, leafLen: number, mat: THREE.Material) => {
     const dx = Math.cos(a);
     const dz = Math.sin(a);
     const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(dx * 0.06, potBottomY, dz * 0.06),
-      new THREE.Vector3(dx * r * 0.75, potBottomY - 0.02, dz * r * 0.75),
-      new THREE.Vector3(dx * r, potBottomY - r * drop, dz * r),
+      new THREE.Vector3(dx * 0.008, coreY, dz * 0.008),
+      new THREE.Vector3(dx * r * 0.7, coreY + Math.max(0, lift) * r + 0.02, dz * r * 0.7),
+      new THREE.Vector3(dx * r, coreY + lift * r, dz * r),
     );
     g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.0035, 4, false), rachisMat));
     const side = new THREE.Vector3(-dz, 0, dx);
-    const leafMat = leafMats[f % 2];
     for (let i = 0; i < pairs; i++) {
-      const t = 0.08 + (i / pairs) * 0.9;
+      const t = 0.06 + (i / pairs) * 0.92;
       const pos = curve.getPoint(t);
       const tangent = curve.getTangent(t);
-      const len = 0.065 * Math.sin(Math.PI * Math.min(1, t * 1.02)) + 0.018;
+      const len = leafLen * Math.sin(Math.PI * Math.min(1, t * 1.02)) + leafLen * 0.3;
       for (const sgn of [-1, 1]) {
         const out = side.clone().multiplyScalar(sgn).addScaledVector(tangent, 0.4).normalize();
         const normal = new THREE.Vector3().crossVectors(out, tangent).normalize();
         if (normal.dot(up) < 0) normal.negate();
         const yAxis = new THREE.Vector3().crossVectors(normal, out);
-        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        const leaf = new THREE.Mesh(leafGeo, mat);
         leaf.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, yAxis, normal));
         leaf.scale.set(len, 0.022, 1);
         leaf.position.copy(pos).addScaledVector(out, len / 2);
         g.add(leaf);
       }
     }
+  };
+
+  // 外圈：長蕨葉往外、往下垂（有的平展、有的垂得深）
+  for (let f = 0; f < fronds; f++) {
+    const a = (f / fronds) * Math.PI * 2 + ((f * 7) % 5) * 0.09;
+    const r = reach * (0.62 + ((f * 13) % 7) * 0.07);
+    const drop = 0.7 + ((f * 5) % 4) * 0.18;
+    addFrond(a, r, -drop, 12, 0.065, leafMats[f % 2]);
+  }
+  // 頂部：同種短蕨葉往上拱，包住根團中心（取代原本花盆的位置）
+  const crown = Math.max(8, Math.round(fronds * 0.45));
+  for (let f = 0; f < crown; f++) {
+    const a = (f / crown) * Math.PI * 2 + 0.2;
+    const r = reach * (0.28 + (f % 3) * 0.05);
+    addFrond(a, r, 0.55 + (f % 2) * 0.25, 7, 0.05, leafMats[(f + 1) % 2]);
+  }
+  // 中間再補幾片幾乎直立的短葉，把最中心的接點蓋住
+  for (let f = 0; f < 5; f++) {
+    addFrond((f / 5) * Math.PI * 2, reach * 0.14, 1.6, 5, 0.04, leafMats[f % 2]);
   }
   return g;
 }
 
 /**
- * 小藤蔓：小吊盆，細藤貼著窗面往下垂，沿途長小圓葉。
+ * 小藤蔓：小吊盆（withPot=false 時只有植物本體），細藤貼著窗面往下垂，沿途長小圓葉。
  * 窗面在 -X 方向（藤蔓在 YZ 平面上展開），原點在吊盆底部。
  */
 export function createTrailingVine(strands = 6, withPot = true, lengthScale = 1): THREE.Group {
@@ -926,7 +932,8 @@ export function createTrailingVine(strands = 6, withPot = true, lengthScale = 1)
       pts.push(new THREE.Vector3(
         -0.035 - t * 0.02, // 從盆口邊緣長出，貼近窗面
         0.04 - t * (len + 0.04),
-        z0 + Math.sin(t * Math.PI * 1.5) * sway + z0 * t * 1.6,
+        // 沒有花盆時所有藤從同一點長出（不會有一排各自懸空的藤頭）
+        (withPot ? z0 : z0 * t) + Math.sin(t * Math.PI * 1.5) * sway + z0 * t * 1.6,
       ));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -937,6 +944,17 @@ export function createTrailingVine(strands = 6, withPot = true, lengthScale = 1)
       const leaf = new THREE.Mesh(leafGeo, leafMat);
       leaf.scale.set(0.35, 1, 1.25 - (k / leaves) * 0.35); // 扁平貼窗的小圓葉
       leaf.position.set(p.x + 0.006, p.y, p.z + (k % 2 === 0 ? 0.014 : -0.014));
+      g.add(leaf);
+    }
+  }
+  if (!withPot) {
+    // 藤頭交會處用同種小圓葉補成一小叢，蓋住接點
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2;
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.scale.set(0.6, 0.8, 1.1);
+      leaf.position.set(-0.04 + Math.cos(a) * 0.022, 0.035 + (k % 3) * 0.012, Math.sin(a) * 0.03);
+      leaf.rotation.set(0, a, 0.4);
       g.add(leaf);
     }
   }
@@ -1827,14 +1845,7 @@ export function buildParrotInnScene(
   const floorCenterY = floorThickness / 2;
 
   // --- GROUND & UNIFIED 10 CM FLOOR SLABS (flush at top = 0.10m, bottom = 0.00m) ---
-  const exteriorGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(60, 60),
-    new THREE.MeshStandardMaterial({ color: 0xe7dfd0, roughness: 0.96 }),
-  );
-  exteriorGround.rotation.x = -Math.PI / 2;
-  exteriorGround.position.y = -0.004;
-  exteriorGround.receiveShadow = true;
-  root.add(exteriorGround);
+  // 外部草地、遠景分層與樹木都在 heroEnvironment.ts（模型直接放在那片 3D 地面上）
 
   // Exterior front porch dimensions (1.5x previous 1.05m width = 1.575m)
   const t = 0.14;
@@ -1861,6 +1872,59 @@ export function buildParrotInnScene(
 
   // --- EXTERIOR WALLS ---
   const capMat = new THREE.MeshStandardMaterial({ color: 0x5d5346, roughness: 0.8 });
+
+  // 圓角牆角：以圓柱扇形補滿外牆角／牆端（theta 0 指向 +z、π/2 指向 +x；扇形含上下封面）
+  const addRoundPiece = (
+    parent: THREE.Object3D,
+    x: number,
+    z: number,
+    yMin: number,
+    yMax: number,
+    radius: number,
+    thetaStart: number,
+    thetaLength: number,
+    mat: THREE.Material,
+  ) => {
+    const h = yMax - yMin;
+    const piece = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 20, 1, false, thetaStart, thetaLength), mat);
+    piece.position.set(x, yMin + h / 2, z);
+    piece.castShadow = true;
+    piece.receiveShadow = true;
+    parent.add(piece);
+    return piece;
+  };
+
+  // 單一圓角的一體窗框：平面左上角為圓弧，其餘三個外角與內孔皆為直角；在 XY 平面、沿 z 厚度置中
+  const seCornerFrameGeometry = (
+    outerW: number,
+    outerH: number,
+    innerW: number,
+    innerH: number,
+    depth: number,
+    cornerR: number,
+  ) => {
+    const x0 = -outerW / 2;
+    const x1 = outerW / 2;
+    const y0 = -outerH / 2;
+    const y1 = outerH / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(x0, y0);
+    shape.lineTo(x1, y0);
+    shape.lineTo(x1, y1);
+    shape.lineTo(x0 + cornerR, y1);
+    shape.quadraticCurveTo(x0, y1, x0, y1 - cornerR);
+    shape.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-innerW / 2, -innerH / 2);
+    hole.lineTo(-innerW / 2, innerH / 2);
+    hole.lineTo(innerW / 2, innerH / 2);
+    hole.lineTo(innerW / 2, -innerH / 2);
+    hole.closePath();
+    shape.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 12 });
+    geo.translate(0, 0, -depth / 2);
+    return geo;
+  };
 
   // Boarding North (Top) brick wall with real open window cutouts & consistent world-space brick UVs
   const addNorthWallSeg = (xMin: number, xMax: number, yMin: number, yMax: number, mat: THREE.Material) => {
@@ -1904,7 +1968,7 @@ export function buildParrotInnScene(
   addNorthWallSeg(-0.365, 0.805, 2.06, wallHeight, wallBrickMat);
   addNorthWallSeg(0.805, dividerX, 0, wallHeight, wallBrickMat);
 
-  const northBoardingCap = new THREE.Mesh(new THREE.BoxGeometry(boardingWidth + 0.02, 0.04, t + 0.02), capMat);
+  const northBoardingCap = new THREE.Mesh(new THREE.BoxGeometry(boardingWidth, 0.04, t), capMat);
   northBoardingCap.position.set(-halfW + boardingWidth / 2, wallHeight + 0.02, -halfD - t / 2);
   root.add(northBoardingCap);
 
@@ -2227,9 +2291,13 @@ export function buildParrotInnScene(
   westUpperWall.receiveShadow = true;
   root.add(westUpperWall);
 
-  const westCap = new THREE.Mesh(new THREE.BoxGeometry(t + 0.02, 0.04, 3.06), capMat);
+  const westCap = new THREE.Mesh(new THREE.BoxGeometry(t, 0.04, 3.04), capMat);
   westCap.position.set(-halfW - t / 2, wallHeight + 0.02, -halfD + 1.52);
   root.add(westCap);
+
+  // 西北外牆角：補滿北牆與西牆之間的缺角，外緣做成半徑＝牆厚的圓角（頂蓋同形）
+  addRoundPiece(root, -halfW, -halfD, 0, wallHeight, t, Math.PI, Math.PI / 2, wallCreamMat);
+  addRoundPiece(root, -halfW, -halfD, wallHeight, wallHeight + 0.04, t, Math.PI, Math.PI / 2, capMat);
 
   // Entrance sliding door frame
   const entranceFrame = new THREE.Group();
@@ -2253,20 +2321,23 @@ export function buildParrotInnScene(
 
   // Missing wall header above main entrance door frame (closes gap up to wallHeight)
   const westDoorHeader = new THREE.Mesh(
-    new THREE.BoxGeometry(t, 0.34, 1.56),
+    new THREE.BoxGeometry(t, 0.34, 1.56 - t / 2),
     wallCreamMat,
   );
-  westDoorHeader.position.set(-halfW - t / 2, 2.38, halfD - 0.78);
+  westDoorHeader.position.set(-halfW - t / 2, 2.38, halfD - 0.78 - t / 4);
   westDoorHeader.castShadow = true;
   westDoorHeader.receiveShadow = true;
   root.add(westDoorHeader);
+  // 大門上方牆體的前端（剖面側）做半圓收邊，與其他牆端一致
+  addRoundPiece(root, -halfW - t / 2, halfD - t / 2, 2.21, wallHeight, t / 2, -Math.PI / 2, Math.PI, wallCreamMat);
 
   const westDoorHeaderCap = new THREE.Mesh(
-    new THREE.BoxGeometry(t + 0.02, 0.04, 1.58),
+    new THREE.BoxGeometry(t, 0.04, 1.56 - t / 2),
     capMat,
   );
-  westDoorHeaderCap.position.set(-halfW - t / 2, wallHeight + 0.02, halfD - 0.78);
+  westDoorHeaderCap.position.set(-halfW - t / 2, wallHeight + 0.02, halfD - 0.78 - t / 4);
   root.add(westDoorHeaderCap);
+  addRoundPiece(root, -halfW - t / 2, halfD - t / 2, wallHeight, wallHeight + 0.04, t / 2, -Math.PI / 2, Math.PI, capMat);
 
   // Artificial grass doormat right inside the main entrance doorway (flush on 10cm floor)
   const entryDoormat = new THREE.Mesh(
@@ -2291,10 +2362,12 @@ export function buildParrotInnScene(
   divUpper.castShadow = true;
   root.add(divUpper);
 
-  const divLower = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.15), wallWhiteMat);
-  divLower.position.set(dividerX, wallHeight / 2, halfD - 0.575);
+  // 前端（剖面側）縮短半個牆厚，接半圓牆端，牆角不再是直角
+  const divLower = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.15 - t / 2), wallWhiteMat);
+  divLower.position.set(dividerX, wallHeight / 2, halfD - 0.575 - t / 4);
   divLower.castShadow = true;
   root.add(divLower);
+  addRoundPiece(root, dividerX, halfD - t / 2, 0, wallHeight, t / 2, -Math.PI / 2, Math.PI, wallWhiteMat);
 
   const divHeader = new THREE.Mesh(new THREE.BoxGeometry(t, 0.42, 2.4), wallWhiteMat);
   divHeader.position.set(dividerX, wallHeight - 0.21, -0.05);
@@ -2322,6 +2395,8 @@ export function buildParrotInnScene(
   addNorthWallSeg(dividerX, 3.28, 0, wallHeight, wallWhiteMat);
   addNorthWallSeg(3.28, halfW, 0, 1.05, wallWhiteMat);
   addNorthWallSeg(4.7, halfW, 1.05, wallHeight, wallWhiteMat);
+  // 東北外牆角：補滿缺角並做圓角
+  addRoundPiece(root, halfW, -halfD, 0, wallHeight, t, Math.PI / 2, Math.PI / 2, wallWhiteMat);
 
   // Balcony North window above sink extending all the way to ceiling (y=1.05..2.55) with clear transparent glass
   const nbWinGroup = new THREE.Group();
@@ -2346,29 +2421,38 @@ export function buildParrotInnScene(
 
   // Balcony East (Right) wall with grey wavy baseboard mural + 3 sliding frosted windows (153cm each)
   const balconyGroup = new THREE.Group();
-  const eastBalWall = new THREE.Mesh(new THREE.BoxGeometry(t, 1.05, depth), wallBalconyMat);
-  eastBalWall.position.set(halfW + t / 2, 0.525, 0);
+  const eastBalWall = new THREE.Mesh(new THREE.BoxGeometry(t, 1.05, depth - t / 2), wallBalconyMat);
+  eastBalWall.position.set(halfW + t / 2, 0.525, -t / 4);
   eastBalWall.castShadow = true;
   eastBalWall.receiveShadow = true;
   balconyGroup.add(eastBalWall);
+  // 前端（剖面側）半圓牆端
+  addRoundPiece(balconyGroup, halfW + t / 2, halfD - t / 2, 0, 1.05, t / 2, -Math.PI / 2, Math.PI, wallWhiteMat);
 
   // Three full-height sliding frosted windows extending cleanly from lower wall (y=1.05) to ceiling (y=2.55)
   // Non-overlapping frame/glass/mullion layers eliminate exterior flickering
   for (let i = 0; i < 3; i++) {
     const wz = -halfD + 0.765 + i * 1.53;
     const ewGroup = new THREE.Group();
-    const ewTop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.52), whiteFrameMat);
-    ewTop.position.y = 0.71;
-    ewGroup.add(ewTop);
-    const ewBot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.52), whiteFrameMat);
-    ewBot.position.y = -0.71;
-    ewGroup.add(ewBot);
-    const ewL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.34, 0.075), whiteFrameMat);
-    ewL.position.z = -0.7225;
-    ewGroup.add(ewL);
-    const ewR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.34, 0.075), whiteFrameMat);
-    ewR.position.z = 0.7225;
-    ewGroup.add(ewR);
+    if (i === 2) {
+      // 東南角那扇：同尺寸一體窗框，只有建築東南角上緣（南側上角）做圓角，其餘維持直角
+      const ewFrame = new THREE.Mesh(seCornerFrameGeometry(1.52, 1.5, 1.37, 1.34, 0.18, 0.12), whiteFrameMat);
+      ewFrame.rotation.y = Math.PI / 2; // 平面 x → 世界 -z，故平面左上角＝南側上角
+      ewGroup.add(ewFrame);
+    } else {
+      const ewTop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.52), whiteFrameMat);
+      ewTop.position.y = 0.71;
+      ewGroup.add(ewTop);
+      const ewBot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.52), whiteFrameMat);
+      ewBot.position.y = -0.71;
+      ewGroup.add(ewBot);
+      const ewL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.34, 0.075), whiteFrameMat);
+      ewL.position.z = -0.7225;
+      ewGroup.add(ewL);
+      const ewR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.34, 0.075), whiteFrameMat);
+      ewR.position.z = 0.7225;
+      ewGroup.add(ewR);
+    }
     const ewGlass = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.34, 1.37), glassDoorMat);
     ewGroup.add(ewGlass);
     const ewMull = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.34, 0.055), whiteFrameMat);
@@ -2438,16 +2522,16 @@ export function buildParrotInnScene(
   balconyGroup.add(staghorn);
 
   // 陽台吊掛綠植（參考 IMG_0416）
-  // 1. 右側（東窗邊）：小藤蔓吊盆，細藤貼著窗戶往下垂
-  const balVine = createTrailingVine(6);
+  // 1. 右側（東窗邊）：小藤蔓（不含吊盆），細藤貼著窗戶往下垂
+  const balVine = createTrailingVine(6, false);
   balVine.rotation.y = Math.PI; // 藤朝窗戶那一側垂
   balVine.position.set(halfW - 0.085, 2.24, -0.01);
   balconyGroup.add(balVine);
-  // 2. 中間：拱形下垂的蕨類吊盆
+  // 2. 中間：拱形下垂的蕨類（不含花盆）
   const balFernMid = createHangingFern(26, 0.42);
   balFernMid.position.set(halfW - 0.69, 2.4, -0.08);
   balconyGroup.add(balFernMid);
-  // 3. 下方（南側）：蕨類吊盆
+  // 3. 下方（南側）：蕨類（不含花盆）
   const balFernSouth = createHangingFern(24, 0.4);
   balFernSouth.position.set(halfW - 0.69, 2.4, 1.35);
   balconyGroup.add(balFernSouth);
@@ -2845,23 +2929,17 @@ export function buildParrotInnScene(
   // --- CEILING FOLIAGE & FLOWERS (airy hanging vines & wisteria clusters, no solid slab blocking overview) ---
   const ceilingFoliage = new THREE.Group();
 
-  // Thin open steel ceiling wire strips supporting the hanging foliage
-  const stripMat = new THREE.MeshStandardMaterial({ color: 0x4c8549, roughness: 0.85 });
-  for (const sz of [-0.32, 0.32]) {
-    // 細綠線吊架
-    const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 2.63, 6), stripMat);
-    strip.rotation.z = Math.PI / 2;
-    strip.position.set(0, 0, sz);
-    ceilingFoliage.add(strip);
-  }
+  // 只保留植物本體（不放吊桿）：縱向兩兩一組，前後兩盆在 z = ±0.32
+  const FOLIAGE_ORIGIN_X = -1.14;
+  const PLANT_Z = 0.32;
 
-  // 吊線往兩側各延伸約半個鳥籠（0.39m）；每排 3 叢（左、中、右），叢與叢之間留空格
+  // 每排 3 叢（左、中、右），每叢兩組；叢與叢之間留空格
   const clusterCenters = [-0.95, 0, 0.95];
   const plantSpots: number[] = clusterCenters.flatMap((c) => [c - 0.12, c + 0.12]);
   for (let i = 0; i < plantSpots.length * 2; i++) {
     const row = i < plantSpots.length ? 0 : 1;
     const fx = plantSpots[i % plantSpots.length];
-    const fz = row === 0 ? -0.32 : 0.32;
+    const fz = row === 0 ? -PLANT_Z : PLANT_Z;
     const kind = (i + row) % 3; // 0 細藤蔓、1 大葉藤蔓、2 開花藤蔓；兩排錯開
     let plant: THREE.Group;
     if (kind === 0) {
@@ -2880,7 +2958,7 @@ export function buildParrotInnScene(
     ceilingFoliage.add(plant);
   }
   // Aligned directly above the central 2x2 mobile rack island (-1.92..-0.36, -0.18..+0.36)
-  ceilingFoliage.position.set(-1.14, 2.46, 0.09);
+  ceilingFoliage.position.set(FOLIAGE_ORIGIN_X, 2.46, 0.09);
   // 植物由大量小網格組成，合併成少數幾個網格以維持流暢
   root.add(mergeStaticGroupByMaterial(ceilingFoliage));
 
@@ -3098,6 +3176,12 @@ export function buildParrotInnScene(
     } else if (cfg.id === 'obj-04-staff') {
       anchor.position.set(0, 1.55, 0);
       maleRig.group.add(anchor);
+    } else if (cfg.id === 'obj-07-computer') {
+      // 資訊工具：錨點放在電腦螢幕正上方約 10 公分（螢幕外框高 36 公分 → 中心往上 18＋10 公分）
+      root.updateMatrixWorld(true);
+      monitor.localToWorld(anchor.position.set(0, 0.18 + 0.1, 0));
+      root.worldToLocal(anchor.position);
+      root.add(anchor);
     } else {
       anchor.position.set(cfg.scenePosition[0], cfg.scenePosition[1], cfg.scenePosition[2]);
       root.add(anchor);
@@ -3106,12 +3190,24 @@ export function buildParrotInnScene(
   }
 
   // --- EXTERIOR FRONT PORCH (1.5x width, exact same 10 cm height & thickness as boarding room floor, zero tier/step) ---
-  const porchX = -halfW - porchSpanW / 2;
+  // 門口地板（狗狗活動區）：外側兩個角做圓角，靠建築側保持直角與牆面密接
+  const porchCornerR = 0.32;
+  const porchX0 = -halfW - porchSpanW;
+  const porchX1 = -halfW;
+  const porchShape = new THREE.Shape();
+  porchShape.moveTo(porchX1, -halfD);
+  porchShape.lineTo(porchX1, halfD);
+  porchShape.lineTo(porchX0 + porchCornerR, halfD);
+  porchShape.quadraticCurveTo(porchX0, halfD, porchX0, halfD - porchCornerR);
+  porchShape.lineTo(porchX0, -halfD + porchCornerR);
+  porchShape.quadraticCurveTo(porchX0, -halfD, porchX0 + porchCornerR, -halfD);
+  porchShape.closePath();
+  const porchGeo = new THREE.ExtrudeGeometry(porchShape, { depth: floorThickness, bevelEnabled: false, curveSegments: 12 });
+  porchGeo.rotateX(-Math.PI / 2); // 平面 (x, y) → 世界 (x, -z)，擠出方向 → +y
   const porchSlab = new THREE.Mesh(
-    new THREE.BoxGeometry(porchSpanW, floorThickness, depth),
+    porchGeo,
     new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.88, metalness: 0.04 }),
   );
-  porchSlab.position.set(porchX, floorCenterY, 0);
   porchSlab.receiveShadow = true;
   root.add(porchSlab);
 

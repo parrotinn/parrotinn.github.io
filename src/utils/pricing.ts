@@ -45,6 +45,8 @@ export interface QuoteInput {
   earlyBirdPaid?: boolean;
   birds: QuoteBird[];
   services?: QuoteService[];
+  /** 其他優惠（自訂名稱、單價、數量、次數），從總金額扣除 */
+  discounts?: QuoteService[];
   manualReception?: ManualReception[];
   /** 28 晚以上是否給予全單 75 折；官網不自動給予，預設 false */
   longStay75?: boolean;
@@ -104,6 +106,9 @@ export interface QuoteSuccess {
   lodgingFormula: string;
   fullFormula: string;
   serviceLines: QuoteServiceLine[];
+  /** 其他優惠，amount 為折抵金額（正數） */
+  discountLines: QuoteServiceLine[];
+  discountsTotal: number;
   lodgingOriginal: number;
   lodging: number;
   servicesTotal: number;
@@ -461,32 +466,40 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
   }
   const nightsExpr = monthPieces.map((p) => endDayExpr(p.start, p.cnt)).join('+');
 
-  // 客製化服務：只產生純算式，一律不打折
-  let servicesTotal = 0;
-  const serviceLines: QuoteServiceLine[] = [];
-  const serviceExprs: string[] = [];
-  for (const sv of input.services ?? []) {
-    const cnt = sv.count ?? 1;
-    let times: number;
-    let timesExpr: string;
-    if (sv.daily) {
-      times = nights + 1;
-      timesExpr = `(${nightsExpr}+1)`;
-    } else {
-      times = sv.times ?? 1;
-      timesExpr = times !== 1 ? String(times) : '';
+  // 客製化服務與其他優惠：只產生純算式，一律不打折
+  const itemize = (list: QuoteService[] | undefined) => {
+    let total = 0;
+    const lines: QuoteServiceLine[] = [];
+    for (const sv of list ?? []) {
+      const cnt = sv.count ?? 1;
+      let times: number;
+      let timesExpr: string;
+      if (sv.daily) {
+        times = nights + 1;
+        timesExpr = `(${nightsExpr}+1)`;
+      } else {
+        times = sv.times ?? 1;
+        timesExpr = times !== 1 ? String(times) : '';
+      }
+      const amt = sv.unitPrice * cnt * times;
+      total += amt;
+      let expr = String(sv.unitPrice);
+      if (cnt !== 1) expr += `*${cnt}`;
+      if (timesExpr) expr += `*${timesExpr}`;
+      lines.push({ name: sv.name, expr, amount: amt });
     }
-    const amt = sv.unitPrice * cnt * times;
-    servicesTotal += amt;
-    let expr = String(sv.unitPrice);
-    if (cnt !== 1) expr += `*${cnt}`;
-    if (timesExpr) expr += `*${timesExpr}`;
-    serviceExprs.push(expr);
-    serviceLines.push({ name: sv.name, expr, amount: amt });
-  }
+    return { total, lines };
+  };
+  const svc = itemize(input.services);
+  const dsc = itemize(input.discounts);
+  const servicesTotal = svc.total;
+  const serviceLines = svc.lines;
+  const serviceExprs = serviceLines.map((l) => l.expr);
+  const discountsTotal = dsc.total;
+  const discountLines = dsc.lines;
 
-  const total200 = lodging200 + servicesTotal * 200;
-  const final = Math.floor((total200 + 1000) / 2000) * 10; // 整筆一次四捨五入到十位
+  const total200 = lodging200 + (servicesTotal - discountsTotal) * 200;
+  const final = Math.max(0, Math.floor((total200 + 1000) / 2000) * 10); // 整筆一次四捨五入到十位
   const listPrice2 = original2 + servicesTotal * 2;
   const discount2 = listPrice2 - final * 2;
 
@@ -497,7 +510,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     }
   }
   if (longStayEligible && !flat75) {
-    notes.push('住宿 28 晚以上可洽詢店家長住 75 折優惠（此處依一般規則試算）。');
+    notes.push('住宿 28 晚以上可洽詢我們長住 75 折優惠（此處依一般規則試算）。');
   }
 
   return {
@@ -517,8 +530,13 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     terms: outTerms,
     nightsExpr,
     lodgingFormula: parts.join('+') + `=${formatUnits200(lodging200, true)}`,
-    fullFormula: [...parts, ...serviceExprs].join('+') + `=${formatUnits200(total200, true)}`,
+    fullFormula:
+      [...parts, ...serviceExprs].join('+') +
+      discountLines.map((l) => `-${l.expr}`).join('') +
+      `=${formatUnits200(total200, true)}`,
     serviceLines,
+    discountLines,
+    discountsTotal,
     lodgingOriginal: original2 / 2,
     lodging: lodging200 / 200,
     servicesTotal,
@@ -549,6 +567,8 @@ export interface QuoteTextOptions {
   customer?: QuoteCustomer;
   /** 已完成任務的報價寫法，例如「臉書打卡95折」 */
   taskLabels?: string[];
+  /** 報價單註明「預設分籠」 */
+  defaultSolo?: boolean;
 }
 
 const orBlank = (v?: string) => (v && v.trim() ? v.trim() : '未填入');
@@ -577,7 +597,7 @@ function birdListText(input: QuoteInput): string {
   return [...groups.values()]
     .map((g) => {
       let s = `${g.name}${g.price}*${g.n}`;
-      if (g.cage) s += realCages.length > 1 ? `（同籠${g.cage}）` : '（同籠）';
+      if (g.cage) s += realCages.length > 1 ? `（同籠${g.cage}籠）` : '（同籠）';
       return s;
     })
     .join('、');
@@ -672,7 +692,7 @@ export function describeDiscounts(r: QuoteSuccess): { conditions: string[]; summ
 export function formatQuoteText(input: QuoteInput, r: QuoteSuccess, opts: QuoteTextOptions = {}): string {
   const c = opts.customer ?? {};
   const { conditions, summary } = describeDiscounts(r);
-  const tasks = opts.taskLabels ?? [];
+  const tasks = [...(opts.taskLabels ?? []), ...r.discountLines.map((l) => `${l.name}折抵${l.amount}元`)];
   const lines: string[] = [
     '【鸚鵡客棧 Parrot Inn 住宿報價明細】',
     `顧客姓名：${orBlank(c.name)}`,
@@ -681,19 +701,24 @@ export function formatQuoteText(input: QuoteInput, r: QuoteSuccess, opts: QuoteT
     `住宿原因：${orBlank(c.reason)}`,
     '---',
     `住宿時間：${shortDate(input.checkin)}-${shortDate(input.checkout)}（共 ${r.nights} 晚）${receptionText(input)}`,
-    `鳥寶品種及數量：${birdListText(input)}${input.selfCage ? '（自備鳥籠）' : ''}`,
+    `鳥寶品種及數量：${birdListText(input)}${opts.defaultSolo && input.birds.some((b) => !b.cage) ? '（未說明同籠，預設分籠）' : ''}${input.selfCage ? '（自備鳥籠）' : ''}`,
     '---',
     `條件優惠：${conditions.length ? conditions.join('、') : '無'}`,
     `活動優惠：${tasks.length ? tasks.join('、') : '無'}`,
     `優惠條件：${summary}`,
     '---',
     r.fullFormula,
-    `四捨五入後${r.serviceLines.length ? '總' : '住宿'}費用為${r.final}元`,
+    `四捨五入後${r.serviceLines.length || r.discountLines.length ? '總' : '住宿'}費用為${r.final}元`,
     '---',
   ];
   if (r.serviceLines.length) {
     lines.push('客製化服務');
     for (const s of r.serviceLines) lines.push(`${s.name}：${s.expr}=${formatNum(s.amount)}`);
+    lines.push('---');
+  }
+  if (r.discountLines.length) {
+    lines.push('其他優惠');
+    for (const s of r.discountLines) lines.push(`${s.name}：-${s.expr}=-${formatNum(s.amount)}`);
     lines.push('---');
   }
   lines.push(

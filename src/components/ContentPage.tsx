@@ -2,16 +2,24 @@ import { useRef, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
+  CalendarCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Globe,
   Clock,
+  DoorOpen,
+  House,
   MapPin,
+  MessageCircle,
   Navigation,
   Phone,
   SquareParking,
   Star,
+  Store,
+  Video,
+  Wallet,
 } from 'lucide-react';
 import { NAV_CATEGORIES } from '../data/initialData';
 import type {
@@ -42,6 +50,23 @@ interface ContentPageProps {
   onGoHome: () => void;
 }
 
+// 評論者名稱遮蔽：每個字（以空白分開）保留頭尾，中間每個字元都換掉，數字拿掉。
+// 英文用小寫 o、中文用 O，例如 Justin Tsai → Joooon Tooi、circle64 → cooooe、黃思銘 → 黃O銘
+function maskName(name: string): string {
+  const maskChar = (ch: string) => (/[A-Za-z]/.test(ch) ? 'o' : 'O');
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      const chars = Array.from(word.replace(/\d+/g, ''));
+      if (chars.length <= 1) return chars.join('');
+      if (chars.length === 2) return chars[0] + maskChar(chars[1]);
+      return chars[0] + chars.slice(1, -1).map(maskChar).join('') + chars[chars.length - 1];
+    })
+    .filter(Boolean)
+    .join(' ');
+}
+
 // Google 地圖：留下評論／觀看評論
 const GOOGLE_WRITE_REVIEW_URL =
   'https://www.google.com.tw/maps/place/%E9%B8%9A%E9%B5%A1%E5%AE%A2%E6%A3%A7%EF%BC%88%E7%B7%9A%E4%B8%8A%E9%A0%90%E7%B4%84%E5%88%B6%EF%BC%89/@25.0436903,121.2965658,18z/data=!4m18!1m9!3m8!1s0x34681f05d799b6d5:0x3ac398235cf76a1!2z6bia6bWh5a6i5qOn77yI57ea5LiK6aCQ57SE5Yi277yJ!8m2!3d25.0436903!4d121.2973869!9m1!1b1!16s%2Fg%2F11h_4zz7w6!3m7!1s0x34681f05d799b6d5:0x3ac398235cf76a1!8m2!3d25.0436903!4d121.2973869!9m1!1b1!16s%2Fg%2F11h_4zz7w6?authuser=0&hl=zh-TW&entry=ttu';
@@ -51,6 +76,30 @@ const GOOGLE_READ_REVIEWS_URL =
 // 鳥寶生活照片／影片（Google 雲端硬碟）
 const BIRD_LIFE_URL =
   'https://drive.google.com/drive/folders/1Z6U-cbJOEIXjZCTNZ26Ge94V42mJQMuZ';
+
+// 團隊成員：順序對應 Q 版插圖由左至右
+const TEAM_MEMBERS = [
+  { name: '曼婷', roles: '照顧鸚鵡、整理環境' },
+  { name: '犬犬', roles: '專案管理、設備維修' },
+  { name: '怡婷', roles: '線上客服、行銷企劃' },
+  { name: '阿哲', roles: '程式設計' },
+  { name: '捲毛', roles: '營運管理' },
+];
+
+// 住宿流程步驟
+const BOARDING_FLOW_STEPS = [
+  { icon: Store, title: '預約參觀環境', optional: true, desc: '想先看看環境，可以私訊約時間來店參觀。' },
+  { icon: CalendarCheck, title: '預約住宿', desc: '私訊提供聯絡資料、鳥寶品種與住宿日期，我們確認籠位。' },
+  { icon: DoorOpen, title: '接待鳥寶入住', desc: '依約定時間來店，我們協助鳥寶安頓。' },
+  { icon: Video, title: '影音傳訊，住宿安心', desc: '住宿期間透過粉專傳送鳥寶的照片與影片。' },
+  { icon: Wallet, title: '結帳付款', desc: '可使用現金或銀行轉帳付款。' },
+  { icon: House, title: '鳥寶安心返家', desc: '依約定時間接回鳥寶。' },
+];
+
+// 電話顯示為 0955-199-588，連結用 tel:
+const formatPhone = (p: string) => p.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3');
+const telLinkCls =
+  'font-semibold text-[#B84A2A] underline decoration-[#B84A2A]/35 underline-offset-4 hover:decoration-[#B84A2A]';
 
 const SHOP_SUB_TO_CATEGORY: Record<string, ProductCategory> = {
   'shop-toys': '玩具小舖',
@@ -157,6 +206,7 @@ export function ContentPage({
   const [careSubTopic, setCareSubTopic] = useState<(typeof CARE_SUBTOPICS)[number]>('全部');
   const [cageZoneFilter, setCageZoneFilter] = useState<(typeof CAGE_SHOP_ZONES)[number]>('全部');
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
+  const [showRegistration, setShowRegistration] = useState(false);
   const swipeRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
 
   const toggleFaqItem = (id: string) => {
@@ -174,8 +224,11 @@ export function ContentPage({
 
   const mediaMap = new Map(dataStore.media.map((m) => [m.id, m]));
   const blockMedia = (block.mediaIds ?? [])
+    // 統一編號截圖收進店家資訊的「統一編號」項目內，不放在下方圖片區
+    .filter((id) => !(block.specialWidget === 'business-contact' && id === 'placeholder-registration'))
     .map((id) => mediaMap.get(id))
     .filter((m): m is MediaAsset & { url: string } => Boolean(m && m.url));
+  const registrationMedia = mediaMap.get('placeholder-registration');
   const activeShopCategory = SHOP_SUB_TO_CATEGORY[subItemId] ?? '玩具小舖';
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
@@ -208,7 +261,7 @@ export function ContentPage({
       {paragraphs.map((p, idx) => (
         <p
           key={idx}
-          className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-[15px]"
+          className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base"
         >
           {p}
         </p>
@@ -250,7 +303,27 @@ export function ContentPage({
               <Phone className="mt-1 h-4 w-4 shrink-0 text-[#B84A2A]" />
               <span>
                 <strong>預約電話：</strong>
-                {dataStore.brand.phones[0]}（住宿諮詢）、{dataStore.brand.phones[1]}（接待服務）
+                <a href={`tel:${dataStore.brand.phones[0]}`} className={telLinkCls}>
+                  {formatPhone(dataStore.brand.phones[0])}
+                </a>
+                （住宿諮詢）、
+                <a href={`tel:${dataStore.brand.phones[1]}`} className={telLinkCls}>
+                  {formatPhone(dataStore.brand.phones[1])}
+                </a>
+                （接待服務）
+              </span>
+            </p>
+            <p className="flex items-start gap-2">
+              <Globe className="mt-1 h-4 w-4 shrink-0 text-[#B84A2A]" />
+              <span>
+                <strong>網路社群：</strong>
+                <a href={dataStore.brand.facebookUrl} target="_blank" rel="noreferrer" className={telLinkCls}>
+                  Facebook
+                </a>
+                、
+                <a href={dataStore.brand.instagramUrl} target="_blank" rel="noreferrer" className={telLinkCls}>
+                  Instagram
+                </a>
               </span>
             </p>
             <p className="flex items-start gap-2">
@@ -274,13 +347,27 @@ export function ContentPage({
                 {dataStore.brand.businessHours}
               </span>
             </p>
-            <p className="flex items-start gap-2">
+            <div className="flex items-start gap-2">
               <BadgeCheck className="mt-1 h-4 w-4 shrink-0 text-[#B84A2A]" />
-              <span>
-                <strong>登記名稱／統編：</strong>
-                {dataStore.brand.registrationName}（{dataStore.brand.registrationNumber}）
-              </span>
-            </p>
+              <div className="min-w-0">
+                <strong>統一編號：</strong>
+                {dataStore.brand.registrationNumber}
+                {registrationMedia?.url && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRegistration((v) => !v)}
+                    aria-expanded={showRegistration}
+                    aria-controls="registration-proof"
+                    className="mt-1 flex items-center gap-1 text-sm font-semibold text-[#B84A2A] hover:text-[#9E3D21]"
+                  >
+                    {showRegistration ? '收起登記資料' : '查看登記資料'}
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showRegistration ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
           <div className="flex flex-col justify-between gap-4 rounded-xl bg-[#FAF6EE] p-4 sm:p-5">
             <div className="space-y-3 text-sm leading-6 text-[#3F372E]">
@@ -306,25 +393,21 @@ export function ContentPage({
             </div>
             <div className="flex flex-wrap gap-2">
               <a
-                href={dataStore.brand.facebookUrl}
+                href={dataStore.brand.messengerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#3D2B1F] px-3.5 py-2 text-xs font-semibold text-[#FAF5EE] hover:bg-[#4E3829]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#B84A2A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#9E3D21]"
               >
-                Facebook 專頁
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href={dataStore.brand.instagramUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#3D2B1F]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#3D2B1F] hover:border-[#3D2B1F]"
-              >
-                Instagram
-                <ExternalLink className="h-3.5 w-3.5" />
+                <MessageCircle className="h-3.5 w-3.5" />
+                私訊預約
               </a>
             </div>
           </div>
+          {registrationMedia?.url && showRegistration && (
+            <div id="registration-proof" className="sm:col-span-2">
+              <MediaCard asset={registrationMedia} />
+            </div>
+          )}
         </div>
   );
 
@@ -466,6 +549,48 @@ export function ContentPage({
 
       {block.specialWidget === 'business-contact' && renderBusinessContact()}
 
+      {block.specialWidget === 'boarding-flow' && (
+        <div className="mb-6 space-y-4">
+          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {BOARDING_FLOW_STEPS.map((step, idx) => {
+              const Icon = step.icon;
+              return (
+                <li
+                  key={step.title}
+                  className="flex gap-3.5 rounded-2xl border border-[#28221B]/10 bg-white p-4"
+                >
+                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F3E9DA] text-[#B84A2A]">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#8A7B6A]">
+                      步驟 {idx + 1}
+                      {step.optional ? '・可選' : ''}
+                    </p>
+                    <h3 className="mt-0.5 text-base font-bold text-[#28221B]">{step.title}</h3>
+                    <p className="mt-1 text-sm leading-6 text-[#4F463B]">{step.desc}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-[#B84A2A]/25 bg-[#FCF4EE] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-semibold leading-6 text-[#3D2B1F]">
+              私訊告訴我們鳥寶的品種與住宿日期，我們會盡快回覆。
+            </p>
+            <a
+              href={dataStore.brand.messengerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#B84A2A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#9E3D21]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              私訊預約
+            </a>
+          </div>
+        </div>
+      )}
+
       {/* Main Intro: Balanced layout minimizing whitespace without cropping any image */}
       {(hasMedia || hasParagraphs || Boolean(block.cards?.length)) && (
         <div className="mb-6 space-y-4">
@@ -548,6 +673,20 @@ export function ContentPage({
                           : item.hasText && blockMedia.length > 1 && block.id !== 'cb-philosophy'
                           ? 'sm:col-span-full'
                           : '';
+                    if (block.id === 'cb-team-members') {
+                      const member = TEAM_MEMBERS[idx];
+                      return (
+                        <div key={item.id} className="space-y-2 text-center">
+                          <MediaCard asset={item} />
+                          {member && (
+                            <div>
+                              <p className="text-lg font-bold text-[#28221B]">{member.name}</p>
+                              <p className="mt-0.5 text-sm text-[#5E5346]">{member.roles}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
                     return (
                       <MediaCard
                         key={item.id}
@@ -611,7 +750,7 @@ export function ContentPage({
             <div className="space-y-2">
               <h2 className="text-xl font-bold text-[#28221B]">住宿價格</h2>
               <p className="text-sm leading-7 text-[#4F463B]">
-                本店可使用現金或銀行轉帳的方式付款，收款帳號：國泰世華 013 帳號 2187 0009 3935，匯款成功後，請幫我們上傳匯款明細到鸚鵡客棧的粉專私訊，以核對付款資料，謝謝您的配合！
+                我們接受現金或銀行轉帳付款，收款帳號：國泰世華 013 帳號 2187 0009 3935，匯款成功後，請幫我們上傳匯款明細到鸚鵡客棧的粉專私訊，以核對付款資料，謝謝您的配合！
               </p>
             </div>
 
@@ -762,43 +901,38 @@ export function ContentPage({
       )}
 
       {block.specialWidget === 'boarding-notices' && (
-        <div className="space-y-5 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6">
-          <div className="space-y-3">
-            <h3 className="text-base font-bold text-[#3D2B1F]">本店須知</h3>
-            <ol className="space-y-3">
-              {dataStore.boardingNotices
+        <div className="space-y-5">
+          {[
+            {
+              title: '入住須知',
+              items: dataStore.boardingNotices
                 .filter((n) => n.isHeader)
-                .map((n, idx) => (
-                  <li
-                    key={n.id}
-                    className="flex gap-3 border-b border-[#28221B]/8 pb-3 text-sm leading-7 text-[#3D352C] last:border-b-0 last:pb-0"
-                  >
-                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F2E9DA] text-xs font-bold text-[#B84A2A]">
-                      {idx + 1}
-                    </span>
-                    <span>{n.text.replace(/^\d+\.\s*/, '')}</span>
-                  </li>
-                ))}
-            </ol>
-          </div>
-          <div className="space-y-3">
-            <h3 className="text-base font-bold text-[#3D2B1F]">住宿政策</h3>
-            <ol className="space-y-3">
-              {dataStore.boardingNotices
+                .map((n, idx) => ({ id: n.id, text: `${idx + 1}. ${n.text.replace(/^\d+\.\s*/, '')}` })),
+            },
+            {
+              title: '住宿政策',
+              items: dataStore.boardingNotices
                 .filter((n) => !n.isHeader)
-                .map((n) => (
-                  <li
-                    key={n.id}
-                    className="flex gap-3 border-b border-[#28221B]/8 pb-3 text-sm leading-7 text-[#3D352C] last:border-b-0 last:pb-0"
+                .map((n) => ({ id: n.id, text: `${n.index}. ${n.text}` })),
+            },
+          ].map((section) => (
+            <section
+              key={section.title}
+              className="space-y-3 rounded-2xl border border-[#28221B]/10 bg-white p-4 sm:p-5"
+            >
+              <h2 className="text-xl font-bold text-[#28221B]">{section.title}</h2>
+              <div className="space-y-2.5">
+                {section.items.map((item) => (
+                  <p
+                    key={item.id}
+                    className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base"
                   >
-                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F2E9DA] text-xs font-bold text-[#B84A2A]">
-                      {n.index}
-                    </span>
-                    <span>{n.text}</span>
-                  </li>
+                    {item.text}
+                  </p>
                 ))}
-            </ol>
-          </div>
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
@@ -830,7 +964,7 @@ export function ContentPage({
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-6 items-center rounded-md bg-[#EFE6DA] px-2 text-[11px] font-bold text-[#3D2B1F]">
+                          <span className="inline-flex h-6 items-center rounded-md bg-[#EFE6DA] px-2 text-xs font-bold text-[#3D2B1F]">
                             0{idx + 1}
                           </span>
                           <span className="text-xs font-medium text-[#7D7161]">
@@ -1010,7 +1144,7 @@ export function ContentPage({
           <div className="rounded-2xl border border-[#C97B55]/35 bg-[#FCF3EC] p-5">
             <h3 className="text-base font-bold text-[#28221B]">加價服務備註與預約提醒</h3>
             <p className="mt-2 text-sm leading-7 text-[#4F463B]">
-              第三至第六點部分需要自備備品。以下列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與商家確認您的住宿需求，以提供更符合您需求的服務項目。
+              第三至第六點部分需要自備備品。以下列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與我們確認您的住宿需求，以提供更符合您需求的服務項目。
             </p>
           </div>
 
@@ -1035,7 +1169,7 @@ export function ContentPage({
                 </span>
               </div>
               <p className="mt-2 text-sm leading-7 text-[#5C5144]">
-                如果您需要在非營業時間內接送寵物，請使用我們的自助接待系統，具體操作如下：
+                如果您需要在非營業時間內接送鳥寶，請使用我們的自助接待系統，具體操作如下：
               </p>
             </div>
 
@@ -1053,7 +1187,7 @@ export function ContentPage({
                     • 此功能僅限一次開關鐵捲門，請提前準備好所有攜帶物品（如睡袋、站棍、玩具、飼料等）。
                   </p>
                   <p className="pl-4">
-                    • 如您是接回寵物，會請您在一天前以匯款方式支付住宿費用。
+                    • 如您是接回鳥寶，會請您在一天前以匯款方式支付住宿費用。
                   </p>
                 </li>
                 <li>
@@ -1061,7 +1195,7 @@ export function ContentPage({
                 </li>
                 <li>
                   <p>
-                    3. 若為送交寵物：請依音響系統引導，將鳥寶的外出籠放置於檯面上並上鎖。／若為接回寵物：音響系統會引導您領取外出籠，並請務必於取回後將鎖頭歸還至指定位置。
+                    3. 若為送交鳥寶：請依音響系統引導，將鳥寶的外出籠放置於檯面上並上鎖。／若為接回鳥寶：音響系統會引導您領取外出籠，並請務必於取回後將鎖頭歸還至指定位置。
                   </p>
                   <p className="mt-0.5 pl-4">
                     • 此空間僅作短暫等待使用，因此不提供水與飼料。
@@ -1069,13 +1203,13 @@ export function ContentPage({
                 </li>
                 <li>
                   <p>
-                    4. 離開前請確保，送交的外出籠已鎖妥／接回的鎖頭已歸還，並勿放置於地面或不安全位置，確保寵物安全。
+                    4. 離開前請確保，送交的外出籠已鎖妥／接回的鎖頭已歸還，並勿放置於地面或不安全位置，確保鳥寶安全。
                   </p>
                 </li>
                 <li>
                   <p>5. 一切皆妥當後，請按下門鈴，鐵捲門將自動關閉。</p>
                   <p className="mt-0.5 pl-4">
-                    • 在您使用自助服務期間，我們對寵物的安全不負責，請飼主多加留意。
+                    • 在您使用自助服務期間，我們對鳥寶的安全恕不負責，請飼主多加留意。
                   </p>
                 </li>
                 <li>
@@ -1094,7 +1228,13 @@ export function ContentPage({
               <h3 className="text-base font-bold text-[#3D2B1F]">三、緊急聯絡方式</h3>
               <p className="text-sm leading-7 text-[#4F463B]">
                 如果有任何問題，請致電{' '}
-                <span className="font-bold text-[#28221B]">0955199588 / 0936991996</span>
+                <a href={`tel:${dataStore.brand.phones[0]}`} className={telLinkCls}>
+                  {formatPhone(dataStore.brand.phones[0])}
+                </a>
+                {' / '}
+                <a href={`tel:${dataStore.brand.phones[1]}`} className={telLinkCls}>
+                  {formatPhone(dataStore.brand.phones[1])}
+                </a>
                 ，感謝您的配合！
               </p>
             </section>
@@ -1141,10 +1281,10 @@ export function ContentPage({
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-sm font-bold text-[#3D2B1F]">周邊地標距離金額參考</h3>
-              <span className="text-[11px] font-medium text-[#8A7B6A] sm:hidden">左右滑動看更多 →</span>
+              <span className="text-xs font-medium text-[#8A7B6A] sm:hidden">左右滑動看更多 →</span>
             </div>
             <ScrollFadeX>
-              <table className="w-full min-w-[600px] table-fixed text-left text-sm">
+              <table className="w-full min-w-[600px] table-fixed text-left text-sm tabular-nums">
                 <colgroup>
                   <col className="w-[25%]" />
                   <col className="w-[15%]" />
@@ -1188,10 +1328,10 @@ export function ContentPage({
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-sm font-bold text-[#3D2B1F]">單趟距離對照金額表</h3>
-              <span className="text-[11px] font-medium text-[#8A7B6A] sm:hidden">左右滑動看更多 →</span>
+              <span className="text-xs font-medium text-[#8A7B6A] sm:hidden">左右滑動看更多 →</span>
             </div>
             <ScrollFadeX>
-              <table className="w-full min-w-[600px] table-fixed text-left text-sm">
+              <table className="w-full min-w-[600px] table-fixed text-left text-sm tabular-nums">
                 <colgroup>
                   <col className="w-[25%]" />
                   <col className="w-[15%]" />
@@ -1279,18 +1419,25 @@ export function ContentPage({
                       key={product.id}
                       className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
                     >
-                      {media?.url && (
+                      {media?.url ? (
                         <MediaCard
                           asset={media}
                           className="rounded-none border-0 border-b border-[#28221B]/10"
                           imgClassName="max-h-80"
                         />
+                      ) : (
+                        product.category === '鳥籠小舖' && (
+                          // 沒有照片的鳥籠保留同樣大小的格子
+                          <div className="flex aspect-[4/3] items-center justify-center border-b border-[#28221B]/10 bg-[#F8F3E8] px-6 text-center text-sm font-semibold leading-6 text-[#6E6253]">
+                            目前無圖片導覽，請至店面選購
+                          </div>
+                        )
                       )}
                       <div className="space-y-3 p-4">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="text-base font-bold text-[#28221B]">{product.name}</h3>
                           {product.cageZone && (
-                            <span className="shrink-0 rounded-md bg-[#EFE6DA] px-2 py-0.5 text-[11px] font-semibold text-[#3D2B1F]">
+                            <span className="shrink-0 rounded-md bg-[#EFE6DA] px-2 py-0.5 text-xs font-semibold text-[#3D2B1F]">
                               {product.cageZone}
                             </span>
                           )}
@@ -1304,8 +1451,13 @@ export function ContentPage({
                           <p>
                             金額：
                             <span className="font-extrabold text-[#B84A2A]">
-                              NT$ {product.price.toLocaleString()}
-                              {product.priceNote?.includes('依款式') ? ' 起' : ''}
+                              {product.priceText ?? (
+                                <>
+                                  NT$ {product.price.toLocaleString()}
+                                  {product.priceNote?.includes('依款式') ? ' 起' : ''}
+                                  {product.priceApprox ? ' 左右' : ''}
+                                </>
+                              )}
                             </span>
                             {product.priceNote && (
                               <span className="ml-1 text-[#7D7161]">（{product.priceNote}）</span>
@@ -1375,20 +1527,44 @@ export function ContentPage({
               </p>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {dataStore.googleReviews.reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="rounded-2xl border border-[#28221B]/10 bg-white p-5"
+                className="flex flex-col rounded-2xl border border-[#28221B]/10 bg-white p-5"
               >
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-[#28221B]">{rev.author}</p>
-                  <span className="text-xs text-[#8A7D6D]">{rev.date}</span>
+                {/* 第一行：人名 → 星等 → 最右邊重點小卡 */}
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-sm font-bold text-[#28221B]">
+                    {maskName(rev.author)}
+                  </p>
+                  <div
+                    className="flex shrink-0 text-[#D48A29]"
+                    aria-label={`${rev.rating} 顆星`}
+                  >
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-3.5 w-3.5 ${i < rev.rating ? 'fill-current' : 'opacity-30'}`}
+                      />
+                    ))}
+                  </div>
+                  {rev.highlight && (
+                    <span className="ml-auto shrink-0 rounded-full bg-[#F3E9DA] px-2.5 py-0.5 text-xs font-semibold text-[#8A5A22]">
+                      {rev.highlight}
+                    </span>
+                  )}
                 </div>
-                <p className="mt-2.5 text-sm leading-6 text-[#4F463B]">{rev.comment}</p>
+                {/* 第二行：評論內容 */}
+                <p className="mt-3 whitespace-pre-line border-t border-dashed border-[#28221B]/10 pt-3 text-sm leading-7 text-[#4F463B]">
+                  {rev.comment}
+                </p>
               </div>
             ))}
           </div>
+          <p className="text-center text-xs text-[#7D7161]">
+            以上節錄自 Google 地圖公開評論原文，「…」表示省略部分內容；為保護隱私，評論者名稱已隱藏部分字元。
+          </p>
         </div>
       )}
 

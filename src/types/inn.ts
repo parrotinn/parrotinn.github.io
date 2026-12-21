@@ -91,7 +91,8 @@ export interface ContentBlock {
     | 'google-reviews'
     | 'donations'
     | 'env-disabled-tour'
-    | 'business-contact';
+    | 'business-contact'
+    | 'boarding-flow';
 }
 
 export interface BirdPriceTier {
@@ -183,6 +184,10 @@ export interface ProductItem {
   cageZone?: '大籠專區' | '中籠專區' | '中小籠專區' | '小籠專區';
   dimensions?: string;
   price: number;
+  /** 金額後面加「左右」 */
+  priceApprox?: boolean;
+  /** 以文字取代金額，例如「依需求報價」 */
+  priceText?: string;
   /** 金額補充，例如「100–600 元不等」「每斤（600 克）」 */
   priceNote?: string;
   description: string;
@@ -206,6 +211,8 @@ export interface GoogleReviewItem {
   author: string;
   rating: number;
   date: string;
+  /** 重點小卡，例如「特殊照護」 */
+  highlight?: string;
   comment: string;
 }
 
@@ -238,6 +245,8 @@ export interface BrandInfo {
   businessHours: string;
   phones: string[];
   facebookUrl: string;
+  /** 私訊預約：FB Messenger 聊天室連結 */
+  messengerUrl: string;
   instagramUrl: string;
   lineId: string;
   registrationNumber: string;

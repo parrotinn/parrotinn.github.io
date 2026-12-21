@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Copy, Minus, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, MessageCircle, Minus, Plus, X } from 'lucide-react';
+import { INITIAL_DATA_STORE } from '../data/initialData';
 import type { InnDataStore } from '../types/inn';
 import {
   calculateQuote,
   formatNum,
   formatQuoteText,
-  pctToZhe,
   shortDate,
   type ManualReception,
   type QuoteInput,
@@ -27,9 +27,15 @@ interface BoardingCalculatorProps {
 interface BirdRow {
   id: string;
   speciesId: string;
+  count: number;
   /** '' = 分籠，其他為同籠代號 */
   cage: string;
+  /** speciesId 為 CUSTOM_SPECIES 時，自填的品種名稱與每晚價格 */
+  customName?: string;
+  customPrice?: number;
 }
+
+const CUSTOM_SPECIES = '__custom';
 
 interface ServiceState {
   count: number;
@@ -84,24 +90,106 @@ function Stepper({
   );
 }
 
-export function BoardingCalculator(_props: BoardingCalculatorProps) {
+// 可翻折展開的區塊：預設收合，標題列顯示目前選擇的摘要
+function FoldSection({
+  id,
+  title,
+  hint,
+  summary,
+  children,
+}: {
+  id: string;
+  title: string;
+  hint?: string;
+  summary?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="rounded-xl border border-[#28221B]/12 bg-white">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={`fold-${id}`}
+        className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left hover:bg-[#FAF6EE]"
+      >
+        <span className="min-w-0">
+          <span className={`block ${sectionTitle}`}>{title}</span>
+          {hint && <span className="mt-0.5 block text-xs text-[#6E6253]">{hint}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {summary && (
+            <span className="rounded-md bg-[#FBF2EC] px-2 py-0.5 text-xs font-semibold text-[#B84A2A]">
+              {summary}
+            </span>
+          )}
+          <ChevronDown
+            className={`h-4 w-4 text-[#3D2B1F] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+          />
+        </span>
+      </button>
+      <div
+        className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${
+          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden" inert={!open}>
+          <div id={`fold-${id}`} className="space-y-2.5 border-t border-[#28221B]/8 px-4 pb-4 pt-3">
+            {children}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// 同步複製（在點擊事件內完成，之後立刻開新分頁也不會失敗）；不支援時改用 Clipboard API
+function copyTextSync(text: string): boolean {
+  let ok = false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.opacity = '0';
+    ta.style.fontSize = '16px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+  } catch {
+    ok = false;
+  }
+  if (!ok) navigator.clipboard?.writeText(text).catch(() => {});
+  return true;
+}
+
+export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
+  const messengerUrl = (dataStore ?? INITIAL_DATA_STORE).brand.messengerUrl;
   const [customer, setCustomer] = useState({ name: '', phone: '', area: '', reason: '' });
   const [checkin, setCheckin] = useState('2026-12-24');
   const [checkout, setCheckout] = useState('2026-12-31');
   const [selfCage, setSelfCage] = useState(false);
   // 早鳥優惠預設關閉，顧客確認已在 1/4 前預約並付清才勾選
   const [earlyBird, setEarlyBird] = useState(false);
-  const [birds, setBirds] = useState<BirdRow[]>([{ id: 'bird-1', speciesId: 'quaker', cage: '' }]);
+  const [defaultSolo, setDefaultSolo] = useState(false);
+  const [birds, setBirds] = useState<BirdRow[]>([{ id: 'bird-1', speciesId: 'quaker', count: 1, cage: '' }]);
   const [taskIds, setTaskIds] = useState<string[]>([]);
   const [services, setServices] = useState<Record<string, ServiceState>>({});
   const [nail, setNail] = useState({ count: 0, amount: 350 });
+  const [other, setOther] = useState({ count: 0, name: '', price: 0, daily: false, times: 1 });
+  const emptyDisc = { count: 0, name: '', price: 0, daily: false, times: 1 };
+  const [disc, setDisc] = useState(emptyDisc);
   const [reception, setReception] = useState<{ checkin: ReceptionChoice; checkout: ReceptionChoice }>({
     checkin: 'none',
     checkout: 'none',
   });
-  const [showBreakdown, setShowBreakdown] = useState(true);
   const [showQuote, setShowQuote] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedBook, setCopiedBook] = useState(false);
 
   const quoteInput: QuoteInput = useMemo(() => {
     const svc: QuoteService[] = [];
@@ -119,6 +207,14 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
     if (nail.count > 0 && nail.amount > 0) {
       svc.push({ name: '指甲修剪', unitPrice: Math.round(nail.amount), count: nail.count, times: 1 });
     }
+    if (other.count > 0) {
+      svc.push({
+        name: other.name.trim() || '其他服務',
+        unitPrice: Math.round(other.price),
+        count: other.count,
+        ...(other.daily ? { daily: true } : { times: Math.max(1, other.times) }),
+      });
+    }
     const manual: ManualReception[] = [];
     if (reception.checkin !== 'none') {
       manual.push({ date: checkin, fraction: reception.checkin === '0.5' ? 0.5 : 1 });
@@ -132,35 +228,62 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
       selfCage,
       tasks: taskIds.length,
       earlyBirdPaid: earlyBird,
-      birds: birds.map((b) => {
+      birds: birds.flatMap((b) => {
+        const custom = b.speciesId === CUSTOM_SPECIES;
         const s = SPECIES_BY_ID[b.speciesId];
-        return { name: s.name, price: s.price, ...(b.cage ? { cage: b.cage } : {}) };
+        return Array.from({ length: Math.max(1, b.count || 1) }, () => ({
+          name: custom ? b.customName?.trim() || '其他品種' : s.name,
+          price: custom ? Math.round(b.customPrice ?? 0) : s.price,
+          ...(b.cage ? { cage: b.cage } : {}),
+        }));
       }),
       services: svc,
+      discounts:
+        disc.count > 0
+          ? [
+              {
+                name: disc.name.trim() || '其他優惠',
+                unitPrice: Math.round(disc.price),
+                count: disc.count,
+                ...(disc.daily ? { daily: true } : { times: Math.max(1, disc.times) }),
+              },
+            ]
+          : [],
       manualReception: manual,
     };
-  }, [checkin, checkout, selfCage, earlyBird, birds, taskIds, services, nail, reception]);
+  }, [checkin, checkout, selfCage, earlyBird, birds, taskIds, services, nail, other, disc, reception]);
 
-  const result = useMemo(() => calculateQuote(quoteInput), [quoteInput]);
+  const missingPrice = birds.some((b) => b.speciesId === CUSTOM_SPECIES && !((b.customPrice ?? 0) > 0));
+  const missingDisc = disc.count > 0 && !(disc.price > 0);
+  const result = useMemo(
+    () =>
+      missingPrice
+        ? ({ ok: false, error: '其他品種請填每晚價格。' } as ReturnType<typeof calculateQuote>)
+        : missingDisc
+          ? ({ ok: false, error: '其他優惠請填單價。' } as ReturnType<typeof calculateQuote>)
+          : calculateQuote(quoteInput),
+    [quoteInput, missingPrice, missingDisc],
+  );
 
   const quoteText = useMemo(() => {
     if (!result.ok) return '';
     return formatQuoteText(quoteInput, result, {
       customer,
       taskLabels: QUOTE_TASKS.filter((t) => taskIds.includes(t.id)).map((t) => t.quoteLabel),
+      defaultSolo,
     });
-  }, [quoteInput, result, customer, taskIds]);
+  }, [quoteInput, result, customer, taskIds, defaultSolo]);
 
   const lonelyCages = useMemo(() => {
     const counts = new Map<string, number>();
-    birds.forEach((b) => b.cage && counts.set(b.cage, (counts.get(b.cage) ?? 0) + 1));
+    birds.forEach((b) => b.cage && counts.set(b.cage, (counts.get(b.cage) ?? 0) + Math.max(1, b.count || 1)));
     return [...counts.entries()].filter(([, n]) => n === 1).map(([c]) => c);
   }, [birds]);
 
   const addBird = () =>
     setBirds((prev) => [
       ...prev,
-      { id: `bird-${Date.now()}-${prev.length}`, speciesId: prev[prev.length - 1]?.speciesId ?? 'quaker', cage: '' },
+      { id: `bird-${Date.now()}-${prev.length}`, speciesId: prev[prev.length - 1]?.speciesId ?? 'quaker', count: 1, cage: '' },
     ]);
   const removeBird = (id: string) => setBirds((prev) => (prev.length <= 1 ? prev : prev.filter((b) => b.id !== id)));
   const updateBird = (id: string, patch: Partial<BirdRow>) =>
@@ -169,9 +292,15 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
   const toggleTask = (id: string) =>
     setTaskIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const getService = (id: string): ServiceState => services[id] ?? { count: 0, daily: false, times: 1 };
+  const getService = (id: string): ServiceState => services[id] ?? { count: 0, daily: true, times: 1 };
   const patchService = (id: string, patch: Partial<ServiceState>) =>
-    setServices((prev) => ({ ...prev, [id]: { ...getService(id), ...patch } }));
+    setServices((prev) => {
+      const next = { ...getService(id), ...patch };
+      if (next.count > 0) return { ...prev, [id]: next };
+      const rest = { ...prev };
+      delete rest[id]; // 歸零就回到預設（每天／次數 1）
+      return rest;
+    });
 
   const handleCopyQuote = async () => {
     if (!quoteText) return;
@@ -189,6 +318,14 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
     window.setTimeout(() => setCopied(false), 2200);
   };
 
+  const handleCopyAndBook = () => {
+    if (!quoteText) return;
+    copyTextSync(quoteText);
+    window.open(messengerUrl, '_blank', 'noopener,noreferrer');
+    setCopiedBook(true);
+    window.setTimeout(() => setCopiedBook(false), 4000);
+  };
+
   const customerFields: { key: keyof typeof customer; label: string; placeholder: string; type?: string }[] = [
     { key: 'name', label: '顧客姓名', placeholder: '例如：劉先生' },
     { key: 'phone', label: '顧客電話', placeholder: '例如：0912345678', type: 'tel' },
@@ -196,13 +333,26 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
     { key: 'reason', label: '住宿原因', placeholder: '例如：出國旅遊' },
   ];
 
+  const customerFilled = Object.values(customer).filter((v) => v.trim()).length;
+  const serviceCount =
+    QUOTE_SERVICES.filter((o) => getService(o.id).count > 0).length + (nail.count > 0 ? 1 : 0) + (other.count > 0 ? 1 : 0);
+  const receptionLabel = (c: ReceptionChoice) => (c === '0.5' ? '+0.5天' : c === '1' ? '+1天' : '');
+  const receptionSummary = [
+    reception.checkin !== 'none' ? `入住${receptionLabel(reception.checkin)}` : '',
+    reception.checkout !== 'none' ? `離宿${receptionLabel(reception.checkout)}` : '',
+  ]
+    .filter(Boolean)
+    .join('・');
+
   return (
     <div className="min-w-0 space-y-6 rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-6">
       {/* 1. 顧客資料 */}
-      <section className="space-y-2.5">
-        <h4 className={sectionTitle}>
-          顧客資料<span className="ml-1 text-xs font-normal text-[#6E6253]">（選填，空白會寫「未填入」）</span>
-        </h4>
+      <FoldSection
+        id="customer"
+        title="顧客資料"
+        hint="選填，空白會寫「未填入」"
+        summary={customerFilled > 0 ? `已填 ${customerFilled} 項` : undefined}
+      >
         <div className="grid gap-3 sm:grid-cols-2">
           {customerFields.map((f) => (
             <div key={f.key} className="min-w-0">
@@ -220,7 +370,7 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
             </div>
           ))}
         </div>
-      </section>
+      </FoldSection>
 
       {/* 2. 日期 */}
       <section className="space-y-2.5">
@@ -251,11 +401,11 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
             />
           </div>
         </div>
-        <p className="text-[11px] leading-relaxed text-[#6E6253]">
+        <p className="text-xs leading-relaxed text-[#6E6253]">
           晚數＝離宿日減入住日（離宿當天白天不收費），當日入住當日離宿算 1 晚。2027 過年 2/5–2/9
           晚每隻每晚加 50 元；使用店內鳥籠需 2/4（含）前入住、2/10（含）後離宿。
         </p>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
               earlyBird ? 'border-[#B84A2A] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
@@ -268,8 +418,8 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
               className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A2A]"
             />
             <span className="min-w-0">
-              <span className="block text-xs font-semibold text-[#28221B]">早鳥優惠</span>
-              <span className="mt-0.5 block text-[11px] text-[#6E6253]">
+              <span className={`block ${sectionTitle}`}>過年早鳥優惠</span>
+              <span className="mt-0.5 block text-xs text-[#6E6253]">
                 1/4 前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。
               </span>
             </span>
@@ -286,49 +436,38 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
               className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A2A]"
             />
             <span className="min-w-0">
-              <span className="block text-xs font-semibold text-[#28221B]">自備鳥籠</span>
-              <span className="mt-0.5 block text-[11px] text-[#6E6253]">
+              <span className={`block ${sectionTitle}`}>自備鳥籠</span>
+              <span className="mt-0.5 block text-xs text-[#6E6253]">
                 不受過年入住／離宿日期限制，沒有額外折扣，過年中一樣加 50 元。
               </span>
             </span>
+          </label>
+          <label
+            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
+              defaultSolo ? 'border-[#B84A2A] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={defaultSolo}
+              onChange={(e) => setDefaultSolo(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A2A]"
+            />
+            <span className={`min-w-0 ${sectionTitle}`}>報價單註明「預設分籠」</span>
           </label>
         </div>
       </section>
 
       {/* 3. 鳥寶清單 */}
       <section className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h4 className={sectionTitle}>住宿鳥寶</h4>
-            <p className="text-[11px] text-[#6E6253]">
-              同籠的鳥選同一個代號，兩隻一組最便宜那隻半價；沒選同籠一律分籠。
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={addBird}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#3D2B1F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2A1E15]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            新增鳥寶
-          </button>
-        </div>
+        <h4 className={sectionTitle}>住宿鳥寶</h4>
 
         <div className="space-y-2.5">
-          {birds.map((bird, idx) => {
-            const sp = SPECIES_BY_ID[bird.speciesId];
-            return (
-              <div
-                key={bird.id}
-                className="grid min-w-0 grid-cols-2 items-end gap-2.5 rounded-xl border border-[#28221B]/10 bg-[#FAF6EE] p-3"
-              >
-                <div className="min-w-0">
-                  <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-[#6B5F50]">
-                    <span>鳥寶 {idx + 1}・品種</span>
-                    <span className="rounded-md bg-white px-1.5 py-0.5 font-semibold text-[#B84A2A]">
-                      {sp.price} 元／晚
-                    </span>
-                  </label>
+          {birds.map((bird, idx) => (
+            <div key={bird.id} className="min-w-0 space-y-2.5 rounded-xl border border-[#28221B]/10 bg-[#FAF6EE] p-3">
+              <div className="flex min-w-0 items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <label className="mb-1 block text-xs font-semibold text-[#4A4136]">品種</label>
                   <select
                     value={bird.speciesId}
                     onChange={(e) => updateBird(bird.id, { speciesId: e.target.value })}
@@ -345,54 +484,112 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
                         ))}
                       </optgroup>
                     ))}
+                    <option value={CUSTOM_SPECIES}>其他（自填名稱與價格）</option>
                   </select>
                 </div>
-                <div className="flex min-w-0 items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <label className="mb-1 block text-[11px] font-medium text-[#6B5F50]">籠位</label>
-                    <select
-                      value={bird.cage}
-                      onChange={(e) => updateBird(bird.id, { cage: e.target.value })}
+                <button
+                  type="button"
+                  onClick={() => removeBird(bird.id)}
+                  disabled={birds.length <= 1}
+                  aria-label={`移除鳥寶 ${idx + 1}`}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#7A6E5F] hover:text-[#B84A2A] disabled:opacity-30"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {bird.speciesId === CUSTOM_SPECIES && (
+                <div className="grid min-w-0 grid-cols-2 gap-2.5">
+                  <div className="min-w-0">
+                    <label className="mb-1 block text-xs font-semibold text-[#4A4136]">品種名稱</label>
+                    <input
+                      type="text"
+                      value={bird.customName ?? ''}
+                      placeholder="例：亞馬遜"
+                      onChange={(e) => updateBird(bird.id, { customName: e.target.value })}
                       className={smallSelectCls}
-                      aria-label={`鳥寶 ${idx + 1} 籠位`}
-                    >
-                      <option value="">分籠</option>
-                      {CAGE_CODES.map((c) => (
-                        <option key={c} value={c}>
-                          同籠 {c}
-                        </option>
-                      ))}
-                    </select>
+                      aria-label={`鳥寶 ${idx + 1} 品種名稱`}
+                    />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeBird(bird.id)}
-                    disabled={birds.length <= 1}
-                    aria-label={`移除鳥寶 ${idx + 1}`}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#28221B]/12 bg-white text-[#7A6E5F] hover:border-[#B84A2A] hover:text-[#B84A2A] disabled:opacity-30"
+                  <div className="min-w-0">
+                    <label className="mb-1 block text-xs font-semibold text-[#4A4136]">每晚價格（元）</label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      value={bird.customPrice || ''}
+                      onChange={(e) => updateBird(bird.id, { customPrice: Math.max(0, Number(e.target.value) || 0) })}
+                      className={smallSelectCls}
+                      aria-label={`鳥寶 ${idx + 1} 每晚價格`}
+                    />
+                  </div>
+                </div>
+              )}
+              <div className="grid min-w-0 grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <label className="mb-1 block text-xs font-semibold text-[#4A4136]">數量</label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    value={bird.count || ''}
+                    onChange={(e) => updateBird(bird.id, { count: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                    onBlur={() => !(bird.count >= 1) && updateBird(bird.id, { count: 1 })}
+                    className={smallSelectCls}
+                    aria-label={`鳥寶 ${idx + 1} 數量`}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="mb-1 block text-xs font-semibold text-[#4A4136]">籠位</label>
+                  <select
+                    value={bird.cage}
+                    onChange={(e) => updateBird(bird.id, { cage: e.target.value })}
+                    className={smallSelectCls}
+                    aria-label={`鳥寶 ${idx + 1} 籠位`}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    <option value="">分籠</option>
+                    {CAGE_CODES.map((c) => (
+                      <option key={c} value={c}>
+                        同籠{c}籠
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
+        <button
+          type="button"
+          onClick={addBird}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#28221B]/20 bg-white py-3 text-sm font-semibold text-[#3D2B1F] hover:border-[#B84A2A] hover:text-[#B84A2A]"
+        >
+          <Plus className="h-4 w-4" />
+          新增鳥寶
+        </button>
         {lonelyCages.length > 0 && (
-          <p className="rounded-lg bg-[#FCECE6] px-3 py-2 text-[11px] text-[#A43E20]">
-            同籠 {lonelyCages.join('、')} 只有 1 隻，會依分籠計算；同籠請至少選 2 隻同一代號。
+          <p className="rounded-lg bg-[#FCECE6] px-3 py-2 text-xs text-[#A43E20]">
+            {lonelyCages.map((c) => `同籠${c}籠`).join('、')} 只有 1 隻，會依分籠計算；同籠請至少選 2 隻同一代號。
           </p>
         )}
-        <p className="text-[11px] leading-relaxed text-[#6E6253]">
-          鳳頭鸚鵡依品種分 450／550 元；找不到品種或無法判斷時，請先洽詢店家確認價格。
+        <p className="text-xs leading-relaxed text-[#6E6253]">
+          同一籠的鳥選同一個籠號，分籠的鳥選「分籠」；找不到品種時選「其他」，自填名稱與每晚價格；無法判斷時，請先洽詢我們確認價格。
         </p>
       </section>
 
       {/* 4. 任務 */}
-      <section className="space-y-2.5">
-        <h4 className={sectionTitle}>
-          活動任務<span className="ml-1 text-xs font-normal text-[#6E6253]">（每完成一項折 5%，過年中不適用）</span>
-        </h4>
+      <FoldSection
+        id="tasks"
+        title="活動任務"
+        hint="每完成一項折 5%，過年中不適用"
+        summary={
+          [
+            taskIds.length > 0 ? `已選 ${taskIds.length} 項・${100 - 5 * taskIds.length}折` : '',
+            disc.count > 0 ? '其他優惠' : '',
+          ]
+            .filter(Boolean)
+            .join('・') || undefined
+        }
+      >
         <div className="grid gap-2 sm:grid-cols-2">
           {QUOTE_TASKS.map((task) => {
             const checked = taskIds.includes(task.id);
@@ -414,13 +611,84 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
             );
           })}
         </div>
-      </section>
+
+        <div className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#28221B]">其他優惠</p>
+              <p className="mt-0.5 text-xs text-[#6B5F50]">自訂優惠名稱與單價，從總金額扣除</p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-0.5">
+              <Stepper
+                value={disc.count}
+                onChange={(v) => setDisc((d) => (v > 0 ? { ...d, count: v } : emptyDisc))}
+                label="其他優惠數量"
+              />
+              <span className="text-xs text-[#6B5F50]">數量</span>
+            </div>
+          </div>
+          {disc.count > 0 && (
+            <div className="space-y-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                <label className="min-w-0">
+                  <span className="mb-1 block">優惠名稱</span>
+                  <input
+                    type="text"
+                    value={disc.name}
+                    placeholder="例：熟客折扣"
+                    onChange={(e) => setDisc((d) => ({ ...d, name: e.target.value }))}
+                    className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                  />
+                </label>
+                <label className="min-w-0">
+                  <span className="mb-1 block">單價（元）</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={10}
+                    inputMode="numeric"
+                    value={disc.price}
+                    onChange={(e) => setDisc((d) => ({ ...d, price: Math.max(0, Number(e.target.value) || 0) }))}
+                    className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={disc.daily ? 'daily' : 'times'}
+                  onChange={(e) => setDisc((d) => ({ ...d, daily: e.target.value === 'daily' }))}
+                  className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                  aria-label="其他優惠頻率"
+                >
+                  <option value="times">指定次數</option>
+                  <option value="daily">每天</option>
+                </select>
+                {disc.daily ? (
+                  <span>每天折抵，共 {result.ok ? `${result.serviceDays} 天（晚數＋1）` : '晚數＋1 天'}</span>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    次數
+                    <Stepper
+                      value={disc.times}
+                      min={1}
+                      onChange={(v) => setDisc((d) => ({ ...d, times: v }))}
+                      label="其他優惠次數"
+                    />
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </FoldSection>
 
       {/* 5. 客製化服務 */}
-      <section className="space-y-2.5">
-        <h4 className={sectionTitle}>
-          客製化服務<span className="ml-1 text-xs font-normal text-[#6E6253]">（選填，一律不打折）</span>
-        </h4>
+      <FoldSection
+        id="services"
+        title="客製化服務"
+        hint="選填，不參加優惠"
+        summary={serviceCount > 0 ? `已選 ${serviceCount} 項` : undefined}
+      >
         <div className="grid gap-2.5 sm:grid-cols-2">
           {QUOTE_SERVICES.map((opt) => {
             const st = getService(opt.id);
@@ -430,7 +698,7 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#28221B]">{opt.name}</p>
-                    <p className="mt-0.5 text-[11px] text-[#6B5F50]">
+                    <p className="mt-0.5 text-xs text-[#6B5F50]">
                       {opt.priceLabel}
                       {opt.note ? `・${opt.note}` : ''}
                     </p>
@@ -441,16 +709,16 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
                       onChange={(v) => patchService(opt.id, { count: v })}
                       label={`${opt.name}${opt.countUnit}數`}
                     />
-                    <span className="text-[10px] text-[#6B5F50]">{opt.countUnit}數</span>
+                    <span className="text-xs text-[#6B5F50]">{opt.countUnit}數</span>
                   </div>
                 </div>
                 {st.count > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[#28221B]/8 pt-2 text-[11px] text-[#4A4136]">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
                     {opt.frequency === 'either' && (
                       <select
                         value={st.daily ? 'daily' : 'times'}
                         onChange={(e) => patchService(opt.id, { daily: e.target.value === 'daily' })}
-                        className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-[11px]"
+                        className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
                         aria-label={`${opt.name}頻率`}
                       >
                         <option value="times">指定次數</option>
@@ -483,15 +751,15 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#28221B]">指甲修剪</p>
-                <p className="mt-0.5 text-[11px] text-[#6B5F50]">約 350 元／每隻，價格不固定（與逗號寵物醫院合作）</p>
+                <p className="mt-0.5 text-xs text-[#6B5F50]">約 350 元／每隻，價格不固定（與逗號寵物醫院合作）</p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-0.5">
                 <Stepper value={nail.count} onChange={(v) => setNail((n) => ({ ...n, count: v }))} label="指甲修剪隻數" />
-                <span className="text-[10px] text-[#6B5F50]">隻數</span>
+                <span className="text-xs text-[#6B5F50]">隻數</span>
               </div>
             </div>
             {nail.count > 0 && (
-              <label className="flex items-center gap-2 border-t border-[#28221B]/8 pt-2 text-[11px] text-[#4A4136]">
+              <label className="flex items-center gap-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
                 每隻預估金額
                 <input
                   type="number"
@@ -506,14 +774,83 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
               </label>
             )}
           </div>
+
+          <div className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#28221B]">其他</p>
+                <p className="mt-0.5 text-xs text-[#6B5F50]">自訂服務名稱與單價</p>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                <Stepper value={other.count} onChange={(v) => setOther((o) => ({ ...o, count: v }))} label="其他服務數量" />
+                <span className="text-xs text-[#6B5F50]">數量</span>
+              </div>
+            </div>
+            {other.count > 0 && (
+              <div className="space-y-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
+                <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                  <label className="min-w-0">
+                    <span className="mb-1 block">服務名稱</span>
+                    <input
+                      type="text"
+                      value={other.name}
+                      placeholder="例：洗澡"
+                      onChange={(e) => setOther((o) => ({ ...o, name: e.target.value }))}
+                      className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                    />
+                  </label>
+                  <label className="min-w-0">
+                    <span className="mb-1 block">單價（元）</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={10}
+                      inputMode="numeric"
+                      value={other.price}
+                      onChange={(e) => setOther((o) => ({ ...o, price: Math.max(0, Number(e.target.value) || 0) }))}
+                      className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={other.daily ? 'daily' : 'times'}
+                    onChange={(e) => setOther((o) => ({ ...o, daily: e.target.value === 'daily' }))}
+                    className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                    aria-label="其他服務頻率"
+                  >
+                    <option value="times">指定次數</option>
+                    <option value="daily">每天</option>
+                  </select>
+                  {other.daily ? (
+                    <span>
+                      每天執行，共 {result.ok ? `${result.serviceDays} 天（晚數＋1）` : '晚數＋1 天'}
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1.5">
+                      次數
+                      <Stepper
+                        value={other.times}
+                        min={1}
+                        onChange={(v) => setOther((o) => ({ ...o, times: v }))}
+                        label="其他服務次數"
+                      />
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </section>
+      </FoldSection>
 
       {/* 6. 人工接待 */}
-      <section className="space-y-2.5">
-        <h4 className={sectionTitle}>
-          人工接待<span className="ml-1 text-xs font-normal text-[#6E6253]">（預設不使用，依當天價格計算、可參加折扣）</span>
-        </h4>
+      <FoldSection
+        id="reception"
+        title="超時人工接待"
+        hint="依當天價格計算、可參加優惠"
+        summary={receptionSummary || undefined}
+      >
         <div className="grid grid-cols-2 gap-3">
           {(['checkin', 'checkout'] as const).map((k) => (
             <div key={k} className="min-w-0">
@@ -534,7 +871,7 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
             </div>
           ))}
         </div>
-      </section>
+      </FoldSection>
 
       {/* 7. 結果 */}
       {!result.ok ? (
@@ -568,38 +905,38 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
                 NT$ {result.fmt.final}
               </span>
             </div>
-            <p className="text-[11px] text-[#7A6A5B]">
-              整筆訂單（住宿＋服務）合計 {result.fmt.totalBeforeRounding} 元，最後一次四捨五入至十位數。
+            <p className="text-xs text-[#7A6A5B]">
+              整筆訂單（住宿＋服務{result.discountLines.length ? '－其他優惠' : ''}）合計 {result.fmt.totalBeforeRounding} 元，最後一次四捨五入至十位數。
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={handleCopyAndBook}
+              data-testid="copy-and-book-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#B84A2A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#9E3D21]"
+            >
+              {copiedBook ? <Check className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
+              {copiedBook ? '已複製，請在私訊貼上' : '複製並開啟私訊預約'}
+            </button>
+            <button
+              type="button"
               onClick={handleCopyQuote}
               data-testid="copy-quote-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#B84A2A] px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#9E3D21]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#28221B]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[#28221B] hover:border-[#3D2B1F]"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? '已複製報價明細' : '複製報價明細'}
             </button>
             <button
               type="button"
-              onClick={() => setShowBreakdown((v) => !v)}
-              aria-expanded={showBreakdown}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#28221B]/15 bg-white px-3 py-2.5 text-xs font-semibold text-[#28221B]"
-            >
-              明細
-              {showBreakdown ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
               onClick={() => setShowQuote((v) => !v)}
               aria-expanded={showQuote}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#28221B]/15 bg-white px-3 py-2.5 text-xs font-semibold text-[#28221B]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#28221B]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[#28221B] hover:border-[#3D2B1F]"
             >
               預覽報價單
-              {showQuote ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              {showQuote ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
           </div>
 
@@ -611,96 +948,8 @@ export function BoardingCalculator(_props: BoardingCalculatorProps) {
             </ul>
           )}
 
-          {showBreakdown && (
-            <div className="space-y-3 border-t border-[#B84A2A]/15 pt-4 text-xs">
-              <div className="flex flex-wrap gap-1.5">
-                {result.includesCny && result.earlyBirdPct > 0 && (
-                  <span className="rounded-lg bg-white px-2 py-1 text-[#4A4136]">過年早鳥 95折</span>
-                )}
-                {result.stayTierPct > 0 && (
-                  <span className="rounded-lg bg-white px-2 py-1 text-[#4A4136]">
-                    {result.includesCny ? '過年天數' : '住宿天數'} {pctToZhe(result.stayTierPct)}
-                  </span>
-                )}
-                {result.taskPct > 0 && (
-                  <span className="rounded-lg bg-white px-2 py-1 text-[#4A4136]">
-                    任務 {taskIds.length} 項 -{result.taskPct}%
-                  </span>
-                )}
-                {result.includesCny && (
-                  <span className="rounded-lg bg-white px-2 py-1 text-[#4A4136]">
-                    過年中加價後 {pctToZhe(100 - result.cnyFactorPct)}
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-1.5 rounded-xl bg-white px-3.5 py-2.5">
-                <p className="font-semibold text-[#28221B]">每隻鳥寶{result.includesCny ? '（過年前後）' : ''}</p>
-                {result.roles.map((role) => (
-                  <div key={role.index} className="flex justify-between gap-3 text-[#5A4F42]">
-                    <span className="min-w-0">
-                      {role.index + 1}. {role.name} {role.price}
-                      {birds[role.index]?.cage ? `（同籠 ${birds[role.index].cage}）` : ''}
-                    </span>
-                    <span className="shrink-0 text-right font-semibold">
-                      {role.kind === 'odd'
-                        ? '同籠單數・原價'
-                        : role.kind === 'pair-full'
-                          ? '同籠・原價'
-                          : role.kind === 'pair-half'
-                            ? '同籠・半價'
-                            : role.kind === 'pair-equal'
-                              ? '同籠・合併75折'
-                              : `${pctToZhe(role.discountPct)}${role.multi ? '（含多鳥）' : ''}`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-1.5 rounded-xl bg-white px-3.5 py-2.5">
-                <p className="font-semibold text-[#28221B]">住宿算式</p>
-                <p className="break-all font-mono text-[11px] leading-relaxed text-[#4A4136]">{result.lodgingFormula}</p>
-              </div>
-
-              {result.serviceLines.length > 0 && (
-                <div className="space-y-1.5 rounded-xl bg-white px-3.5 py-2.5">
-                  <p className="font-semibold text-[#28221B]">客製化服務（不打折）</p>
-                  {result.serviceLines.map((s, i) => (
-                    <div key={i} className="flex justify-between gap-3 text-[#5A4F42]">
-                      <span className="min-w-0 break-all">
-                        {s.name}：<span className="font-mono text-[11px]">{s.expr}</span>
-                      </span>
-                      <span className="shrink-0 font-semibold">{formatNum(s.amount)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid gap-1 rounded-xl bg-white px-3.5 py-2.5 text-[#4A4136]">
-                <div className="flex justify-between gap-3">
-                  <span>住宿（折扣後）</span>
-                  <span>{result.fmt.lodging}</span>
-                </div>
-                {result.servicesTotal > 0 && (
-                  <div className="flex justify-between gap-3">
-                    <span>客製化服務</span>
-                    <span>{formatNum(result.servicesTotal)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between gap-3">
-                  <span>合計（四捨五入前）</span>
-                  <span>{result.fmt.totalBeforeRounding}</span>
-                </div>
-                <div className="flex justify-between gap-3 border-t border-[#28221B]/10 pt-1.5 font-bold text-[#28221B]">
-                  <span>四捨五入後</span>
-                  <span>{result.fmt.final}</span>
-                </div>
-              </div>
-            </div>
-          )}
-
           {showQuote && (
-            <pre className="max-w-full whitespace-pre-wrap break-all rounded-xl bg-white px-3.5 py-3 font-sans text-[11px] leading-relaxed text-[#3D352C]">
+            <pre className="max-w-full whitespace-pre-wrap break-all rounded-xl bg-white px-3.5 py-3 font-sans text-xs leading-relaxed text-[#3D352C]">
               {quoteText}
             </pre>
           )}

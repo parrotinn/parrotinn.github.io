@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Compass } from 'lucide-react';
-import { AdminModal } from './components/AdminModal';
+import { Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
 import { SceneViewport } from './components/SceneViewport';
@@ -11,75 +10,17 @@ import {
 } from './data/initialData';
 import type {
   FaqCategoryId,
-  InnDataStore,
   InteractiveObjectId,
   NavCategoryId,
 } from './types/inn';
 import { getCircularObjectIndex } from './utils/pricing';
 
-const STORAGE_KEY = 'parrot_inn_data_store_v11';
-const STORAGE_VERSION_KEY = 'parrot_inn_data_store_version';
-
-// 程式內建資料（initialData.ts）的指紋。內建資料一改，指紋就會變，
-// 瀏覽器裡存的舊資料會自動作廢，改用新的內建資料，避免新內容被舊快取蓋掉。
-function fingerprint(text: string): string {
-  let h = 5381;
-  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
-}
-const DATA_VERSION = fingerprint(JSON.stringify(INITIAL_DATA_STORE));
-
-function loadInitialStore(): InnDataStore {
-  try {
-    if (window.localStorage.getItem(STORAGE_VERSION_KEY) !== DATA_VERSION) {
-      return INITIAL_DATA_STORE;
-    }
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_DATA_STORE;
-    const parsed = JSON.parse(raw) as Partial<InnDataStore>;
-    return {
-      ...INITIAL_DATA_STORE,
-      ...parsed,
-      brand: { ...INITIAL_DATA_STORE.brand, ...(parsed.brand ?? {}) },
-      cnyConfig: { ...INITIAL_DATA_STORE.cnyConfig, ...(parsed.cnyConfig ?? {}) },
-      promotionConfig: {
-        ...INITIAL_DATA_STORE.promotionConfig,
-        ...(parsed.promotionConfig ?? {}),
-      },
-      priceTiers: Array.isArray(parsed.priceTiers)
-        ? parsed.priceTiers
-        : INITIAL_DATA_STORE.priceTiers,
-      dailySchedule: Array.isArray(parsed.dailySchedule)
-        ? parsed.dailySchedule
-        : INITIAL_DATA_STORE.dailySchedule,
-      customServices: Array.isArray(parsed.customServices)
-        ? parsed.customServices
-        : INITIAL_DATA_STORE.customServices,
-      shuttleRates: Array.isArray(parsed.shuttleRates)
-        ? parsed.shuttleRates
-        : INITIAL_DATA_STORE.shuttleRates,
-      media: Array.isArray(parsed.media) ? parsed.media : INITIAL_DATA_STORE.media,
-      contentBlocks: Array.isArray(parsed.contentBlocks)
-        ? parsed.contentBlocks
-        : INITIAL_DATA_STORE.contentBlocks,
-      products: Array.isArray(parsed.products)
-        ? parsed.products
-        : INITIAL_DATA_STORE.products,
-      donations: Array.isArray(parsed.donations)
-        ? parsed.donations
-        : INITIAL_DATA_STORE.donations,
-      faqs: Array.isArray(parsed.faqs) ? parsed.faqs : INITIAL_DATA_STORE.faqs,
-    };
-  } catch {
-    return INITIAL_DATA_STORE;
-  }
-}
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function App() {
-  const [dataStore, setDataStore] = useState<InnDataStore>(loadInitialStore);
-  // 記住「這份畫面資料是從哪一版內建資料來的」。開發時熱更新會保留舊畫面狀態，
-  // 用載入當下的版本存檔，下次重新整理就能認出它是舊的。
-  const [loadedDataVersion] = useState(DATA_VERSION);
+  const dataStore = INITIAL_DATA_STORE;
   const [selectedObjectId, setSelectedObjectId] =
     useState<InteractiveObjectId | null>(null);
   const [activeRoute, setActiveRoute] = useState<{
@@ -87,35 +28,24 @@ export default function App() {
     subItemId: string;
     faqCategoryId?: FaqCategoryId | null;
   } | null>(null);
-  const [adminOpen, setAdminOpen] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [resetViewSignal, setResetViewSignal] = useState(0);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(dataStore));
-      window.localStorage.setItem(STORAGE_VERSION_KEY, loadedDataVersion);
-    } catch {
-      // Ignore storage quota issues
-    }
-  }, [dataStore, loadedDataVersion]);
-
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (adminOpen) return;
       if (e.key === 'Escape' && (activeRoute || selectedObjectId)) {
         handleGoHome();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [adminOpen, activeRoute, selectedObjectId]);
+  }, [activeRoute, selectedObjectId]);
 
   const handleGoHome = () => {
     setResetViewSignal((n) => n + 1);
     setSelectedObjectId(null);
     setActiveRoute(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   const handleSelectObject = (id: InteractiveObjectId) => {
@@ -144,7 +74,7 @@ export default function App() {
       subItemId,
       faqCategoryId: faqCategoryId ?? null,
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   const handleStepCategory = (delta: number) => {
@@ -182,7 +112,10 @@ export default function App() {
           className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[#B84A2A] hover:bg-white"
         >
           <img
-            src="/assets/aistudio/___2026-12-15_01.57.54_efff9e7e.png"
+            src="/assets/optimized/logo_160.png"
+            width={40}
+            height={40}
+            decoding="async"
             alt="鸚鵡客棧"
             className="h-full w-full rounded-[10px] object-cover"
             referrerPolicy="no-referrer"
@@ -194,19 +127,29 @@ export default function App() {
             <button
               type="button"
               onClick={handleGoHome}
-              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#3D2B1F] bg-[#3D2B1F] px-3.5 text-xs font-semibold text-[#FAF5EE] shadow-md transition-colors hover:bg-[#4E3829] whitespace-nowrap"
+              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#3D2B1F] bg-[#3D2B1F] px-3.5 text-sm font-semibold text-[#FAF5EE] shadow-md transition-colors hover:bg-[#4E3829] whitespace-nowrap"
             >
               <Compass className="h-4 w-4" />
-              返回模型首頁
+              <span>首頁</span>
             </button>
           )}
+          {/* 私訊預約：固定在選單左邊，進入內頁時位置不變 */}
+          <a
+            href={dataStore.brand.messengerUrl}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="header-booking-btn"
+            className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#B84A2A] px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[#9E3D21]"
+          >
+            <MessageCircle className="h-4 w-4" />
+            私訊預約
+          </a>
           <NavMenu
             activeCategoryId={activeRoute?.categoryId ?? null}
             activeSubItemId={activeRoute?.subItemId ?? null}
             activeFaqCategoryId={activeRoute?.faqCategoryId ?? null}
             onSelectPage={handleSelectPage}
             onGoHome={handleGoHome}
-            onOpenAdmin={() => setAdminOpen(true)}
           />
         </div>
       </header>
@@ -215,7 +158,7 @@ export default function App() {
       <main
         className={`relative w-full transition-[height] duration-300 ease-out ${
           isViewingPage
-            ? 'h-[38vh] min-h-[240px] max-h-[380px] shrink-0'
+            ? 'h-[25vh] min-h-[160px] max-h-[380px] shrink-0 md:h-[38vh] md:min-h-[240px]'
             : 'h-full'
         }`}
       >
@@ -227,13 +170,13 @@ export default function App() {
         />
 
         {!sceneReady && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#F6F1E6]">
+          <div role="status" aria-live="polite" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#F6F1E6]">
             <p className="text-sm font-medium text-[#5A5043]">正在載入 3D 空間模型...</p>
           </div>
         )}
 
         {!isViewingPage && (
-          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-[11px] font-medium text-[#5A4F42] shadow-sm">
+          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-xs font-medium text-[#5A4F42] shadow-sm">
             <span className="hidden [@media(pointer:fine)]:inline">
               拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點左上 Logo 重置視角・點擊模型物件或右上選單瀏覽介紹
             </span>
@@ -259,14 +202,6 @@ export default function App() {
           />
         </div>
       )}
-
-      {/* Admin Login & Full CMS Console */}
-      <AdminModal
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        dataStore={dataStore}
-        onUpdateDataStore={setDataStore}
-      />
     </div>
   );
 }

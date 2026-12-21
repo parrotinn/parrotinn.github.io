@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* 字級下限（美編規範）：說明文字至少 13px、內文 15px、選單項目 14px 以上。
+   直接調整 Tailwind 的 xs／sm 兩級，全站一致套用。 */
+@theme {
+  --text-xs: 0.8125rem; /* 13px */
+  --text-sm: 0.9375rem; /* 15px */
+}
+
 @layer base {
   :root {
     --font-sans: 'Noto Sans TC', 'DM Sans', system-ui, -apple-system, sans-serif;
@@ -24,6 +31,37 @@
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
     color: var(--color-ink);
+  }
+}
+
+/* Browser surfaces themed from the inn palette */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: rgba(184, 74, 42, 0.2);
+  color: var(--color-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--color-accent);
+}
+
+html {
+  scrollbar-color: rgba(40, 34, 27, 0.28) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

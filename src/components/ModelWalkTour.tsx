@@ -15,6 +15,7 @@ const { halfW, halfD, floorThickness, wallHeight, totalWidth, depth } = FLOOR_DI
 const EYE_Y = floorThickness + 1.6; // 成人站立視線
 const WALK_MS = 1100;
 const ARROW_DIST = 2.1;
+const _rigPos = new THREE.Vector3();
 
 /** 平面圖公分 → 模型世界座標（x 東、z 南） */
 const worldOf = (id: string) => {
@@ -93,7 +94,8 @@ export function ModelWalkTour() {
       pmrem.dispose();
     }
 
-    const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 80);
+    // 62°：75° 在 4.6 m 寬的室內會把兩側籠子拉得很變形
+    const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 80);
     camera.position.copy(worldOf('c1'));
 
     // ---- 燈光 ----
@@ -335,10 +337,16 @@ export function ModelWalkTour() {
         }
       }
       arrowMeshes.forEach((m) => {
-        (m.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(performance.now() / 500) * 0.08;
+        // 米色地板上 0.55 幾乎看不到，提高到 0.8 左右
+        (m.material as THREE.MeshBasicMaterial).opacity = 0.8 + Math.sin(performance.now() / 500) * 0.08;
       });
       applyCamera();
       built.update(dt, clock.elapsedTime, camera.quaternion);
+      // 走動中的 Q 版人物／狗太靠近鏡頭時隱藏，不讓大頭擋住整個畫面
+      for (const rig of [...built.staffRigs, ...built.dogRigs]) {
+        rig.group.getWorldPosition(_rigPos);
+        rig.group.visible = Math.hypot(_rigPos.x - camera.position.x, _rigPos.z - camera.position.z) > 1.4;
+      }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
@@ -411,7 +419,7 @@ export function ModelWalkTour() {
         ))}
       </div>
 
-      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[60%] rounded-lg bg-black/40 px-2.5 py-1.5 text-[10px] leading-4 text-white/85 sm:max-w-xs sm:text-[11px]">
+      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[60%] rounded-lg bg-black/40 px-2.5 py-1.5 text-xs leading-4 text-white/85 sm:max-w-xs">
         室內模型・拖曳環視・點箭頭或點兩下畫面前進
       </div>
     </div>

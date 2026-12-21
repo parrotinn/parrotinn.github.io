@@ -60,6 +60,11 @@ function arrowsFor(id: string): { bearing: number; target: string }[] {
 }
 
 const EYE_HEIGHT = 1.65; // 鏡頭高度約成人站立視線
+// 垂直視角：75° 廣角會讓畫面兩側明顯拉扯、照片放大後變糊；64° 接近手機原生視角
+const FOV = 64;
+// 全景照片實際拍到的垂直範圍約水平線 ±47°，再往上下是模糊補色
+const PHOTO_HALF_SPAN = 47;
+const ARROW_DIST = 2.6;
 const FADE_MS = 700;
 
 export function StreetViewTour() {
@@ -90,7 +95,8 @@ export function StreetViewTour() {
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
+    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const loader = new THREE.TextureLoader();
     const cache = new Map<string, Promise<THREE.Texture>>();
     const load = (url: string) => {
@@ -98,7 +104,7 @@ export function StreetViewTour() {
       if (!p) {
         p = loader.loadAsync(url).then((t) => {
           t.colorSpace = THREE.SRGBColorSpace;
-          t.anisotropy = 4;
+          t.anisotropy = maxAniso; // 俯仰時地板與天花板的斜向細節保持清楚
           return t;
         });
         cache.set(url, p);
@@ -107,7 +113,7 @@ export function StreetViewTour() {
     };
 
     // 兩層全景球：上層淡入新畫面，下層保留舊畫面，避免黑屏／白屏
-    const sphereGeo = new THREE.SphereGeometry(50, 64, 32);
+    const sphereGeo = new THREE.SphereGeometry(50, 128, 64) // 分段加倍：直線（層架、門框）不再折彎;
     sphereGeo.scale(-1, 1, 1);
     const makeLayer = (order: number) => {
       const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
@@ -122,10 +128,12 @@ export function StreetViewTour() {
 
     // 視角（羅盤方位、俯仰角）
     let yaw = 90; // 從入口 C1 面向東（南側走道）
-    let pitch = -12;
+    let pitch = -6;
     let fadeStart = 0;
     let fading = false;
-    let fovFrom = 75;
+    let fovFrom = FOV;
+    // 俯仰上限：畫面上下緣最多只超出實拍範圍 3°，避免整片拉進模糊區
+    const pitchLimit = () => Math.max(0, PHOTO_HALF_SPAN + 3 - camera.fov / 2);
 
     const applyCamera = () => {
       const b = THREE.MathUtils.degToRad(yaw);
@@ -164,7 +172,7 @@ export function StreetViewTour() {
         });
         const m = new THREE.Mesh(arrowGeo, mat);
         const b = THREE.MathUtils.degToRad(bearing);
-        m.position.set(Math.sin(b) * 2.3, -EYE_HEIGHT, -Math.cos(b) * 2.3);
+        m.position.set(Math.sin(b) * ARROW_DIST, -EYE_HEIGHT, -Math.cos(b) * ARROW_DIST);
         m.rotation.y = -b;
         m.renderOrder = 10;
         m.userData.target = target;
@@ -193,7 +201,7 @@ export function StreetViewTour() {
           // 換定點：往前「走」的感覺（視角收窄後回復），並轉向行進方向
           fovFrom = 58;
           yaw = opts.travelBearing;
-          pitch = -12;
+          pitch = -6;
         } else {
           fovFrom = camera.fov;
         }
@@ -218,9 +226,9 @@ export function StreetViewTour() {
     };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
-      const k = 75 / Math.max(1, renderer.domElement.clientHeight);
+      const k = camera.fov / Math.max(1, renderer.domElement.clientHeight);
       yaw -= (e.clientX - lastX) * k;
-      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * k, -55, 45);
+      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * k, -pitchLimit(), pitchLimit());
       lastX = e.clientX;
       lastY = e.clientY;
     };
@@ -289,7 +297,7 @@ export function StreetViewTour() {
         const t = Math.min(1, (performance.now() - fadeStart) / FADE_MS);
         const ease = t * t * (3 - 2 * t);
         (front.material as THREE.MeshBasicMaterial).opacity = ease;
-        camera.fov = fovFrom + (75 - fovFrom) * ease;
+        camera.fov = fovFrom + (FOV - fovFrom) * ease;
         camera.updateProjectionMatrix();
         if (t >= 1) {
           fading = false;
@@ -390,7 +398,7 @@ export function StreetViewTour() {
       </div>
 
       {/* 說明：模糊區域＝待補拍 */}
-      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[70%] rounded-lg bg-black/40 px-2.5 py-1.5 text-[10px] leading-4 text-white/85 sm:max-w-xs sm:text-[11px]">
+      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[70%] rounded-lg bg-black/40 px-2.5 py-1.5 text-xs leading-4 text-white/85 sm:max-w-xs">
         {notShot
           ? `「${lightLabel}」環景尚未拍攝，目前顯示白天`
           : '拖曳環視・點箭頭或點兩下畫面前進・模糊區域為未拍到的範圍'}

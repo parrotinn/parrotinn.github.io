@@ -40,5 +40,9 @@ export default defineConfig(() => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
+    preview: {
+      // 允許 Cloudflare 臨時通道的網址連進來（分享給外部的人看）
+      allowedHosts: ['.trycloudflare.com'],
+    },
   };
 });

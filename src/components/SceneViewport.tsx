@@ -4,6 +4,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FLOOR_DIMS, INTERACTIVE_OBJECTS, OVERVIEW_CAMERA } from '../data/initialData';
 import { buildParrotInnScene, type BuiltParrotInnScene } from '../scene/parrotInnScene';
+import {
+  bearingToVector,
+  createHeroEnvironment,
+  HAZE_COLOR,
+  HAZE_FAR,
+  HAZE_NEAR,
+  SUN_BEARING_DEG,
+} from '../scene/heroEnvironment';
 import { stepShuttleCarMotion } from '../scene/shuttleCar';
 import type { InteractiveObjectId } from '../types/inn';
 
@@ -21,6 +29,11 @@ const _targetCamPos = new THREE.Vector3();
 const _targetLookAt = new THREE.Vector3();
 const _actorPos = new THREE.Vector3();
 const _clampDelta = new THREE.Vector3();
+const _lensDir = new THREE.Vector3();
+/** 低角度主視覺構圖時的垂直移軸量（NDC，0.15 ≈ 畫面高度 7%），讓模型落在初始畫面中間偏下 */
+const LENS_SHIFT_NDC = 0.15;
+// 內頁頂部固定按鈕列的高度（top padding 16～20px + 按鈕 44px）
+const FOCUS_HEADER_PX = 64;
 
 // 鏡頭可平移的合理範圍（鏡頭注視點的 X／Z 範圍，涵蓋室內、陽台與門口道路）
 const PAN_LIMIT = { minX: -6.2, maxX: 7.2, minZ: -3.6, maxZ: 3.8 };
@@ -111,8 +124,12 @@ export function SceneViewport({
 
     // Environment reflections & Three.js scene initialization wrapped safely
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xeae0cf);
-    scene.fog = new THREE.Fog(0xeae0cf, 24, 52);
+    // 建築主視覺背景：黃金時刻天空＋桃園遠山＋城市剪影＋草丘＋前景樹影（太陽在東北東、畫面外）
+    // 模型直接放在分層 3D 場景的地面上：平移／旋轉時地面、樹、車道與遠景依距離一起移動
+    const backdrop = createHeroEnvironment(isMobileDevice, OVERVIEW_CAMERA);
+    scene.add(backdrop.group);
+    scene.background = backdrop.skyTexture;
+    scene.fog = new THREE.Fog(HAZE_COLOR, HAZE_NEAR, HAZE_FAR);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -128,7 +145,7 @@ export function SceneViewport({
     }
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(42, initW / Math.max(1, initH), 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(42, initW / Math.max(1, initH), 0.1, 2000);
     camera.position.set(...OVERVIEW_CAMERA.position);
 
     // 鏡頭操作（鳥瞰總覽模式）：
@@ -146,7 +163,7 @@ export function SceneViewport({
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: -1 as unknown as THREE.TOUCH };
     controls.screenSpacePanning = false; // 沿地面平移，鏡頭高度不變
     controls.enableRotate = true;
-    controls.maxPolarAngle = Math.PI * 0.45;
+    controls.maxPolarAngle = Math.PI / 2; // 可壓到 0°（平視，從側邊看模型）
     controls.minPolarAngle = 0.15;
     controls.minDistance = 4.2;
     controls.maxDistance = 22;
@@ -231,11 +248,13 @@ export function SceneViewport({
     });
 
     // Warm / Cool Studio Lighting Rig
-    const hemi = new THREE.HemisphereLight(0xf8f0e4, 0x9b8464, 0.62) // 暖白天空光;
+    const hemi = new THREE.HemisphereLight(0xe6e9ec, 0x8f8a68, 0.6) // 偏冷的天空光＋草地反光;
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffe3b8, 1.48) // 主光略帶暖黃;
-    keyLight.position.set(-7, 15, 10);
+    // 主光＝太陽：來自東北東（平面圖實際方位）的黃金時刻暖光。
+    // 仰角取 42°：比真實黃金時刻略高，避免牆面把室內整片遮成陰影。
+    const keyLight = new THREE.DirectionalLight(0xffd9a8, 1.55);
+    bearingToVector(SUN_BEARING_DEG, 42, keyLight.position).multiplyScalar(18);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
     keyLight.shadow.camera.near = 1;
@@ -248,8 +267,9 @@ export function SceneViewport({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xe6dccf, 0.55) // 輪廓光由冷藍改淡暖灰;
-    rimLight.position.set(12, 8, -9);
+    // 背光側（西南西）補一點冷色天空光
+    const rimLight = new THREE.DirectionalLight(0xc9d4e2, 0.4);
+    bearingToVector(SUN_BEARING_DEG + 180, 30, rimLight.position).multiplyScalar(14);
     scene.add(rimLight);
 
     let built: BuiltParrotInnScene;
@@ -261,6 +281,7 @@ export function SceneViewport({
       }
     } catch {
       controls.dispose();
+      backdrop.dispose();
       envRT?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
@@ -281,6 +302,7 @@ export function SceneViewport({
     let isPointerDown = false;
     let lastHoverRayMs = 0;
     let lastW = initW;
+    let lensShift = LENS_SHIFT_NDC; // 開場就是主視覺構圖，不從 0 漸變
     let lastH = initH;
 
     const handlePointerDown = (e: PointerEvent) => {
@@ -731,7 +753,31 @@ export function SceneViewport({
 
       controls.update();
       if (!activeId) clampPan();
+
+      // 建築攝影式「移軸」：低角度時把成像往下移，地平線落在畫面上方約 1/3、模型在中下方；
+      // 俯角越大（> 35°）或點選物件對焦時，移軸逐漸歸零
+      {
+        camera.getWorldDirection(_lensDir);
+        const pitchDeg = THREE.MathUtils.radToDeg(Math.asin(-THREE.MathUtils.clamp(_lensDir.y, -1, 1)));
+        // 0°～12° 平視時移軸逐漸歸零（地平線回到畫面中央，模型不會被推到畫面下緣）
+        // 對焦物件時（內頁橫幅）：頂部固定按鈕列約佔 64px，把成像往下移半個按鈕列高度，
+        // 讓物件落在按鈕下方可見區域的正中間
+        const want = activeId
+          ? FOCUS_HEADER_PX / Math.max(1, lastH)
+          : LENS_SHIFT_NDC *
+            THREE.MathUtils.clamp((35 - pitchDeg) / 20, 0, 1) *
+            THREE.MathUtils.clamp(pitchDeg / 12, 0, 1);
+        lensShift += (want - lensShift) * alpha;
+        if (Math.abs(lensShift) < 1e-4) {
+          if (camera.view) camera.clearViewOffset();
+        } else {
+          const vw = lastW;
+          const vh = lastH;
+          camera.setViewOffset(vw, vh, 0, -lensShift * vh * 0.5, vw, vh);
+        }
+      }
       built.update(dt, elapsedSec, camera.quaternion);
+      backdrop.update(camera, dt);
       renderer.render(scene, camera);
       const cw = container?.clientWidth || initW;
       const ch = container?.clientHeight || initH;
@@ -763,6 +809,7 @@ export function SceneViewport({
       controls.dispose();
       resetViewRef.current = () => {};
       built.dispose();
+      backdrop.dispose();
       envRT?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
@@ -795,6 +842,12 @@ export function SceneViewport({
         ref={mountRef}
         className={`h-full w-full ${selectedObjectId ? 'pointer-events-none' : ''}`}
       />
+      {/* 主視覺前景：畫面下三分之一輕微壓暗（電影感） */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%]"
+        style={{ background: 'linear-gradient(to bottom, rgba(16,22,20,0), rgba(16,22,20,0.34))' }}
+      />
 
 
       {/* Crisp DOM Hotspot Pins projected from exact 3D anchors */}
@@ -815,12 +868,13 @@ export function SceneViewport({
               onMouseLeave={() => setHoveredId(null)}
               aria-label={`聚焦物件 ${obj.shortLabel}`}
               style={{ opacity: 0 }}
-              className={`absolute left-0 top-0 flex items-center rounded-full border px-3 py-1 text-xs font-medium shadow-md transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B84A2A] ${
+              // 玻璃感標籤：底色只有 25% 不透明＋強背景模糊與提飽和；細白邊、柔和陰影與文字光暈維持辨識度
+              className={`absolute left-0 top-0 flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap backdrop-blur-xl backdrop-saturate-[1.8] shadow-[0_4px_14px_rgba(28,22,16,0.22),inset_0_1px_0_rgba(255,255,255,0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B84A2A] ${
                 isSelected
-                  ? 'z-30 border-[#B84A2A] bg-[#B84A2A] text-white'
+                  ? 'z-30 border-white/45 bg-[#B84A2A]/25 text-white [text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
                   : isHovered
-                    ? 'z-20 border-[#28221B] bg-[#28221B] text-[#FFFDF8]'
-                    : 'z-10 border-[#28221B]/20 bg-[#FFFDF8]/95 text-[#28221B] hover:border-[#B84A2A] hover:bg-[#B84A2A] hover:text-white'
+                    ? 'z-20 border-white/40 bg-[#28221B]/25 text-[#FFFDF8] [text-shadow:0_1px_3px_rgba(0,0,0,0.75)]'
+                    : 'z-10 border-white/70 bg-[#FFFDF8]/25 text-[#28221B] [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-[#B84A2A]/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
               }`}
             >
               <span>{obj.shortLabel}</span>

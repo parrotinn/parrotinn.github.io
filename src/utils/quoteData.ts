@@ -108,7 +108,7 @@ export interface TaskOption {
 }
 
 export const QUOTE_TASKS: TaskOption[] = [
-  { id: 'google-review', label: 'Google 地圖五星好評', quoteLabel: 'Google五星好評95折' },
+  { id: 'google-review', label: 'Google 地圖好評', quoteLabel: 'Google地圖好評95折' },
   { id: 'fb-share', label: 'Facebook 公開分享指定貼文', quoteLabel: '臉書分享貼文95折' },
   { id: 'fb-checkin', label: 'Facebook 公開貼文並打卡', quoteLabel: '臉書打卡95折' },
   { id: 'ig-checkin', label: 'Instagram 公開貼文並打卡', quoteLabel: 'IG打卡95折' },
@@ -137,7 +137,7 @@ export const QUOTE_SERVICES: ServiceOption[] = [
     unitPrice: 100,
     countUnit: '台',
     priceLabel: '100 元／每台每天',
-    frequency: 'daily',
+    frequency: 'either',
     note: '燈光照明免費',
   },
   {
@@ -146,7 +146,7 @@ export const QUOTE_SERVICES: ServiceOption[] = [
     unitPrice: 100,
     countUnit: '籠',
     priceLabel: '100 元／每籠每次',
-    frequency: 'times',
+    frequency: 'either',
   },
   {
     id: 'single-supplement',
@@ -158,15 +158,6 @@ export const QUOTE_SERVICES: ServiceOption[] = [
     note: '需自備備品',
   },
   {
-    id: 'single-medicine',
-    name: '單一藥品餵食',
-    unitPrice: 100,
-    countUnit: '隻',
-    priceLabel: '100 元／每隻每次',
-    frequency: 'either',
-    note: '含餵奶，需自備備品',
-  },
-  {
     id: 'multi-supplement',
     name: '多種營養品點心放置',
     unitPrice: 150,
@@ -174,6 +165,15 @@ export const QUOTE_SERVICES: ServiceOption[] = [
     priceLabel: '150 元／每籠每次',
     frequency: 'either',
     note: '兩種以上，需自備備品',
+  },
+  {
+    id: 'single-medicine',
+    name: '單一藥品餵食',
+    unitPrice: 100,
+    countUnit: '隻',
+    priceLabel: '100 元／每隻每次',
+    frequency: 'either',
+    note: '含餵奶，需自備備品',
   },
   {
     id: 'multi-medicine',
