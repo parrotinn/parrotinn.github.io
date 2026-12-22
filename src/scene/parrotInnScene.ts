@@ -486,24 +486,48 @@ function createSteelCage(
     g.add(rim);
   }
 
-  // Slimmer vertical corner posts
-  const postGeo = new THREE.CylinderGeometry(0.0065, 0.0065, h, 6);
+  // 圓角四邊立柱：四角是較粗的圓柱，頂部一圈圓角框；籠身縱向鋼線保留
+  const postR = 0.014;
+  const inset = postR + 0.002;
+  const postGeo = new THREE.CylinderGeometry(postR, postR, h - 0.01, 14);
+  const capGeo = new THREE.SphereGeometry(postR, 14, 8);
   const corners = [
-    [-w / 2 + 0.008, -d / 2 + 0.008],
-    [w / 2 - 0.008, -d / 2 + 0.008],
-    [-w / 2 + 0.008, d / 2 - 0.008],
-    [w / 2 - 0.008, d / 2 - 0.008],
+    [-w / 2 + inset, -d / 2 + inset],
+    [w / 2 - inset, -d / 2 + inset],
+    [-w / 2 + inset, d / 2 - inset],
+    [w / 2 - inset, d / 2 - inset],
   ];
   for (const [cx, cz] of corners) {
     const post = new THREE.Mesh(postGeo, steelMat);
-    post.position.set(cx, h / 2, cz);
+    post.position.set(cx, (h - 0.01) / 2, cz);
+    post.castShadow = true;
     g.add(post);
+    const cap = new THREE.Mesh(capGeo, steelMat);
+    cap.position.set(cx, h - 0.01, cz);
+    g.add(cap);
+  }
+  // 頂框：四邊橫桿接在立柱頂端（與立柱同粗，轉角由球形接頭收成圓角）
+  const topY = h - 0.01;
+  const frameR = postR * 0.8;
+  const frameX = new THREE.CylinderGeometry(frameR, frameR, w - inset * 2, 10);
+  const frameZ = new THREE.CylinderGeometry(frameR, frameR, d - inset * 2, 10);
+  for (const sz of [-1, 1]) {
+    const bar = new THREE.Mesh(frameX, steelMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, topY, sz * (d / 2 - inset));
+    g.add(bar);
+  }
+  for (const sx of [-1, 1]) {
+    const bar = new THREE.Mesh(frameZ, steelMat);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(sx * (w / 2 - inset), topY, 0);
+    g.add(bar);
   }
 
-  // Unified single-piece four-sided wire mesh body rising seamlessly from 5cm tray rim to top
+  // Unified single-piece four-sided wire mesh body (vertical bars) between the four posts
   const bodyBottom = trayBaseY + trayRimH;
-  const bodyH = h - bodyBottom;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.012, bodyH, d - 0.012), wireMat);
+  const bodyH = topY - bodyBottom;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w - inset * 2, bodyH, d - inset * 2), wireMat);
   body.position.y = bodyBottom + bodyH / 2;
   g.add(body);
 
@@ -572,8 +596,8 @@ function createSlottedRackA(
     }
   }
 
-  // Two shelves
-  const shelfGeo = new THREE.BoxGeometry(w - 0.04, 0.035, d - 0.03);
+  // Two shelves（旁邊電腦層架的那座收納層架：層板與電腦層架草皮檯面同尺寸 152 x 54 cm，木板）
+  const shelfGeo = emptyStorage ? new THREE.BoxGeometry(1.52, 0.035, 0.54) : new THREE.BoxGeometry(w - 0.04, 0.035, d - 0.03);
   const lowShelf = new THREE.Mesh(shelfGeo, woodShelfMat);
   lowShelf.position.y = withWheels ? 0.2 : 0.14;
   lowShelf.receiveShadow = true;
@@ -1135,6 +1159,70 @@ export function createFlowerVine(flowerColor: number, strands = 5): THREE.Group 
       petal.position.set(p.x + Math.cos(ang) * spread, p.y, p.z + Math.sin(ang) * spread);
       petal.scale.setScalar(1 - (t - 0.5) * 0.9);
       g.add(petal);
+    }
+  }
+  return g;
+}
+
+/**
+ * 袖珍椰子小盆栽：細長葉柄從盆中叢生、往外拱彎，每片羽狀葉兩側排著細長小葉。原點在盆底。
+ */
+export function createParlorPalm(): THREE.Group {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.06, 0.14, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.8 }),
+  );
+  pot.position.y = 0.07;
+  pot.castShadow = true;
+  g.add(pot);
+  const soil = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.074, 0.074, 0.012, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.95 }),
+  );
+  soil.position.y = 0.137;
+  g.add(soil);
+
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x5e8a3e, roughness: 0.7 });
+  const leafletMat = new THREE.MeshStandardMaterial({ color: 0x3f8a42, roughness: 0.6, side: THREE.DoubleSide });
+  // 細長小葉（中間寬、兩端尖），長約 7 cm
+  const leafletShape = new THREE.Shape();
+  leafletShape.moveTo(0, 0);
+  leafletShape.quadraticCurveTo(0.007, 0.035, 0, 0.075);
+  leafletShape.quadraticCurveTo(-0.007, 0.035, 0, 0);
+  const leafletGeo = new THREE.ShapeGeometry(leafletShape, 3);
+
+  const FRONDS = 8;
+  for (let f = 0; f < FRONDS; f++) {
+    const a = (f / FRONDS) * Math.PI * 2 + (f % 2) * 0.3;
+    const reach = 0.14 + (f % 3) * 0.035;
+    const rise = 0.26 + ((f * 5) % 3) * 0.04;
+    const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const base = new THREE.Vector3(0, 0.14, 0);
+    const curve = new THREE.CatmullRomCurve3([
+      base,
+      base.clone().addScaledVector(dir, reach * 0.15).add(new THREE.Vector3(0, rise * 0.55, 0)),
+      base.clone().addScaledVector(dir, reach * 0.65).add(new THREE.Vector3(0, rise * 0.95, 0)),
+      base.clone().addScaledVector(dir, reach).add(new THREE.Vector3(0, rise * 0.7, 0)),
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0035, 4, false), stemMat));
+    // 葉柄上段 35%–98%：兩側成對的小葉，越靠末端越短
+    const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    for (let k = 0; k < 9; k++) {
+      const t = 0.35 + (k / 8) * 0.63;
+      const p = curve.getPoint(t);
+      const tan = curve.getTangent(t);
+      const len = 1 - (t - 0.35) * 0.9;
+      for (const sgn of [-1, 1]) {
+        const out = side.clone().multiplyScalar(sgn).addScaledVector(tan, 0.35).add(new THREE.Vector3(0, -0.25, 0)).normalize();
+        const leaflet = new THREE.Mesh(leafletGeo, leafletMat);
+        const normal = new THREE.Vector3().crossVectors(out, tan).normalize();
+        const xAxis = new THREE.Vector3().crossVectors(out, normal).normalize();
+        leaflet.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, out, normal));
+        leaflet.position.copy(p);
+        leaflet.scale.setScalar(len);
+        g.add(leaflet);
+      }
     }
   }
   return g;
@@ -2580,12 +2668,12 @@ export function buildParrotInnScene(
     depthWrite: false,
   });
   const curtainZ = halfD - 0.3; // exactly 30 cm from bottom wall
-  // 同樣 1.45 m 寬，加上直向褶皺（沿 X 的波浪，每道約 12 cm、深約 3.5 cm）
+  // 同樣 1.45 m 寬，加上直向褶皺（沿 X 的波浪，每道約 24 cm、波峰到波谷約 7 cm）
   const curtainGeo = new THREE.PlaneGeometry(1.45, 2.2, 96, 1);
   const cPos = curtainGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
     const x = cPos.getX(i);
-    cPos.setZ(i, 0.0175 * Math.sin((x / 0.12) * Math.PI * 2) + 0.006 * Math.sin((x / 0.31) * Math.PI * 2 + 1.3));
+    cPos.setZ(i, 0.035 * Math.sin((x / 0.24) * Math.PI * 2) + 0.01 * Math.sin((x / 0.55) * Math.PI * 2 + 1.3));
   }
   curtainGeo.computeVertexNormals();
   const curtainWall = new THREE.Mesh(curtainGeo, curtainMat);
@@ -2921,20 +3009,10 @@ export function buildParrotInnScene(
     (screen as THREE.Mesh).material = computerState.target === 1 && p > 0.6 ? screenActiveMat : screenIdleMat;
   };
 
-  // Small potted palm plant on the RIGHT (-Z) side when facing the computer
-  const pot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.06, 0.14, 10),
-    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.8 }),
-  );
-  pot.position.set(0.04, 0.97, -0.52);
-  pcRackGroup.add(pot);
-  const plantLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7a3d, roughness: 0.72 });
-  for (let i = 0; i < 4; i++) {
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6), plantLeafMat);
-    leaf.position.set(0.04, 1.16, -0.52);
-    leaf.rotation.set((i % 2 === 0 ? 1 : -1) * 0.45, i * 1.4, (i < 2 ? 1 : -1) * 0.45);
-    pcRackGroup.add(leaf);
-  }
+  // 袖珍椰子盆栽（面向電腦時的右側 -Z）
+  const parlorPalm = createParlorPalm();
+  parlorPalm.position.set(0.04, 0.9, -0.52);
+  pcRackGroup.add(parlorPalm);
 
   pcRackGroup.position.set(-halfW + 0.36, floorTopY, 0.1);
   tagInteractive(pcRackGroup, 'obj-07-computer');
@@ -2948,39 +3026,37 @@ export function buildParrotInnScene(
   const FOLIAGE_ORIGIN_X = -1.14;
   const PLANT_Z = 0.32;
 
-  // 每排 3 叢（左、中、右），每叢兩組；叢與叢之間留空格
+  // 每排 3 叢（左、中、右）：前排 3-2-3 株、後排 2-3-2 株（共 15 株）
+  // 五種植物（細藤蔓、粉花串、大葉藤蔓、紫花串、白花串）依序輪流，花與藤蔓平均分布
   const clusterCenters = [-0.95, 0, 0.95];
-  const plantSpots: number[] = clusterCenters.flatMap((c) => [c - 0.15, c + 0.15]);
-  for (let i = 0; i < plantSpots.length * 2; i++) {
-    const row = i < plantSpots.length ? 0 : 1;
-    const fx = plantSpots[i % plantSpots.length];
+  const rowCounts = [
+    [3, 2, 3],
+    [2, 3, 2],
+  ];
+  const spotsFor = (c: number, n: number) => (n === 3 ? [c - 0.15, c, c + 0.15] : [c - 0.1, c + 0.1]);
+  let plantIdx = 0;
+  rowCounts.forEach((counts, row) => {
     const fz = row === 0 ? -PLANT_Z : PLANT_Z;
-    const kind = (i + row) % 3; // 0 細藤蔓、1 大葉藤蔓、2 開花藤蔓；兩排錯開
-    let plant: THREE.Group;
-    if (kind === 0) {
-      plant = createTrailingVine(5, false, 0.6);
-      plant.rotation.y = (i * 1.3) % Math.PI;
-    } else if (kind === 1) {
-      // 大葉藤蔓（黃金葛／爬牆虎那類）
-      plant = createPothosVine(5, 0.75);
-      plant.rotation.y = i * 0.9;
-    } else {
-      plant = createFlowerVine(i % 2 === 0 ? 0xb79ad6 : 0xf4efe6);
-    }
-    plant.position.x = fx;
-    plant.position.z = fz;
-    plant.position.y += -0.02;
-    ceilingFoliage.add(plant);
-  }
-  // 粉色花串：6 個點（3 叢 × 前後 2 排）的正中間各加一串，每點 3 株、間距相同（0.15 m）
-  for (const c of clusterCenters) {
-    for (const fz of [-PLANT_Z, PLANT_Z]) {
-      const pink = createFlowerVine(0xf2a9c4);
-      pink.position.set(c, -0.02, fz);
-      pink.rotation.y = c * 2 + fz * 3;
-      ceilingFoliage.add(pink);
-    }
-  }
+    clusterCenters.forEach((c, ci) => {
+      for (const fx of spotsFor(c, counts[ci])) {
+        const kind = plantIdx % 5;
+        let plant: THREE.Group;
+        if (kind === 0) {
+          plant = createTrailingVine(5, false, 0.6);
+          plant.rotation.y = (plantIdx * 1.3) % Math.PI;
+        } else if (kind === 2) {
+          plant = createPothosVine(5, 0.75);
+          plant.rotation.y = plantIdx * 0.9;
+        } else {
+          plant = createFlowerVine(kind === 1 ? 0xf2a9c4 : kind === 3 ? 0xb79ad6 : 0xf4efe6);
+          plant.rotation.y = plantIdx * 0.7;
+        }
+        plant.position.set(fx, -0.02, fz);
+        ceilingFoliage.add(plant);
+        plantIdx++;
+      }
+    });
+  });
   // Aligned directly above the central 2x2 mobile rack island (-1.92..-0.36, -0.18..+0.36)
   ceilingFoliage.position.set(FOLIAGE_ORIGIN_X, 2.46, 0.09);
   // 植物由大量小網格組成，合併成少數幾個網格以維持流暢
