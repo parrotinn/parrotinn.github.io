@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FLOOR_DIMS, INTERACTIVE_OBJECTS } from '../data/initialData';
 import type { InteractiveObjectId } from '../types/inn';
 import {
@@ -436,6 +437,49 @@ function createParrotMesh(
 /**
  * Builds a realistic stainless steel parrot cage group (multi-part composite mesh).
  */
+/** 鳥籠鋼線共用材質（所有籠子同一個，合併網格時可以併成一批） */
+let cageBarMaterial: THREE.MeshStandardMaterial | null = null;
+function getCageBarMaterial() {
+  if (!cageBarMaterial) cageBarMaterial = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.3, metalness: 0.85 });
+  return cageBarMaterial;
+}
+
+/** 編織花盆貼圖：接近層板木板色的咖啡色藤編紋（共用一張） */
+let wovenPotTexture: THREE.CanvasTexture | null = null;
+function getWovenPotTexture() {
+  if (wovenPotTexture) return wovenPotTexture;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  // 籃編紋：橫向、直向藤條方塊交錯，深淺咖啡色（接近層板木板）
+  ctx.fillStyle = '#5e4330';
+  ctx.fillRect(0, 0, 128, 64);
+  const cell = 16;
+  for (let row = 0; row < 64 / cell; row++) {
+    for (let col = 0; col < 128 / cell; col++) {
+      const horizontal = (row + col) % 2 === 0;
+      for (let k = 0; k < 3; k++) {
+        const off = 1 + k * 5;
+        const grad = horizontal
+          ? ctx.createLinearGradient(0, row * cell + off, 0, row * cell + off + 4)
+          : ctx.createLinearGradient(col * cell + off, 0, col * cell + off + 4, 0);
+        grad.addColorStop(0, '#8a6a4c');
+        grad.addColorStop(0.5, '#b08d68');
+        grad.addColorStop(1, '#7d5e42');
+        ctx.fillStyle = grad;
+        if (horizontal) ctx.fillRect(col * cell + 1, row * cell + off, cell - 2, 4);
+        else ctx.fillRect(col * cell + off, row * cell + 1, 4, cell - 2);
+      }
+    }
+  }
+  wovenPotTexture = new THREE.CanvasTexture(c);
+  wovenPotTexture.colorSpace = THREE.SRGBColorSpace;
+  wovenPotTexture.wrapS = THREE.RepeatWrapping;
+  wovenPotTexture.repeat.set(3, 1);
+  return wovenPotTexture;
+}
+
 function createSteelCage(
   w: number,
   d: number,
@@ -524,12 +568,37 @@ function createSteelCage(
     g.add(bar);
   }
 
-  // Unified single-piece four-sided wire mesh body (vertical bars) between the four posts
+  // 籠身鋼線：全部改成圓柱體（每面 10 根縱向鋼線、頂面 10 根），粗細為原本貼圖線條的 0.6 倍（直徑約 5.8 mm）
+  void wireMat;
+  const barMat = getCageBarMaterial();
+  const BAR_R = 0.0029;
+  const BARS = 10;
   const bodyBottom = trayBaseY + trayRimH;
   const bodyH = topY - bodyBottom;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w - inset * 2, bodyH, d - inset * 2), wireMat);
-  body.position.y = bodyBottom + bodyH / 2;
-  g.add(body);
+  const barGeoV = new THREE.CylinderGeometry(BAR_R, BAR_R, bodyH, 6, 1, true);
+  const innerW = w - inset * 2;
+  const innerD = d - inset * 2;
+  for (let k = 1; k <= BARS; k++) {
+    const fx = -innerW / 2 + (k / (BARS + 1)) * innerW;
+    const fz = -innerD / 2 + (k / (BARS + 1)) * innerD;
+    for (const sz of [-1, 1]) {
+      const bar = new THREE.Mesh(barGeoV, barMat);
+      bar.position.set(fx, bodyBottom + bodyH / 2, sz * (innerD / 2));
+      g.add(bar);
+    }
+    for (const sx of [-1, 1]) {
+      const bar = new THREE.Mesh(barGeoV, barMat);
+      bar.position.set(sx * (innerW / 2), bodyBottom + bodyH / 2, fz);
+      g.add(bar);
+    }
+  }
+  const barGeoTop = new THREE.CylinderGeometry(BAR_R, BAR_R, innerD, 6, 1, true);
+  for (let k = 1; k <= BARS; k++) {
+    const bar = new THREE.Mesh(barGeoTop, barMat);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(-innerW / 2 + (k / (BARS + 1)) * innerW, topY, 0);
+    g.add(bar);
+  }
 
   // Wooden perch inside (lowered 15cm from previous height)
   const perchY = Math.max(0.08, (h + 0.1) * 0.56 - 0.15);
@@ -600,12 +669,12 @@ function createSlottedRackA(
   // 收納層架的兩片木板：高度、厚度與電腦層架草皮層板一致（下層 0.2 m 厚 4.2 cm、上層 0.88 m 厚 5.5 cm）
   const shelfGeo = emptyStorage ? new THREE.BoxGeometry(1.52, 0.042, 0.54) : new THREE.BoxGeometry(w - 0.04, 0.035, d - 0.03);
   const lowShelf = new THREE.Mesh(shelfGeo, woodShelfMat);
-  lowShelf.position.y = emptyStorage ? 0.2 : withWheels ? 0.2 : 0.14;
+  lowShelf.position.y = 0.2; // 所有層架：層高與電腦層架草皮層板一致
   lowShelf.receiveShadow = true;
   g.add(lowShelf);
 
   const midShelf = new THREE.Mesh(emptyStorage ? new THREE.BoxGeometry(1.52, 0.055, 0.54) : shelfGeo, woodShelfMat);
-  midShelf.position.y = emptyStorage ? 0.88 : 0.74;
+  midShelf.position.y = 0.88;
   midShelf.receiveShadow = true;
   g.add(midShelf);
 
@@ -631,7 +700,7 @@ function createSlottedRackA(
       parrotMatCache,
       sharedBeakMat,
     );
-    cage.position.set(i === 0 ? -0.36 : 0.36, 0.755, 0);
+    cage.position.set(i === 0 ? -0.36 : 0.36, midShelf.position.y + 0.0175, 0);
     g.add(cage);
   }
 
@@ -654,16 +723,6 @@ function createSlottedRackA(
       emissive: 0x2fb35a,
       emissiveIntensity: 0.9,
       roughness: 0.25,
-    });
-    const incSwitchRedMat = new THREE.MeshStandardMaterial({
-      color: 0xd6453a,
-      emissive: 0x8a221b,
-      emissiveIntensity: 0.4,
-      roughness: 0.35,
-    });
-    const incSwitchBlueMat = new THREE.MeshStandardMaterial({
-      color: 0x5aa6d6,
-      roughness: 0.38,
     });
     const incWarmBulbMat = new THREE.MeshStandardMaterial({
       color: 0xffdf9e,
@@ -767,21 +826,13 @@ function createSlottedRackA(
     switchPlate.position.set(0.13, panelY, frontZ - 0.011);
     incGroup.add(switchPlate);
 
-    const switch1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.026, 0.012), incSwitchRedMat);
-    switch1.position.set(0.08, panelY, frontZ - 0.017);
-    incGroup.add(switch1);
-
-    const switch2 = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.026, 0.012), incSwitchBlueMat);
-    switch2.position.set(0.145, panelY, frontZ - 0.017);
-    incGroup.add(switch2);
-
-    const knobDial = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.016, 0.014, 12),
-      incMetalTrimMat,
-    );
-    knobDial.rotation.x = Math.PI / 2;
-    knobDial.position.set(0.2, panelY, frontZ - 0.017);
-    incGroup.add(knobDial);
+    // 三個白色直立長方形按鈕並排
+    const incButtonMat = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.4 });
+    for (const bx of [0.085, 0.13, 0.175]) {
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.04, 0.012), incButtonMat);
+      btn.position.set(bx, panelY, frontZ - 0.017);
+      incGroup.add(btn);
+    }
 
     // Bottom 3/4: Transparent acrylic double doors with visible center gap, edge trims & handles
     const doorY = boardT + doorH / 2;
@@ -1170,9 +1221,10 @@ export function createFlowerVine(flowerColor: number, strands = 5): THREE.Group 
  */
 export function createParlorPalm(): THREE.Group {
   const g = new THREE.Group();
+  // 咖啡色編織花盆（顏色接近層板木板）
   const pot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.06, 0.14, 12),
-    new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.8 }),
+    new THREE.CylinderGeometry(0.08, 0.065, 0.14, 24),
+    new THREE.MeshStandardMaterial({ map: getWovenPotTexture(), color: 0xfefefe, roughness: 0.85 }),
   );
   pot.position.y = 0.07;
   pot.castShadow = true;
@@ -2897,13 +2949,14 @@ export function buildParrotInnScene(
   // White steel rack frame
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.18, 0.042), whiteFrameMat);
-      post.position.set(sx * 0.24, 0.59, sz * 0.74);
+      // 與旁邊收納層架（A 型）同尺寸：152 x 51 x 119 cm，立柱 4.5 cm
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.19, 0.045), whiteFrameMat);
+      post.position.set(sx * 0.23, 0.595, sz * 0.735);
       post.castShadow = true;
       pcRackGroup.add(post);
     }
   }
-  const pcLowShelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.042, 1.5), turfMat);
+  const pcLowShelf = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.042, 1.52), turfMat);
   pcLowShelf.position.y = 0.2;
   pcLowShelf.receiveShadow = true;
   pcRackGroup.add(pcLowShelf);
@@ -3087,7 +3140,8 @@ export function buildParrotInnScene(
   const acVentMat = new THREE.MeshStandardMaterial({ color: 0x454a4f, roughness: 0.65 });
 
   // Compact soffit rotated longitudinally (along Z)
-  const soffit = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.14, 0.56), acBodyMat);
+  // 圓角機身
+  const soffit = new THREE.Mesh(new RoundedBoxGeometry(1.12, 0.14, 0.56, 4, 0.04), acBodyMat);
   soffit.position.set(0, 0, 0);
   soffit.castShadow = true;
   acGroup.add(soffit);
@@ -3102,7 +3156,7 @@ export function buildParrotInnScene(
 
   // Decorative wood slat on compact soffit
   const woodPanelMat = new THREE.MeshStandardMaterial({ color: 0xb18d62, roughness: 0.72 });
-  const slat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.38), woodPanelMat);
+  const slat = new THREE.Mesh(new RoundedBoxGeometry(0.54, 0.04, 0.38, 3, 0.015), woodPanelMat); // 圓角
   slat.position.set(0, 0.08, 0);
   acGroup.add(slat);
 
@@ -3314,8 +3368,8 @@ export function buildParrotInnScene(
   const porchX0 = -halfW - porchSpanW;
   const porchX1 = -halfW;
   const porchShape = new THREE.Shape();
-  // 形狀座標的 y 對應世界 -z：這一端是北側（後方）。延伸 20 cm，與後方（北）外牆外側對齊
-  const porchFrontZ = halfD + 0.2;
+  // 形狀座標的 y 對應世界 -z：這一端是北側（後方）。延伸 15 cm（20 cm 再 -5 cm），與後方（北）外牆外側對齊
+  const porchFrontZ = halfD + 0.15;
   porchShape.moveTo(porchX1, -halfD);
   porchShape.lineTo(porchX1, porchFrontZ);
   porchShape.lineTo(porchX0 + porchCornerR, porchFrontZ);
