@@ -233,6 +233,7 @@ type MatRule = {
   color?: number;
   roughness?: number;
   metalness?: number;
+  opacity?: number;
   kind?: 'plaster' | 'wood' | 'glass';
 };
 
@@ -252,10 +253,10 @@ const RULES: Record<number, MatRule> = {
   0x564d44: { color: 0xb38f69, roughness: 0.7, kind: 'wood' },
   0x8a5e3b: { color: 0xb38f69, roughness: 0.7, kind: 'wood' },
   // 金屬籠具 → 金屬感 0.9、柔和反射
-  0xcfd6db: { color: 0xd3d6d8, roughness: 0.32, metalness: 0.9 },
-  0xbac2c7: { color: 0xc4c8ca, roughness: 0.34, metalness: 0.9 },
-  0xd9dde0: { roughness: 0.3, metalness: 0.9 },
-  0x6b757d: { roughness: 0.3, metalness: 0.9 },
+  0xcfd6db: { color: 0xd3d6d8, roughness: 0.44, metalness: 0.9 },
+  0xbac2c7: { color: 0xc4c8ca, roughness: 0.46, metalness: 0.9 },
+  0xd9dde0: { roughness: 0.42, metalness: 0.9 },
+  0x6b757d: { roughness: 0.42, metalness: 0.9 },
   // 玻璃／壓克力 → 淡青灰、反射曙光
   0xc2d5d8: { color: 0xc6d6d6, roughness: 0.08, metalness: 0, kind: 'glass' },
   0xdcf1f7: { color: 0xd2e2e2, roughness: 0.06, metalness: 0, kind: 'glass' },
@@ -264,7 +265,7 @@ const RULES: Record<number, MatRule> = {
   0x222528: { color: 0x262624, roughness: 0.5 },
   0x35393e: { color: 0x34342f },
   // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：材質 #628E38，經燈光與調色後畫面上約 #93A85D，霧面
-  0x456b5b: { color: 0x628e38, roughness: 0.7 },
+  0x456b5b: { color: 0x628e38, roughness: 0.7, opacity: 0.75 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
@@ -314,6 +315,10 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
         if (rule.color !== undefined) mat.color.setHex(rule.color);
         if (rule.roughness !== undefined) mat.roughness = rule.roughness;
         if (rule.metalness !== undefined) mat.metalness = rule.metalness;
+        if (rule.opacity !== undefined) {
+          mat.transparent = true;
+          mat.opacity = rule.opacity;
+        }
         if (rule.kind === 'plaster') {
           mat.roughnessMap = plasterRough;
           mat.map = plasterTint;
@@ -398,7 +403,7 @@ const GradeShader = {
 /**
  * 模型周圍的晨光朦朧：一個包住整棟模型（含停車位）的空氣層，
  * 視線穿過越長越霧，帶暖色。固定在世界座標，不隨視角移動；不新增任何物件。
- * 強度為先前丁達爾光束的約 50%。
+ * 強度為先前丁達爾光束的約 25%，邊界有 2.5 公尺的柔和過渡。
  */
 const ModelHazeShader = {
   uniforms: {
@@ -408,7 +413,7 @@ const ModelHazeShader = {
     uCamPos: { value: new THREE.Vector3() },
     uBoxMin: { value: new THREE.Vector3(-5.3, -0.1, -2.9) },
     uBoxMax: { value: new THREE.Vector3(6.7, 3.0, 3.1) },
-    uStrength: { value: 0.07 },
+    uStrength: { value: 0.035 }, // 朦朧感再減半
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -423,20 +428,33 @@ const ModelHazeShader = {
     uniform vec3 uBoxMax;
     uniform float uStrength;
     varying vec2 vUv;
+    const float FEATHER = 2.5; // 朦朧與正常畫面的過渡距離（公尺）
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
       vec4 vp = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
       vec3 rd = normalize((uCamWorld * vec4(vp.xyz / vp.w, 0.0)).xyz);
+      // 外擴 FEATHER 公尺的柔邊範圍，在範圍內取樣，密度從模型邊界往外慢慢淡出
+      vec3 bmin = uBoxMin - vec3(FEATHER);
+      vec3 bmax = uBoxMax + vec3(FEATHER);
       vec3 inv = 1.0 / (rd + vec3(1e-6));
-      vec3 ta = (uBoxMin - uCamPos) * inv;
-      vec3 tb = (uBoxMax - uCamPos) * inv;
+      vec3 ta = (bmin - uCamPos) * inv;
+      vec3 tb = (bmax - uCamPos) * inv;
       vec3 tmn = min(ta, tb);
       vec3 tmx = max(ta, tb);
       float t0 = max(max(max(tmn.x, tmn.y), tmn.z), 0.0);
       float t1 = min(min(tmx.x, tmx.y), tmx.z);
-      float len = max(t1 - t0, 0.0);
-      // 穿過的空氣越長越霧（柔性飽和，邊緣自然淡出）
-      float amount = uStrength * (1.0 - exp(-len / 3.0));
+      float acc = 0.0;
+      if (t1 > t0) {
+        const int N = 24;
+        float dt = (t1 - t0) / float(N);
+        for (int i = 0; i < N; i++) {
+          vec3 p = uCamPos + rd * (t0 + (float(i) + 0.5) * dt);
+          vec3 out3 = max(max(uBoxMin - p, p - uBoxMax), 0.0); // 在模型範圍內為 0，往外遞增
+          float edge = 1.0 - smoothstep(0.0, FEATHER, length(out3));
+          acc += edge * dt;
+        }
+      }
+      float amount = uStrength * (1.0 - exp(-acc / 3.0));
       gl_FragColor = vec4(base.rgb + amount * vec3(1.0, 0.82, 0.6), base.a);
     }
   `,
@@ -482,7 +500,7 @@ export function createSkinBPipeline(opts: {
   composer.addPass(outline);
 
   // 輕微 Bloom：門檻高，只讓燈與強反光發光
-  const bloom = new UnrealBloomPass(size.clone(), 0.1, 0.4, 0.92); // 光暈強度比初版 -45%
+  const bloom = new UnrealBloomPass(size.clone(), 0.05, 0.4, 0.92); // 反光光暈再減半
   bloom.enabled = true; // 手機也開，讓曙光反光一致（效能於驗收階段實測）
   composer.addPass(bloom);
 
