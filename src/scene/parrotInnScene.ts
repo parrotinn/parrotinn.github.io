@@ -1195,7 +1195,10 @@ export function createMonstera(height = 1.2): THREE.Group {
     hole.absellipse(hx, hy, 0.011, 0.018, 0, Math.PI * 2, false, 0);
     leafShape.holes.push(hole);
   }
-  const leafGeo = new THREE.ShapeGeometry(leafShape, 6);
+  // 葉片加上一般葉子的厚度（約 3 mm），不再是單面薄片
+  const LEAF_THICK = 0.01;
+  const leafGeo = new THREE.ExtrudeGeometry(leafShape, { depth: LEAF_THICK, bevelEnabled: false, curveSegments: 6 });
+  leafGeo.translate(0, 0, -LEAF_THICK / 2);
   const leafMats = [
     new THREE.MeshStandardMaterial({ color: 0x2f6f35, roughness: 0.5, side: THREE.DoubleSide }),
     new THREE.MeshStandardMaterial({ color: 0x3d8a43, roughness: 0.5, side: THREE.DoubleSide }),
@@ -2357,19 +2360,21 @@ export function buildParrotInnScene(
   // South (Front) wall completely removed for unobstructed cutaway viewing
 
   // Divider wall between Boarding Room & Balcony with sliding glass side door (落地門側門)
-  const divUpper = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.05), wallWhiteMat);
+  // 室內那一面（-X，朝住宿區）改用與西牆（資訊工具那面牆）相同的奶油色；Box 面順序 +x, -x, +y, -y, +z, -z
+  const dividerMats = [wallWhiteMat, wallCreamMat, wallWhiteMat, wallWhiteMat, wallWhiteMat, wallWhiteMat];
+  const divUpper = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.05), dividerMats);
   divUpper.position.set(dividerX, wallHeight / 2, -halfD + 0.525);
   divUpper.castShadow = true;
   root.add(divUpper);
 
   // 前端（剖面側）縮短半個牆厚，接半圓牆端，牆角不再是直角
-  const divLower = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.15 - t / 2), wallWhiteMat);
+  const divLower = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.15 - t / 2), dividerMats);
   divLower.position.set(dividerX, wallHeight / 2, halfD - 0.575 - t / 4);
   divLower.castShadow = true;
   root.add(divLower);
   addRoundPiece(root, dividerX, halfD - t / 2, 0, wallHeight, t / 2, -Math.PI / 2, Math.PI, wallWhiteMat);
 
-  const divHeader = new THREE.Mesh(new THREE.BoxGeometry(t, 0.42, 2.4), wallWhiteMat);
+  const divHeader = new THREE.Mesh(new THREE.BoxGeometry(t, 0.42, 2.4), dividerMats);
   divHeader.position.set(dividerX, wallHeight - 0.21, -0.05);
   root.add(divHeader);
 
@@ -2575,7 +2580,15 @@ export function buildParrotInnScene(
     depthWrite: false,
   });
   const curtainZ = halfD - 0.3; // exactly 30 cm from bottom wall
-  const curtainWall = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.2), curtainMat);
+  // 同樣 1.45 m 寬，加上直向褶皺（沿 X 的波浪，每道約 12 cm、深約 3.5 cm）
+  const curtainGeo = new THREE.PlaneGeometry(1.45, 2.2, 96, 1);
+  const cPos = curtainGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const x = cPos.getX(i);
+    cPos.setZ(i, 0.0175 * Math.sin((x / 0.12) * Math.PI * 2) + 0.006 * Math.sin((x / 0.31) * Math.PI * 2 + 1.3));
+  }
+  curtainGeo.computeVertexNormals();
+  const curtainWall = new THREE.Mesh(curtainGeo, curtainMat);
   curtainWall.position.set(halfW - 0.725, floorTopY + 1.1, curtainZ);
   balconyGroup.add(curtainWall);
 
@@ -2586,12 +2599,12 @@ export function buildParrotInnScene(
   // Stainless steel ladder (48cm wide, 25cm from dividing wall) leaning toward bottom wall (+Z)
   const ladder = new THREE.Group();
   for (const lx of [-0.24, 0.24]) {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.65, 8), steelMat);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 2.65, 10), steelMat); // 加粗
     rail.position.set(lx, 1.3, 0);
     ladder.add(rail);
   }
   for (let r = 0; r < 7; r++) {
-    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.48, 8), steelMat);
+    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 10), steelMat); // 加粗
     rung.rotation.z = Math.PI / 2;
     rung.position.y = 0.28 + r * 0.35;
     ladder.add(rung);
@@ -2708,8 +2721,10 @@ export function buildParrotInnScene(
     true,
   );
   westRackA.rotation.y = Math.PI / 2;
-  westRackA.position.set(-halfW + 0.34, floorTopY, -1.42);
-  cageCluster.add(westRackA);
+  // 與電腦層架同一條中心線（x = -halfW + 0.36），層板不再錯位
+  westRackA.position.set(-halfW + 0.36, floorTopY, -1.42);
+  // 不屬於「住宿服務」：直接放在場景，不加入鳥籠群組（選取住宿服務時不會亮起）
+  root.add(westRackA);
 
   // Two wooden branch play-stands F (60x60x120cm) with ~10cm gap between bases (0.72 center-to-center - 0.62 base = 0.10m)
   const branch1 = createBranchStand(darkWoodMat);
@@ -2935,7 +2950,7 @@ export function buildParrotInnScene(
 
   // 每排 3 叢（左、中、右），每叢兩組；叢與叢之間留空格
   const clusterCenters = [-0.95, 0, 0.95];
-  const plantSpots: number[] = clusterCenters.flatMap((c) => [c - 0.12, c + 0.12]);
+  const plantSpots: number[] = clusterCenters.flatMap((c) => [c - 0.15, c + 0.15]);
   for (let i = 0; i < plantSpots.length * 2; i++) {
     const row = i < plantSpots.length ? 0 : 1;
     const fx = plantSpots[i % plantSpots.length];
@@ -2956,6 +2971,15 @@ export function buildParrotInnScene(
     plant.position.z = fz;
     plant.position.y += -0.02;
     ceilingFoliage.add(plant);
+  }
+  // 粉色花串：6 個點（3 叢 × 前後 2 排）的正中間各加一串，每點 3 株、間距相同（0.15 m）
+  for (const c of clusterCenters) {
+    for (const fz of [-PLANT_Z, PLANT_Z]) {
+      const pink = createFlowerVine(0xf2a9c4);
+      pink.position.set(c, -0.02, fz);
+      pink.rotation.y = c * 2 + fz * 3;
+      ceilingFoliage.add(pink);
+    }
   }
   // Aligned directly above the central 2x2 mobile rack island (-1.92..-0.36, -0.18..+0.36)
   ceilingFoliage.position.set(FOLIAGE_ORIGIN_X, 2.46, 0.09);
