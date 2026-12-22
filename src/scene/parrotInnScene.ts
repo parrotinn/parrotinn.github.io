@@ -486,9 +486,9 @@ function createSteelCage(
     g.add(rim);
   }
 
-  // 圓角四邊立柱：四角是較粗的圓柱，頂部一圈圓角框；籠身縱向鋼線保留
-  const postR = 0.014;
-  const inset = postR + 0.002;
+  // 圓角四邊立柱：四角圓柱（維持原本粗細）、頂端圓頭，頂部一圈框；籠身縱向鋼線保留
+  const postR = 0.0065;
+  const inset = 0.008;
   const postGeo = new THREE.CylinderGeometry(postR, postR, h - 0.01, 14);
   const capGeo = new THREE.SphereGeometry(postR, 14, 8);
   const corners = [
@@ -508,7 +508,7 @@ function createSteelCage(
   }
   // 頂框：四邊橫桿接在立柱頂端（與立柱同粗，轉角由球形接頭收成圓角）
   const topY = h - 0.01;
-  const frameR = postR * 0.8;
+  const frameR = postR;
   const frameX = new THREE.CylinderGeometry(frameR, frameR, w - inset * 2, 10);
   const frameZ = new THREE.CylinderGeometry(frameR, frameR, d - inset * 2, 10);
   for (const sz of [-1, 1]) {
@@ -597,14 +597,15 @@ function createSlottedRackA(
   }
 
   // Two shelves（旁邊電腦層架的那座收納層架：層板與電腦層架草皮檯面同尺寸 152 x 54 cm，木板）
-  const shelfGeo = emptyStorage ? new THREE.BoxGeometry(1.52, 0.035, 0.54) : new THREE.BoxGeometry(w - 0.04, 0.035, d - 0.03);
+  // 收納層架的兩片木板：高度、厚度與電腦層架草皮層板一致（下層 0.2 m 厚 4.2 cm、上層 0.88 m 厚 5.5 cm）
+  const shelfGeo = emptyStorage ? new THREE.BoxGeometry(1.52, 0.042, 0.54) : new THREE.BoxGeometry(w - 0.04, 0.035, d - 0.03);
   const lowShelf = new THREE.Mesh(shelfGeo, woodShelfMat);
-  lowShelf.position.y = withWheels ? 0.2 : 0.14;
+  lowShelf.position.y = emptyStorage ? 0.2 : withWheels ? 0.2 : 0.14;
   lowShelf.receiveShadow = true;
   g.add(lowShelf);
 
-  const midShelf = new THREE.Mesh(shelfGeo, woodShelfMat);
-  midShelf.position.y = 0.74;
+  const midShelf = new THREE.Mesh(emptyStorage ? new THREE.BoxGeometry(1.52, 0.055, 0.54) : shelfGeo, woodShelfMat);
+  midShelf.position.y = emptyStorage ? 0.88 : 0.74;
   midShelf.receiveShadow = true;
   g.add(midShelf);
 
@@ -1183,44 +1184,56 @@ export function createParlorPalm(): THREE.Group {
   soil.position.y = 0.137;
   g.add(soil);
 
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x5e8a3e, roughness: 0.7 });
-  const leafletMat = new THREE.MeshStandardMaterial({ color: 0x3f8a42, roughness: 0.6, side: THREE.DoubleSide });
-  // 細長小葉（中間寬、兩端尖），長約 7 cm
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x4f7d34, roughness: 0.7 });
+  const leafletMats = [
+    new THREE.MeshStandardMaterial({ color: 0x2f7d3b, roughness: 0.55, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0x3a8c40, roughness: 0.55, side: THREE.DoubleSide }),
+  ];
+  // 披針形小葉（中段最寬、兩端尖），長約 11 cm、寬約 2.6 cm，像實際的袖珍椰子
   const leafletShape = new THREE.Shape();
   leafletShape.moveTo(0, 0);
-  leafletShape.quadraticCurveTo(0.007, 0.035, 0, 0.075);
-  leafletShape.quadraticCurveTo(-0.007, 0.035, 0, 0);
-  const leafletGeo = new THREE.ShapeGeometry(leafletShape, 3);
+  leafletShape.bezierCurveTo(0.016, 0.02, 0.013, 0.07, 0, 0.11);
+  leafletShape.bezierCurveTo(-0.013, 0.07, -0.016, 0.02, 0, 0);
+  const leafletGeo = new THREE.ShapeGeometry(leafletShape, 5);
 
-  const FRONDS = 8;
+  // 叢生的直立葉柄，羽狀葉往外拱彎、末端微垂
+  const FRONDS = 9;
   for (let f = 0; f < FRONDS; f++) {
-    const a = (f / FRONDS) * Math.PI * 2 + (f % 2) * 0.3;
-    const reach = 0.14 + (f % 3) * 0.035;
-    const rise = 0.26 + ((f * 5) % 3) * 0.04;
+    const a = (f / FRONDS) * Math.PI * 2 + (f % 2) * 0.35;
+    const inner = f % 3 === 0; // 中心幾片較直立、較高
+    const reach = inner ? 0.12 : 0.2 + (f % 2) * 0.04;
+    const rise = inner ? 0.44 : 0.3 + ((f * 5) % 3) * 0.04;
     const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const base = new THREE.Vector3(0, 0.14, 0);
     const curve = new THREE.CatmullRomCurve3([
       base,
-      base.clone().addScaledVector(dir, reach * 0.15).add(new THREE.Vector3(0, rise * 0.55, 0)),
-      base.clone().addScaledVector(dir, reach * 0.65).add(new THREE.Vector3(0, rise * 0.95, 0)),
-      base.clone().addScaledVector(dir, reach).add(new THREE.Vector3(0, rise * 0.7, 0)),
+      base.clone().addScaledVector(dir, reach * 0.12).add(new THREE.Vector3(0, rise * 0.5, 0)),
+      base.clone().addScaledVector(dir, reach * 0.6).add(new THREE.Vector3(0, rise * 0.95, 0)),
+      base.clone().addScaledVector(dir, reach).add(new THREE.Vector3(0, rise * 0.78, 0)),
     ]);
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0035, 4, false), stemMat));
-    // 葉柄上段 35%–98%：兩側成對的小葉，越靠末端越短
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.004, 5, false), stemMat));
+    // 葉柄上段 28%–98%：兩側成對、密集的小葉，往外斜下展開，越靠末端越短
     const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-    for (let k = 0; k < 9; k++) {
-      const t = 0.35 + (k / 8) * 0.63;
+    const PAIRS = 12;
+    for (let k = 0; k < PAIRS; k++) {
+      const t = 0.28 + (k / (PAIRS - 1)) * 0.7;
       const p = curve.getPoint(t);
       const tan = curve.getTangent(t);
-      const len = 1 - (t - 0.35) * 0.9;
+      const len = 1 - (t - 0.28) * 0.75;
       for (const sgn of [-1, 1]) {
-        const out = side.clone().multiplyScalar(sgn).addScaledVector(tan, 0.35).add(new THREE.Vector3(0, -0.25, 0)).normalize();
-        const leaflet = new THREE.Mesh(leafletGeo, leafletMat);
+        const out = side
+          .clone()
+          .multiplyScalar(sgn)
+          .addScaledVector(tan, 0.55)
+          .add(new THREE.Vector3(0, -0.4, 0))
+          .normalize();
+        const leaflet = new THREE.Mesh(leafletGeo, leafletMats[(k + f) % 2]);
         const normal = new THREE.Vector3().crossVectors(out, tan).normalize();
         const xAxis = new THREE.Vector3().crossVectors(out, normal).normalize();
         leaflet.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, out, normal));
         leaflet.position.copy(p);
         leaflet.scale.setScalar(len);
+        leaflet.castShadow = true;
         g.add(leaflet);
       }
     }
@@ -3027,34 +3040,40 @@ export function buildParrotInnScene(
   const PLANT_Z = 0.32;
 
   // 每排 3 叢（左、中、右）：前排 3-2-3 株、後排 2-3-2 株（共 15 株）
-  // 五種植物（細藤蔓、粉花串、大葉藤蔓、紫花串、白花串）依序輪流，花與藤蔓平均分布
+  // 花只有 6 串：每一叢（3 叢 × 前後 2 排）的中間位置放一串，粉、紫、白輪流；其餘為綠色藤蔓
   const clusterCenters = [-0.95, 0, 0.95];
   const rowCounts = [
     [3, 2, 3],
     [2, 3, 2],
   ];
   const spotsFor = (c: number, n: number) => (n === 3 ? [c - 0.15, c, c + 0.15] : [c - 0.1, c + 0.1]);
+  const flowerColors = [0xf2a9c4, 0xb79ad6, 0xf4efe6];
   let plantIdx = 0;
+  let greenIdx = 0;
+  let flowerIdx = 0;
   rowCounts.forEach((counts, row) => {
     const fz = row === 0 ? -PLANT_Z : PLANT_Z;
     clusterCenters.forEach((c, ci) => {
-      for (const fx of spotsFor(c, counts[ci])) {
-        const kind = plantIdx % 5;
+      const spots = spotsFor(c, counts[ci]);
+      // 3 株的叢：花在正中間；2 株的叢：花在左右交錯的一側
+      const flowerSpot = spots.length === 3 ? 1 : (ci + row) % 2;
+      spots.forEach((fx, si) => {
         let plant: THREE.Group;
-        if (kind === 0) {
+        if (si === flowerSpot) {
+          plant = createFlowerVine(flowerColors[flowerIdx % 3]);
+          plant.rotation.y = plantIdx * 0.7;
+          flowerIdx++;
+        } else if (greenIdx++ % 2 === 0) {
           plant = createTrailingVine(5, false, 0.6);
           plant.rotation.y = (plantIdx * 1.3) % Math.PI;
-        } else if (kind === 2) {
+        } else {
           plant = createPothosVine(5, 0.75);
           plant.rotation.y = plantIdx * 0.9;
-        } else {
-          plant = createFlowerVine(kind === 1 ? 0xf2a9c4 : kind === 3 ? 0xb79ad6 : 0xf4efe6);
-          plant.rotation.y = plantIdx * 0.7;
         }
         plant.position.set(fx, -0.02, fz);
         ceilingFoliage.add(plant);
         plantIdx++;
-      }
+      });
     });
   });
   // Aligned directly above the central 2x2 mobile rack island (-1.92..-0.36, -0.18..+0.36)
@@ -3295,10 +3314,12 @@ export function buildParrotInnScene(
   const porchX0 = -halfW - porchSpanW;
   const porchX1 = -halfW;
   const porchShape = new THREE.Shape();
+  // 形狀座標的 y 對應世界 -z：這一端是北側（後方）。延伸 20 cm，與後方（北）外牆外側對齊
+  const porchFrontZ = halfD + 0.2;
   porchShape.moveTo(porchX1, -halfD);
-  porchShape.lineTo(porchX1, halfD);
-  porchShape.lineTo(porchX0 + porchCornerR, halfD);
-  porchShape.quadraticCurveTo(porchX0, halfD, porchX0, halfD - porchCornerR);
+  porchShape.lineTo(porchX1, porchFrontZ);
+  porchShape.lineTo(porchX0 + porchCornerR, porchFrontZ);
+  porchShape.quadraticCurveTo(porchX0, porchFrontZ, porchX0, porchFrontZ - porchCornerR);
   porchShape.lineTo(porchX0, -halfD + porchCornerR);
   porchShape.quadraticCurveTo(porchX0, -halfD, porchX0 + porchCornerR, -halfD);
   porchShape.closePath();
