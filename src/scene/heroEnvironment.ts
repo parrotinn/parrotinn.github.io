@@ -1008,12 +1008,19 @@ function buildRiver(isMobile: boolean, path: RiverPath) {
 
 // ---------- 河岸造景：鵝卵石、甜根子草、蘆葦 ----------
 
-/** 河岸植物的頂點色（線性 RGB，場景日光強，數值刻意壓低） */
-const RS_LEAF: [number, number, number] = [0.25, 0.31, 0.17];
-const RS_LEAF_DRY: [number, number, number] = [0.42, 0.39, 0.24];
-const RS_STALK: [number, number, number] = [0.46, 0.41, 0.27];
-const RS_SILK: [number, number, number] = [0.86, 0.85, 0.8]; // 甜根子草：銀白絲狀花穗
-const RS_REED_PLUME: [number, number, number] = [0.33, 0.25, 0.21]; // 蘆葦：褐紫色羽狀花穗
+/**
+ * 河岸植物的頂點色：沿用森林造景樹的設定——取同一套低彩度色盤（STY_PALETTE），
+ * 葉片用樹冠的明度倍率、莖用樹幹的倍率；花穗只比葉片略亮一點，不做顯眼的白色。
+ */
+function rsColor(hex: number, gain: number): [number, number, number] {
+  const c = new THREE.Color(hex).multiplyScalar(gain);
+  return [c.r, c.g, c.b];
+}
+const RS_LEAF = rsColor(0x9aa588, STY_CROWN_GAIN * 1.1); // 鼠尾草綠（同青楓樹冠）
+const RS_LEAF_DRY = rsColor(0xa39a82, STY_CROWN_GAIN * 1.1); // 淺卡其（同青楓樹冠）
+const RS_STALK = rsColor(0x857d72, STY_TRUNK_GAIN); // 灰褐（同橄欖樹幹）
+const RS_SILK = rsColor(0xb3ab8e, STY_CROWN_GAIN * 1.35); // 甜根子草花穗：淺卡其灰，不用白色
+const RS_REED_PLUME = rsColor(0xa38e70, STY_CROWN_GAIN * 1.15); // 蘆葦花穗：暖棕（同落羽松樹冠）
 
 /** 轉成非索引、刪除 uv、整個幾何填同一個頂點色（合併時屬性一致） */
 function paint(g: THREE.BufferGeometry, rgb: [number, number, number]) {
