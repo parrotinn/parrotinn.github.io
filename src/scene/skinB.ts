@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { bearingToVector, SUN_BEARING_DEG } from './heroEnvironment';
+import { bearingToVector } from './heroEnvironment';
 
 /** PRD B 色彩 */
 export const SKIN_B = {
@@ -42,8 +42,12 @@ export const SKIN_B_SUN_GLOW: [string, string, string] = [
 /** 霧：背景最淡、最冷 */
 export const SKIN_B_HAZE = { color: 0xc5cbd0, near: 16, far: 340 };
 
-/** 清晨低角度：維持 PRD A 的實際方位（東北東），仰角由 42° 降到 25° */
-export const SKIN_B_SUN_ELEVATION_DEG = 25;
+/**
+ * 清晨低角度逆光：太陽在首頁初始畫面的前方偏左（初始鏡頭朝北偏東約 11°），
+ * 讓籠具金屬一開場就有曙光反光；仰角 15°。PRD A 原本是東北東、仰角 42°。
+ */
+export const SKIN_B_SUN_BEARING_DEG = 0;
+export const SKIN_B_SUN_ELEVATION_DEG = 15;
 
 // ---------- 光源 ----------
 
@@ -64,7 +68,7 @@ export function applySkinBLights(opts: {
   // 主光：約 4000K 淡橘曙光，低角度、柔邊陰影
   keyLight.color.setHex(0xffc896);
   keyLight.intensity = 2.1;
-  bearingToVector(SUN_BEARING_DEG, SKIN_B_SUN_ELEVATION_DEG, keyLight.position).multiplyScalar(18);
+  bearingToVector(SKIN_B_SUN_BEARING_DEG, SKIN_B_SUN_ELEVATION_DEG, keyLight.position).multiplyScalar(18);
   keyLight.shadow.radius = 5;
   keyLight.shadow.blurSamples = 12;
   keyLight.shadow.intensity = 0.9; // 陰影保留細節，避免死黑
@@ -72,6 +76,7 @@ export function applySkinBLights(opts: {
   // 背光側冷色天光
   rimLight.color.setHex(0xb8c6d8);
   rimLight.intensity = 0.42;
+  bearingToVector(SKIN_B_SUN_BEARING_DEG + 180, 30, rimLight.position).multiplyScalar(14);
 }
 
 // ---------- 環境反射（清晨天空型，取代 PRD A 的室內攝影棚環境） ----------
@@ -94,7 +99,7 @@ export function createDawnEnvironment(renderer: THREE.WebGLRenderer): THREE.WebG
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   // 太陽方位的暖光（equirect：x = 方位角）
-  const sunX = ((SUN_BEARING_DEG + 90) / 360) * W;
+  const sunX = ((((SKIN_B_SUN_BEARING_DEG + 90) % 360) + 360) % 360 / 360) * W;
   for (const dx of [-W, 0, W]) {
     const rg = ctx.createRadialGradient(sunX + dx, H * 0.42, 0, sunX + dx, H * 0.42, W * 0.22);
     rg.addColorStop(0, 'rgba(255,214,170,0.95)');
@@ -411,7 +416,7 @@ export function createSkinBPipeline(opts: {
 
   // 輕微 Bloom：門檻高，只讓燈與強反光發光
   const bloom = new UnrealBloomPass(size.clone(), 0.18, 0.4, 0.92);
-  bloom.enabled = !isMobile;
+  bloom.enabled = true; // 手機也開，讓曙光反光一致（效能於驗收階段實測）
   composer.addPass(bloom);
 
   composer.addPass(new OutputPass());

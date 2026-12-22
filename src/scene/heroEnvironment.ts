@@ -19,6 +19,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SUN_BEARING_DEG = 67.5; // 東北東
 
+/** 背景繪製時使用的太陽方位（預設＝PRD A 東北東；PRD B 視覺皮膚可在建立背景前改掉） */
+let activeSunBearing = SUN_BEARING_DEG;
+export function setHeroSunBearing(deg: number) {
+  activeSunBearing = deg;
+}
+
 /** 城市天際線順時針轉動角度（度） */
 const CITY_ROTATE_DEG = 10;
 
@@ -56,7 +62,7 @@ function angDiff(a: number, b: number) {
 
 /** 0..1：越靠近太陽方位越接近 1 */
 function sunWeight(bearing: number, spread = 70) {
-  const d = Math.abs(angDiff(bearing, SUN_BEARING_DEG)) / spread;
+  const d = Math.abs(angDiff(bearing, activeSunBearing)) / spread;
   return Math.exp(-d * d);
 }
 
@@ -232,7 +238,7 @@ function fillRidge(
 
 /** 草丘受光：朝太陽的坡面黃綠、背光坡面橄欖綠 */
 function hillShade(b: number, slope: number, lit: number[], shade: number[]) {
-  const toSun = angDiff(SUN_BEARING_DEG, b) > 0 ? 1 : -1;
+  const toSun = angDiff(activeSunBearing, b) > 0 ? 1 : -1;
   const facing = THREE.MathUtils.clamp(0.55 - slope * toSun * 5, 0, 1);
   return mix(shade, lit, facing * (0.55 + 0.45 * sunWeight(b, 80)));
 }
