@@ -988,6 +988,7 @@ function buildRiver(isMobile: boolean, path: RiverPath) {
     envMapIntensity: 1.2,
   });
   const water = new THREE.Mesh(waterGeo, waterMat);
+  water.name = 'river-water';
   water.receiveShadow = true;
   water.renderOrder = 2;
   waterMat.polygonOffset = true;
@@ -1003,6 +1004,268 @@ function buildRiver(isMobile: boolean, path: RiverPath) {
       normals.offset.x = (normals.offset.x + dt * 0.05) % 1;
     },
   };
+}
+
+// ---------- 河岸造景：鵝卵石、甜根子草、蘆葦 ----------
+
+/** 河岸植物的頂點色（線性 RGB，場景日光強，數值刻意壓低） */
+const RS_LEAF: [number, number, number] = [0.25, 0.31, 0.17];
+const RS_LEAF_DRY: [number, number, number] = [0.42, 0.39, 0.24];
+const RS_STALK: [number, number, number] = [0.46, 0.41, 0.27];
+const RS_SILK: [number, number, number] = [0.86, 0.85, 0.8]; // 甜根子草：銀白絲狀花穗
+const RS_REED_PLUME: [number, number, number] = [0.33, 0.25, 0.21]; // 蘆葦：褐紫色羽狀花穗
+
+/** 轉成非索引、刪除 uv、整個幾何填同一個頂點色（合併時屬性一致） */
+function paint(g: THREE.BufferGeometry, rgb: [number, number, number]) {
+  const out = g.index ? g.toNonIndexed() : g;
+  if (out !== g) g.dispose();
+  if (out.getAttribute('uv')) out.deleteAttribute('uv');
+  if (!out.getAttribute('normal')) out.computeVertexNormals();
+  const n = out.getAttribute('position').count;
+  const c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.set(rgb, i * 3);
+  out.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return out;
+}
+
+/**
+ * 一片彎曲的細長葉（或花穗絲）：從 base 出發，往 yaw 方向傾斜 lean、末端下垂 droop；寬度由 width 漸縮到尖端
+ */
+function ribbon(
+  base: THREE.Vector3,
+  len: number,
+  width: number,
+  yaw: number,
+  lean: number,
+  droop: number,
+  rgb: [number, number, number],
+  seg = 5,
+) {
+  const dir = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+  const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg;
+    // 中心線：先往上長，越往尖端越往外倒、往下垂
+    const c = base
+      .clone()
+      .addScaledVector(_up, len * t * (1 - lean * 0.55 * t) - len * droop * t * t)
+      .addScaledVector(dir, len * lean * t * t + len * 0.08 * t);
+    const w = (width * (1 - t * 0.92)) / 2;
+    pos.push(c.x - side.x * w, c.y, c.z - side.z * w, c.x + side.x * w, c.y, c.z + side.z * w);
+    if (i > 0) {
+      const a = (i - 1) * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return paint(g, rgb);
+}
+
+/** 細莖：底部到頂端（略彎） */
+function culm(base: THREE.Vector3, top: THREE.Vector3, r: number) {
+  const dir = new THREE.Vector3().subVectors(top, base);
+  const len = dir.length();
+  const g = new THREE.CylinderGeometry(r * 0.6, r, len, 4, 1, true);
+  g.translate(0, len / 2, 0);
+  g.applyQuaternion(_q.setFromUnitVectors(_up, dir.normalize()));
+  g.translate(base.x, base.y, base.z);
+  return paint(g, RS_STALK);
+}
+
+/**
+ * 甜根子草（Saccharum spontaneum）：一叢細長葉 1.1–1.5 m，
+ * 幾支直立花莖 1.8–2.3 m，頂端是蓬鬆的銀白色絲狀花穗（往四周散開、略下垂）。
+ */
+function buildSaccharum(seed: number) {
+  const rnd = mulberry32(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const o = new THREE.Vector3();
+  for (let i = 0; i < 16; i++) {
+    const yaw = rnd() * Math.PI * 2;
+    const b = o.clone().set(Math.cos(yaw) * 0.08 * rnd(), 0, Math.sin(yaw) * 0.08 * rnd());
+    parts.push(ribbon(b, 1.0 + rnd() * 0.5, 0.035, yaw, 0.35 + rnd() * 0.4, 0.15 + rnd() * 0.2, rnd() < 0.25 ? RS_LEAF_DRY : RS_LEAF));
+  }
+  const stems = 5 + Math.floor(rnd() * 3);
+  for (let i = 0; i < stems; i++) {
+    const yaw = rnd() * Math.PI * 2;
+    const tilt = 0.06 + rnd() * 0.12;
+    const h = 1.8 + rnd() * 0.5;
+    const b = new THREE.Vector3(Math.cos(yaw) * 0.05, 0, Math.sin(yaw) * 0.05);
+    const top = new THREE.Vector3(Math.cos(yaw) * h * tilt, h, Math.sin(yaw) * h * tilt);
+    parts.push(culm(b, top, 0.009));
+    // 花穗：從莖頂往上、往外散開的一束絲
+    const plumeLen = 0.45 + rnd() * 0.15;
+    for (let k = 0; k < 9; k++) {
+      const py = yaw + (k / 9) * Math.PI * 2 + rnd() * 0.4;
+      const start = top.clone().addScaledVector(_up, -plumeLen * 0.55 * (k % 3) / 3);
+      parts.push(ribbon(start, plumeLen, 0.07, py, 0.22 + rnd() * 0.25, 0.12 + rnd() * 0.12, RS_SILK, 4));
+    }
+  }
+  const g = mergeGeometries(parts)!;
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+/**
+ * 蘆葦（Phragmites）：較高的直立莖 2.2–2.9 m，莖節上斜伸出長葉，
+ * 頂端是往同一側下垂的褐紫色羽狀花穗。
+ */
+function buildReed(seed: number) {
+  const rnd = mulberry32(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const windYaw = rnd() * Math.PI * 2; // 花穗與葉片整體往同一側倒
+  const stems = 6 + Math.floor(rnd() * 3);
+  for (let i = 0; i < stems; i++) {
+    const yaw = rnd() * Math.PI * 2;
+    const tilt = 0.04 + rnd() * 0.08;
+    const h = 2.2 + rnd() * 0.7;
+    const b = new THREE.Vector3(Math.cos(yaw) * 0.12 * rnd(), 0, Math.sin(yaw) * 0.12 * rnd());
+    const top = b.clone().add(new THREE.Vector3(Math.cos(windYaw) * h * tilt, h, Math.sin(windYaw) * h * tilt));
+    parts.push(culm(b, top, 0.012));
+    // 莖節上的葉片（互生，斜上再下垂）
+    const nodes = 5;
+    for (let k = 1; k <= nodes; k++) {
+      const t = k / (nodes + 1.3);
+      const at = b.clone().lerp(top, t);
+      const ly = (k % 2 ? 0 : Math.PI) + yaw + rnd() * 0.6;
+      parts.push(ribbon(at, 0.45 + rnd() * 0.2, 0.045, ly, 0.75, 0.45 + rnd() * 0.2, RS_LEAF, 4));
+    }
+    // 花穗：往風向一側下垂的羽狀穗
+    const plumeLen = 0.4 + rnd() * 0.12;
+    for (let k = 0; k < 6; k++) {
+      const py = windYaw + (rnd() - 0.5) * 1.1;
+      const start = top.clone().addScaledVector(_up, -0.05 * k);
+      parts.push(ribbon(start, plumeLen, 0.075, py, 0.5 + rnd() * 0.3, 0.35 + rnd() * 0.2, RS_REED_PLUME, 4));
+    }
+  }
+  // 基部的低矮葉叢
+  for (let i = 0; i < 8; i++) {
+    const yaw = rnd() * Math.PI * 2;
+    parts.push(ribbon(new THREE.Vector3(0, 0, 0), 0.7 + rnd() * 0.3, 0.04, yaw, 0.55, 0.3, rnd() < 0.3 ? RS_LEAF_DRY : RS_LEAF, 4));
+  }
+  const g = mergeGeometries(parts)!;
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+/** 鵝卵石：壓扁、不規則的低面數圓石 */
+function buildPebble() {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  jitter(g, 0.12, 5);
+  g.scale(1, 0.42, 0.78);
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * 沿河兩岸配置鵝卵石、甜根子草、蘆葦。
+ * 至少保留一半以上的河道可見：
+ * - 高的蘆葦／甜根子草主要種在「遠岸」（離店面較遠那一側，只會擋到河後方的地面，不擋水面）；
+ * - 「近岸」（靠店面、鏡頭這一側）只放鵝卵石和零星的矮叢甜根子草，叢與叢之間留很長的空隙；
+ * - 每一側都是「一段成叢、一段空著」交錯，不連成一整排。
+ */
+function buildRiverside(isMobile: boolean, path: RiverPath) {
+  const rand = mulberry32(4242);
+  const group = new THREE.Group();
+  group.name = 'riverside';
+  const disposables: { dispose: () => void }[] = [];
+  const near = path.samples.filter((sm) => sm.p.distanceTo(SITE_CENTER) < 115);
+  const density = isMobile ? 0.6 : 1;
+
+  type P = { x: number; z: number; s: number; yaw: number; tint: number };
+  const sacc: P[][] = [[], []];
+  const reed: P[][] = [[], []];
+  const pebbles: P[] = [];
+
+  /** 取得沿河長 s 處、某一側、離水邊 off 公尺的位置 */
+  const at = (i: number, inner: boolean, off: number) => {
+    const sm = near[i];
+    const toC = new THREE.Vector2().subVectors(SITE_CENTER, sm.p);
+    const leftInner = sm.n.dot(toC) > 0;
+    const left = inner === leftInner;
+    const w = left ? sm.wl : sm.wr;
+    const b = left ? sm.bl : sm.br;
+    const sign = left ? 1 : -1;
+    return { x: sm.p.x + sm.n.x * (w + off) * sign, z: sm.p.y + sm.n.y * (w + off) * sign, w, b };
+  };
+  const step = near.length > 1 ? near[1].s - near[0].s : 0.8;
+
+  for (const inner of [false, true]) {
+    // 一段成叢、一段空著：遠岸叢長 3–7 m、空隙 2–6 m；近岸叢長 1–2.5 m、空隙 10–22 m
+    let i = Math.floor(rand() * 6);
+    while (i < near.length) {
+      const run = inner ? 1 + rand() * 1.5 : 3 + rand() * 4;
+      const gap = inner ? 10 + rand() * 12 : 2 + rand() * 4;
+      const runEnd = i + Math.round(run / step);
+      const spacing = (inner ? 1.1 : 0.75) / density;
+      for (let s = i; s < Math.min(runEnd, near.length); s += Math.max(1, Math.round(spacing / step))) {
+        const off = 0.25 + rand() * (inner ? 0.6 : 1.4);
+        const p = at(s, inner, off);
+        const tall = !inner && rand() < 0.55;
+        const scale = inner ? 0.55 + rand() * 0.25 : 0.8 + rand() * 0.35;
+        const item = { x: p.x, z: p.z, s: scale, yaw: rand() * Math.PI * 2, tint: rand() };
+        (tall ? reed : sacc)[rand() < 0.5 ? 0 : 1].push(item);
+      }
+      i = runEnd + Math.round(gap / step);
+    }
+  }
+
+  // 鵝卵石：兩岸泥灘上、靠水邊較密，少數落在淺水邊
+  const pebbleCount = Math.round(near.length * 2 * 4.8 * density);
+  for (let n = 0; n < pebbleCount; n++) {
+    const i = Math.floor(rand() * near.length);
+    const inner = rand() < 0.5;
+    const r0 = rand();
+    const p = at(i, inner, 0);
+    const off = -0.35 + r0 * r0 * (p.b + 0.5); // 靠水邊較密
+    const q = at(i, inner, off);
+    pebbles.push({ x: q.x, z: q.z, s: 0.06 + rand() * rand() * 0.28, yaw: rand() * Math.PI * 2, tint: rand() });
+  }
+
+  const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide });
+  const stoneMat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+  disposables.push(plantMat, stoneMat);
+
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const sV = new THREE.Vector3();
+  const pV = new THREE.Vector3();
+  const c = new THREE.Color();
+  const addInstanced = (geo: THREE.BufferGeometry, mat: THREE.Material, list: P[], name: string, cast: boolean, color?: (t: P) => THREE.Color) => {
+    disposables.push(geo);
+    if (list.length === 0) return;
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    im.name = name;
+    im.castShadow = cast;
+    im.receiveShadow = true;
+    list.forEach((t, k) => {
+      q.setFromAxisAngle(_up, t.yaw);
+      m.compose(pV.set(t.x, terrainY(t.x, t.z), t.z), q, sV.setScalar(t.s));
+      im.setMatrixAt(k, m);
+      if (color) im.setColorAt(k, color(t));
+    });
+    im.computeBoundingSphere();
+    group.add(im);
+    disposables.push({ dispose: () => im.dispose() });
+  };
+  const plantTint = (t: P) => c.setScalar(0.9 + t.tint * 0.2);
+  addInstanced(buildSaccharum(11), plantMat, sacc[0], 'riverside-saccharum-a', !isMobile, plantTint);
+  addInstanced(buildSaccharum(23), plantMat, sacc[1], 'riverside-saccharum-b', !isMobile, plantTint);
+  addInstanced(buildReed(31), plantMat, reed[0], 'riverside-reed-a', !isMobile, plantTint);
+  addInstanced(buildReed(47), plantMat, reed[1], 'riverside-reed-b', !isMobile, plantTint);
+  // 鵝卵石：灰、米灰、淺褐灰
+  const STONES = [0x8e8a82, 0xa39d92, 0x7d7a74, 0x9a8e7e, 0xb3aca0];
+  addInstanced(buildPebble(), stoneMat, pebbles, 'riverside-pebbles', false, (t) =>
+    c.setHex(STONES[Math.floor(t.tint * STONES.length) % STONES.length]).multiplyScalar(0.62),
+  );
+
+  return { group, disposables };
 }
 
 export interface HeroEnvironment {
@@ -1050,6 +1313,10 @@ export function createHeroEnvironment(
   const river = buildRiver(isMobile, riverPath);
   group.add(river.bank, river.water);
   disposables.push(...river.disposables);
+  // 河岸造景：鵝卵石、甜根子草、蘆葦（遠岸成叢、近岸稀疏，保留一半以上的河道可見）
+  const riverside = buildRiverside(isMobile, riverPath);
+  group.add(riverside.group);
+  disposables.push(...riverside.disposables);
 
   // ---------- 植栽（Blender 製作的 GLB，InstancedMesh 重複使用） ----------
   // 山坡上是草叢與小灌木；山腳以外所有有樹的地方都混植（圓形闊葉樹＋椰子樹為主，穿插五種造景樹）。

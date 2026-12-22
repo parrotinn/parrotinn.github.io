@@ -194,7 +194,7 @@ export function SceneViewport({
     controls.maxPolarAngle = Math.PI / 2; // 可壓到 0°（平視，從側邊看模型）
     controls.minPolarAngle = 0.15;
     // 僅本機開發模式：讓截圖腳本可以設定鏡頭（正式打包不會包含）
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__parrotDebug = { camera, controls };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__parrotDebug = { camera, controls, scene, renderer, THREE };
     controls.minDistance = 4.2;
     controls.maxDistance = 22;
     controls.update();
