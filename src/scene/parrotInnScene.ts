@@ -440,7 +440,7 @@ function createParrotMesh(
 /** 鳥籠鋼線共用材質（所有籠子同一個，合併網格時可以併成一批） */
 let cageBarMaterial: THREE.MeshStandardMaterial | null = null;
 function getCageBarMaterial() {
-  if (!cageBarMaterial) cageBarMaterial = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.3, metalness: 0.85 });
+  if (!cageBarMaterial) cageBarMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f2f4, roughness: 0.16, metalness: 1.0 }); // 鋼線很細，反光要更集中才看得到
   return cageBarMaterial;
 }
 
@@ -575,27 +575,41 @@ function createSteelCage(
   const BARS = 10;
   const bodyBottom = trayBaseY + trayRimH;
   const bodyH = topY - bodyBottom;
-  const barGeoV = new THREE.CylinderGeometry(BAR_R, BAR_R, bodyH, 6, 1, true);
+  // 鋼線是圓柱，但法線採用所在那一面的朝向，
+  // 陽光照到時整面鋼線會一起亮，保留原本大片的反光效果
+  const faceBarGeo = (len: number, face: THREE.Vector3, horizontal: boolean) => {
+    const geo = new THREE.CylinderGeometry(BAR_R, BAR_R, len, 6, 1, true);
+    if (horizontal) geo.rotateX(Math.PI / 2);
+    const nrm = geo.attributes.normal;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < nrm.count; i++) {
+      v.fromBufferAttribute(nrm, i).multiplyScalar(0.0).addScaledVector(face, 1.0).normalize();
+      nrm.setXYZ(i, v.x, v.y, v.z);
+    }
+    return geo;
+  };
   const innerW = w - inset * 2;
   const innerD = d - inset * 2;
+  const barMid = bodyBottom + bodyH / 2;
+  const geoFront = [faceBarGeo(bodyH, new THREE.Vector3(0, 0, -1), false), faceBarGeo(bodyH, new THREE.Vector3(0, 0, 1), false)];
+  const geoSide = [faceBarGeo(bodyH, new THREE.Vector3(-1, 0, 0), false), faceBarGeo(bodyH, new THREE.Vector3(1, 0, 0), false)];
   for (let k = 1; k <= BARS; k++) {
     const fx = -innerW / 2 + (k / (BARS + 1)) * innerW;
     const fz = -innerD / 2 + (k / (BARS + 1)) * innerD;
-    for (const sz of [-1, 1]) {
-      const bar = new THREE.Mesh(barGeoV, barMat);
-      bar.position.set(fx, bodyBottom + bodyH / 2, sz * (innerD / 2));
+    [-1, 1].forEach((sz, si) => {
+      const bar = new THREE.Mesh(geoFront[si], barMat);
+      bar.position.set(fx, barMid, sz * (innerD / 2));
       g.add(bar);
-    }
-    for (const sx of [-1, 1]) {
-      const bar = new THREE.Mesh(barGeoV, barMat);
-      bar.position.set(sx * (innerW / 2), bodyBottom + bodyH / 2, fz);
+    });
+    [-1, 1].forEach((sx, si) => {
+      const bar = new THREE.Mesh(geoSide[si], barMat);
+      bar.position.set(sx * (innerW / 2), barMid, fz);
       g.add(bar);
-    }
+    });
   }
-  const barGeoTop = new THREE.CylinderGeometry(BAR_R, BAR_R, innerD, 6, 1, true);
+  const geoTop = faceBarGeo(innerD, new THREE.Vector3(0, 1, 0), true);
   for (let k = 1; k <= BARS; k++) {
-    const bar = new THREE.Mesh(barGeoTop, barMat);
-    bar.rotation.x = Math.PI / 2;
+    const bar = new THREE.Mesh(geoTop, barMat);
     bar.position.set(-innerW / 2 + (k / (BARS + 1)) * innerW, topY, 0);
     g.add(bar);
   }
@@ -683,14 +697,16 @@ function createSlottedRackA(
     return g;
   }
 
-  // Two cages on top shelf facing the adjacent wide aisle (lowered 10cm to 0.56m)
+  // 層架上的鳥籠一律為設計高度 55 cm（含有輪子的中間層架）
+  const RACK_CAGE_H = 0.55;
+  // Two cages on top shelf facing the adjacent wide aisle
   let sIdx = 0;
   for (let i = 0; i < 2; i++) {
     const species = cageSpecies[sIdx++] ?? 'small-green';
     const cage = createSteelCage(
       0.62,
       0.44,
-      0.56,
+      RACK_CAGE_H,
       steelMat,
       wireMat,
       trayMat,
@@ -705,7 +721,7 @@ function createSlottedRackA(
   }
 
   // Lower tier: either 2 cages or 1 incubator + 1 cage (lowered 10cm)
-  const lowCageH = withWheels ? 0.4 : 0.45;
+  const lowCageH = RACK_CAGE_H;
   if (withIncubator) {
     // Hollow wood cabinet incubator facing -Z (toward the south walkway)
     const incW = 0.64;
@@ -2752,12 +2768,12 @@ export function buildParrotInnScene(
   // Stainless steel ladder (48cm wide, 25cm from dividing wall) leaning toward bottom wall (+Z)
   const ladder = new THREE.Group();
   for (const lx of [-0.24, 0.24]) {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 2.65, 10), steelMat); // 加粗
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.0272, 0.0272, 2.65, 10), steelMat); // 鋼管粗細：加粗後再 ×0.8
     rail.position.set(lx, 1.3, 0);
     ladder.add(rail);
   }
   for (let r = 0; r < 7; r++) {
-    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 10), steelMat); // 加粗
+    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.0176, 0.0176, 0.48, 10), steelMat); // 鋼管粗細：加粗後再 ×0.8
     rung.rotation.z = Math.PI / 2;
     rung.position.y = 0.28 + r * 0.35;
     ladder.add(rung);
@@ -3368,8 +3384,8 @@ export function buildParrotInnScene(
   const porchX0 = -halfW - porchSpanW;
   const porchX1 = -halfW;
   const porchShape = new THREE.Shape();
-  // 形狀座標的 y 對應世界 -z：這一端是北側（後方）。延伸 15 cm（20 cm 再 -5 cm），與後方（北）外牆外側對齊
-  const porchFrontZ = halfD + 0.15;
+  // 形狀座標的 y 對應世界 -z：這一端是北側（後方）。延伸 14 cm，與後方（北）外牆外側對齊
+  const porchFrontZ = halfD + 0.14;
   porchShape.moveTo(porchX1, -halfD);
   porchShape.lineTo(porchX1, porchFrontZ);
   porchShape.lineTo(porchX0 + porchCornerR, porchFrontZ);

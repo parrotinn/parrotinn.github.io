@@ -245,9 +245,9 @@ const TRAY_OPTIONS = [0x4a6a6c, 0x75928e, 0x26474a];
 function trayColor() {
   try {
     const n = Number(new URLSearchParams(window.location.search).get('tray'));
-    return TRAY_OPTIONS[n >= 1 && n <= 3 ? n - 1 : 0];
+    return TRAY_OPTIONS[n >= 1 && n <= 3 ? n - 1 : 1]; // 預設 2：#84968B
   } catch {
-    return TRAY_OPTIONS[0];
+    return TRAY_OPTIONS[1];
   }
 }
 
