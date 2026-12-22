@@ -309,7 +309,13 @@ export function ContentPage({
               <MapPin className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
               <span>
                 <strong>交通位置：</strong>
-                {dataStore.brand.address}
+                {dataStore.brand.addressMapUrl ? (
+                  <a href={dataStore.brand.addressMapUrl} target="_blank" rel="noreferrer" className={telLinkCls}>
+                    {dataStore.brand.address}
+                  </a>
+                ) : (
+                  dataStore.brand.address
+                )}
               </span>
             </p>
             <p className="flex items-start gap-2">

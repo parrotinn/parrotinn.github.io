@@ -242,6 +242,8 @@ export interface BrandInfo {
   englishName: string;
   sinceYear: number;
   address: string;
+  /** 地址的 Google 地圖導航連結 */
+  addressMapUrl?: string;
   parkingName: string;
   /** 停車場的 Google 地圖導航連結 */
   parkingMapUrl?: string;
