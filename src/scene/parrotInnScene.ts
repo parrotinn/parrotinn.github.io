@@ -523,11 +523,48 @@ function createSteelCage(
     g.add(rim);
   }
 
-  // 籠身：上一版的扁平設計（四面＋頂面為平面加縱向鋼線貼圖），不做四角立柱
-  const bodyBottom = trayBaseY + trayRimH;
+  // 四角立柱（原本粗細）、頂端圓頭、頂框；每一面的鋼線為上一版扁平設計（平面＋縱向鋼線貼圖）
+  const postR = 0.0065;
+  const inset = 0.008;
+  const postGeo = new THREE.CylinderGeometry(postR, postR, h - 0.01, 14);
+  const capGeo = new THREE.SphereGeometry(postR, 14, 8);
+  const corners = [
+    [-w / 2 + inset, -d / 2 + inset],
+    [w / 2 - inset, -d / 2 + inset],
+    [-w / 2 + inset, d / 2 - inset],
+    [w / 2 - inset, d / 2 - inset],
+  ];
+  for (const [cx, cz] of corners) {
+    const post = new THREE.Mesh(postGeo, steelMat);
+    post.position.set(cx, (h - 0.01) / 2, cz);
+    post.castShadow = true;
+    g.add(post);
+    const cap = new THREE.Mesh(capGeo, steelMat);
+    cap.position.set(cx, h - 0.01, cz);
+    g.add(cap);
+  }
+  // 頂框：四邊橫桿接在立柱頂端（與立柱同粗，轉角由球形接頭收成圓角）
   const topY = h - 0.01;
+  const frameR = postR;
+  const frameX = new THREE.CylinderGeometry(frameR, frameR, w - inset * 2, 10);
+  const frameZ = new THREE.CylinderGeometry(frameR, frameR, d - inset * 2, 10);
+  for (const sz of [-1, 1]) {
+    const bar = new THREE.Mesh(frameX, steelMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, topY, sz * (d / 2 - inset));
+    g.add(bar);
+  }
+  for (const sx of [-1, 1]) {
+    const bar = new THREE.Mesh(frameZ, steelMat);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(sx * (w / 2 - inset), topY, 0);
+    g.add(bar);
+  }
+
+  // Unified single-piece four-sided wire mesh body (vertical bars) between the four posts
+  const bodyBottom = trayBaseY + trayRimH;
   const bodyH = topY - bodyBottom;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.012, bodyH, d - 0.012), wireMat);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w - inset * 2, bodyH, d - inset * 2), wireMat);
   body.position.y = bodyBottom + bodyH / 2;
   g.add(body);
 
@@ -3010,8 +3047,8 @@ export function buildParrotInnScene(
 
   // 袖珍椰子盆栽（面向電腦時的右側 -Z）
   const parlorPalm = createParlorPalm();
-  // 靠牆擺放：花盆外緣離西牆 5 cm（盆半徑 8 cm → 盆中心離牆 13 cm）
-  parlorPalm.position.set(0.13 - 0.36, 0.9, -0.52);
+  // 靠牆擺放：花盆外緣離西牆 10 cm（盆半徑 8 cm → 盆中心離牆 18 cm）
+  parlorPalm.position.set(0.18 - 0.36, 0.9, -0.52);
   pcRackGroup.add(parlorPalm);
 
   pcRackGroup.position.set(-halfW + 0.36, floorTopY, 0.1);
