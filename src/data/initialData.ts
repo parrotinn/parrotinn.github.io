@@ -1421,6 +1421,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       category: '交通接送',
       url: import.meta.env.BASE_URL + 'assets/optimized/map_interchange.jpg',
       alt: '鸚鵡客棧與交流道周邊衛星位置圖',
+      hasText: true,
     },
     {
       id: 'parking-zhenjiang',
