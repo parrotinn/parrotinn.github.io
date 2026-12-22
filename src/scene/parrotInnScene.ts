@@ -437,13 +437,6 @@ function createParrotMesh(
 /**
  * Builds a realistic stainless steel parrot cage group (multi-part composite mesh).
  */
-/** 鳥籠鋼線共用材質（所有籠子同一個，合併網格時可以併成一批） */
-let cageBarMaterial: THREE.MeshStandardMaterial | null = null;
-function getCageBarMaterial() {
-  if (!cageBarMaterial) cageBarMaterial = new THREE.MeshStandardMaterial({ color: 0xdadee2, roughness: 0.42, metalness: 0.9 });
-  return cageBarMaterial;
-}
-
 /** 編織花盆貼圖：接近層板木板色的咖啡色藤編紋（共用一張） */
 let wovenPotTexture: THREE.CanvasTexture | null = null;
 function getWovenPotTexture() {
@@ -530,86 +523,13 @@ function createSteelCage(
     g.add(rim);
   }
 
-  // 圓角四邊立柱：四角圓柱（維持原本粗細）、頂端圓頭，頂部一圈框；籠身縱向鋼線保留
-  const postR = 0.0065;
-  const inset = 0.008;
-  const postGeo = new THREE.CylinderGeometry(postR, postR, h - 0.01, 14);
-  const capGeo = new THREE.SphereGeometry(postR, 14, 8);
-  const corners = [
-    [-w / 2 + inset, -d / 2 + inset],
-    [w / 2 - inset, -d / 2 + inset],
-    [-w / 2 + inset, d / 2 - inset],
-    [w / 2 - inset, d / 2 - inset],
-  ];
-  for (const [cx, cz] of corners) {
-    const post = new THREE.Mesh(postGeo, steelMat);
-    post.position.set(cx, (h - 0.01) / 2, cz);
-    post.castShadow = true;
-    g.add(post);
-    const cap = new THREE.Mesh(capGeo, steelMat);
-    cap.position.set(cx, h - 0.01, cz);
-    g.add(cap);
-  }
-  // 頂框：四邊橫桿接在立柱頂端（與立柱同粗，轉角由球形接頭收成圓角）
-  const topY = h - 0.01;
-  const frameR = postR;
-  const frameX = new THREE.CylinderGeometry(frameR, frameR, w - inset * 2, 10);
-  const frameZ = new THREE.CylinderGeometry(frameR, frameR, d - inset * 2, 10);
-  for (const sz of [-1, 1]) {
-    const bar = new THREE.Mesh(frameX, steelMat);
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(0, topY, sz * (d / 2 - inset));
-    g.add(bar);
-  }
-  for (const sx of [-1, 1]) {
-    const bar = new THREE.Mesh(frameZ, steelMat);
-    bar.rotation.x = Math.PI / 2;
-    bar.position.set(sx * (w / 2 - inset), topY, 0);
-    g.add(bar);
-  }
-
-  // 籠身鋼線：全部改成圓柱體（每面 10 根縱向鋼線、頂面 10 根），粗細為原本貼圖線條的 0.6 倍（直徑約 5.8 mm）
-  const barMat = getCageBarMaterial();
-  const BAR_R = 0.0029;
-  const BARS = 10;
+  // 籠身：上一版的扁平設計（四面＋頂面為平面加縱向鋼線貼圖），不做四角立柱
   const bodyBottom = trayBaseY + trayRimH;
+  const topY = h - 0.01;
   const bodyH = topY - bodyBottom;
-  // 側面鋼線：一般圓柱（法線維持圓柱本身）
-  const faceBarGeo = (len: number, face: THREE.Vector3, horizontal: boolean) => {
-    const geo = new THREE.CylinderGeometry(BAR_R, BAR_R, len, 6, 1, true);
-    if (horizontal) geo.rotateX(Math.PI / 2);
-    const nrm = geo.attributes.normal;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < nrm.count; i++) {
-      v.fromBufferAttribute(nrm, i).multiplyScalar(1.0).addScaledVector(face, 0.0).normalize();
-      nrm.setXYZ(i, v.x, v.y, v.z);
-    }
-    return geo;
-  };
-  const innerW = w - inset * 2;
-  const innerD = d - inset * 2;
-  const barMid = bodyBottom + bodyH / 2;
-  const geoFront = [faceBarGeo(bodyH, new THREE.Vector3(0, 0, -1), false), faceBarGeo(bodyH, new THREE.Vector3(0, 0, 1), false)];
-  const geoSide = [faceBarGeo(bodyH, new THREE.Vector3(-1, 0, 0), false), faceBarGeo(bodyH, new THREE.Vector3(1, 0, 0), false)];
-  for (let k = 1; k <= BARS; k++) {
-    const fx = -innerW / 2 + (k / (BARS + 1)) * innerW;
-    const fz = -innerD / 2 + (k / (BARS + 1)) * innerD;
-    [-1, 1].forEach((sz, si) => {
-      const bar = new THREE.Mesh(geoFront[si], barMat);
-      bar.position.set(fx, barMid, sz * (innerD / 2));
-      g.add(bar);
-    });
-    [-1, 1].forEach((sx, si) => {
-      const bar = new THREE.Mesh(geoSide[si], barMat);
-      bar.position.set(sx * (innerW / 2), barMid, fz);
-      g.add(bar);
-    });
-  }
-  // 頂面：恢復上一版的扁平鋼線（平面＋縱向鋼線貼圖），反光較柔和
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerD), wireMat);
-  top.rotation.x = -Math.PI / 2;
-  top.position.y = topY;
-  g.add(top);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.012, bodyH, d - 0.012), wireMat);
+  body.position.y = bodyBottom + bodyH / 2;
+  g.add(body);
 
   // Wooden perch inside (lowered 15cm from previous height)
   const perchY = Math.max(0.08, (h + 0.1) * 0.56 - 0.15);
@@ -3090,7 +3010,8 @@ export function buildParrotInnScene(
 
   // 袖珍椰子盆栽（面向電腦時的右側 -Z）
   const parlorPalm = createParlorPalm();
-  parlorPalm.position.set(0.04, 0.9, -0.52);
+  // 靠牆擺放：花盆外緣離西牆 5 cm（盆半徑 8 cm → 盆中心離牆 13 cm）
+  parlorPalm.position.set(0.13 - 0.36, 0.9, -0.52);
   pcRackGroup.add(parlorPalm);
 
   pcRackGroup.position.set(-halfW + 0.36, floorTopY, 0.1);
