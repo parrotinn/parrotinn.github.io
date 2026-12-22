@@ -43,7 +43,7 @@ export const SKIN_B_SUN_GLOW: [string, string, string] = [
 // 森林與草丘的霧：比 PRD B 初版減半後再加回 30%（線性霧：同距離霧化程度 ×1.3）
 export const SKIN_B_HAZE = { color: 0xc5cbd0, near: 16, far: 514 };
 /** 城市大樓的霧化：再減 50% */
-export const SKIN_B_CITY_HAZE = 0.5;
+export const SKIN_B_CITY_HAZE = 1; // 大樓霧氣還原 PRD A 的設計
 
 /**
  * 照明用的太陽（決定反光、陰影）：首頁初始畫面的前方偏右（初始鏡頭朝北偏東約 11°），
@@ -53,7 +53,9 @@ export const SKIN_B_SUN_BEARING_DEG = 19;
 export const SKIN_B_SUN_ELEVATION_DEG = 13.5;
 
 /** 畫面上看得到的太陽位置（天空曙光暈、丁達爾光束起點）：東邊、低角度 */
-export const SKIN_B_VISUAL_SUN = { bearing: 38, elevation: 7 };
+export const SKIN_B_VISUAL_SUN = { bearing: 90, elevation: 12 }; // 平面圖正東、仰角 12°（首頁畫面外右側）
+/** 丁達爾光束要射向的位置：陽台門口反光處（世界座標） */
+export const SKIN_B_RAY_TARGET: [number, number, number] = [2.4, 0.3, 0.5];
 
 /** 整體亮度：取 PRD A 與 PRD B 初版的中間值 */
 export const SKIN_B_EXPOSURE = 1.33;
@@ -260,6 +262,8 @@ const RULES: Record<number, MatRule> = {
   0x1c1e21: { color: 0x22221f, roughness: 0.8 },
   0x222528: { color: 0x262624, roughness: 0.5 },
   0x35393e: { color: 0x34342f },
+  // 鳥籠底盤（原墨綠）→ 暖灰褐，霧面
+  0x456b5b: { color: 0x8c8276, roughness: 0.7 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
@@ -345,6 +349,7 @@ const GradeShader = {
     uTime: { value: 0 },
     uGrain: { value: 0.022 },
     uVignette: { value: 0.16 },
+    uLift: { value: 0.32 }, // 暗部實測約 +25%
     uResolution: { value: new THREE.Vector2(1, 1) },
   },
   vertexShader: /* glsl */ `
@@ -356,6 +361,7 @@ const GradeShader = {
     uniform float uTime;
     uniform float uGrain;
     uniform float uVignette;
+    uniform float uLift;
     uniform vec2 uResolution;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -373,6 +379,10 @@ const GradeShader = {
       c += vec3(-0.006, 0.012, -0.004) * shadow;
       // 中等對比
       c = (c - 0.5) * 1.05 + 0.5;
+      // 暗部提亮：越暗的地方提得越多（最暗處約 +25%），亮部不變
+      float l2 = dot(max(c, 0.0), vec3(0.2126, 0.7152, 0.0722));
+      float darkW = 1.0 - smoothstep(0.2, 0.72, l2);
+      c = c * (1.0 + uLift * darkW) + 0.012 * uLift * darkW;
       // 輕微暗角
       vec2 d = vUv - 0.5;
       d.x *= uResolution.x / max(1.0, uResolution.y);
@@ -391,9 +401,12 @@ const GradeShader = {
 const GodRaysShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
-    uSun: { value: new THREE.Vector2(0.5, 1.2) },
-    uAspect: { value: 1.6 },
-    uStrength: { value: 0.075 },
+    uInvProj: { value: new THREE.Matrix4() },
+    uCamWorld: { value: new THREE.Matrix4() },
+    uCamPos: { value: new THREE.Vector3() },
+    uSunDir: { value: new THREE.Vector3(1, 0, 0) },
+    uTarget: { value: new THREE.Vector3() },
+    uStrength: { value: 0.9 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -401,22 +414,60 @@ const GodRaysShader = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform vec2 uSun;
-    uniform float uAspect;
+    uniform mat4 uInvProj;
+    uniform mat4 uCamWorld;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uTarget;
     uniform float uStrength;
     varying vec2 vUv;
+    const float SHAFT_LEN = 10.0;   // 光柱從反光處往太陽方向延伸的長度（公尺）
+    const float HALF_W = 2.2;      // 水平半寬
+    const float HALF_H = 1.8;      // 垂直半高
+    float density(vec3 p, vec3 e1, vec3 e2) {
+      vec3 v = p - uTarget;
+      float along = dot(v, uSunDir);              // 往太陽方向為正
+      float u = dot(v, e1);                        // 水平橫向
+      float w = dot(v, e2);                        // 垂直橫向
+      float shape = (1.0 - smoothstep(HALF_W * 0.5, HALF_W, abs(u)))
+                  * (1.0 - smoothstep(HALF_H * 0.4, HALF_H, abs(w)));
+      // 3～4 道寬光束，間距不規則
+      // 光束依高度分層（帶一點橫向錯位），從任何角度看都是一道道斜射的光
+      float k = w * 6.0 + u * 1.2;
+      float beams = 0.5 + 0.5 * sin(k + 0.9 + 0.8 * sin(k * 0.37 + 0.4));
+      beams = pow(max(beams, 0.0), 3.0) * (0.65 + 0.35 * sin(w * 17.0 - u * 2.7 + 2.3));
+      // 靠近反光處最亮，往太陽方向漸淡；過了反光處很快消失
+      float fade = smoothstep(-0.6, 0.4, along) * (1.0 - smoothstep(SHAFT_LEN * 0.35, SHAFT_LEN, along));
+      return shape * beams * fade;
+    }
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
-      vec2 d = vUv - uSun;
-      d.x *= uAspect;
-      float r = length(d);
-      float a = atan(d.y, d.x);
-      // 少數幾道寬光束（數量約初版 1/3、寬度約 2 倍），用低頻正弦讓間距不規則
-      float beams = 0.5 + 0.5 * sin(a * 7.7 + 1.7 + 0.6 * sin(a * 3.0 + 0.4));
-      beams = pow(max(beams, 0.0), 5.0) * (0.6 + 0.4 * sin(a * 13.7 + 2.3));
-      float fade = exp(-r * 1.35);
-      float glow = exp(-r * 2.4) * 0.35;
-      float amount = (beams * fade + glow) * uStrength;
+      // 由畫面座標還原世界空間的視線
+      vec4 vp = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+      vec3 rd = normalize((uCamWorld * vec4(vp.xyz / vp.w, 0.0)).xyz);
+      vec3 e1 = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
+      vec3 e2 = cross(e1, uSunDir);
+      // 視線與包住光柱的球體相交，只在交集段取樣
+      vec3 c = uTarget + uSunDir * (SHAFT_LEN * 0.5);
+      float R = SHAFT_LEN * 0.5 + HALF_W;
+      vec3 oc = uCamPos - c;
+      float bq = dot(oc, rd);
+      float h = bq * bq - (dot(oc, oc) - R * R);
+      float amount = 0.0;
+      if (h > 0.0) {
+        float sq = sqrt(h);
+        float t0 = max(-bq - sq, 0.0);
+        float t1 = -bq + sq;
+        if (t1 > t0) {
+          const int N = 24;
+          float dt = (t1 - t0) / float(N);
+          float acc = 0.0;
+          for (int i = 0; i < N; i++) {
+            acc += density(uCamPos + rd * (t0 + (float(i) + 0.5) * dt), e1, e2) * dt;
+          }
+          amount = acc / (2.0 * HALF_W) * uStrength;
+        }
+      }
       gl_FragColor = vec4(base.rgb + amount * vec3(1.0, 0.82, 0.6), base.a);
     }
   `,
@@ -468,8 +519,9 @@ export function createSkinBPipeline(opts: {
 
   const rays = new ShaderPass(GodRaysShader);
   composer.addPass(rays);
-  const sunDir = bearingToVector(SKIN_B_VISUAL_SUN.bearing, SKIN_B_VISUAL_SUN.elevation);
-  const sunPt = new THREE.Vector3();
+  // 丁達爾光柱固定在模型的世界座標上（不隨視角移動）
+  rays.uniforms.uSunDir.value.copy(bearingToVector(SKIN_B_VISUAL_SUN.bearing, SKIN_B_VISUAL_SUN.elevation));
+  rays.uniforms.uTarget.value.set(...SKIN_B_RAY_TARGET);
 
   composer.addPass(new OutputPass());
 
@@ -481,11 +533,9 @@ export function createSkinBPipeline(opts: {
   return {
     render(elapsedSec) {
       grade.uniforms.uTime.value = elapsedSec;
-      // 太陽在畫面上的位置（可在畫面外）；太陽在鏡頭後方時不畫光束
-      sunPt.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
-      rays.enabled = sunPt.z < 1;
-      rays.uniforms.uSun.value.set(sunPt.x * 0.5 + 0.5, sunPt.y * 0.5 + 0.5);
-      rays.uniforms.uAspect.value = size.x / Math.max(1, size.y);
+      rays.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+      rays.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+      rays.uniforms.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       composer.render();
     },
     setSize(w, h) {
