@@ -1170,13 +1170,23 @@ function buildPebble() {
  * - 「近岸」（靠店面、鏡頭這一側）只放鵝卵石和零星的矮叢甜根子草，叢與叢之間留很長的空隙；
  * - 每一側都是「一段成叢、一段空著」交錯，不連成一整排。
  */
+/**
+ * 河岸成叢的疏密（長度單位：公尺）：run＝一叢沿河長度、gap＝叢與叢的空隙、perMeter＝每公尺株數、
+ * depth＝離水邊最遠幾公尺、reedShare＝蘆葦比例（其餘為甜根子草）、scale＝大小倍率。
+ * 目標：預設與常用視角下約 60% 的河道水面仍可看見。
+ */
+const RIVERSIDE_CLUMPS = {
+  far: { run: [4, 8], gap: [1, 2], perMeter: 4, depth: 1.6, reedShare: 0.5, scale: [0.9, 1.25] },
+  near: { run: [3, 6], gap: [1, 2], perMeter: 5.5, depth: 1.0, reedShare: 0.5, scale: [0.9, 1.25] },
+};
+
 function buildRiverside(isMobile: boolean, path: RiverPath) {
   const rand = mulberry32(4242);
   const group = new THREE.Group();
   group.name = 'riverside';
   const disposables: { dispose: () => void }[] = [];
   const near = path.samples.filter((sm) => sm.p.distanceTo(SITE_CENTER) < 115);
-  const density = isMobile ? 0.6 : 1;
+  const density = 1;
 
   type P = { x: number; z: number; s: number; yaw: number; tint: number };
   const sacc: P[][] = [[], []];
@@ -1197,22 +1207,25 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
   const step = near.length > 1 ? near[1].s - near[0].s : 0.8;
 
   for (const inner of [false, true]) {
-    // 一段成叢、一段空著：遠岸叢長 3–7 m、空隙 2–6 m；近岸叢長 1–2.5 m、空隙 10–22 m
+    // 一段成叢、一段空著（兩岸都有）；參數見 RIVERSIDE_CLUMPS
+    const cfg = inner ? RIVERSIDE_CLUMPS.near : RIVERSIDE_CLUMPS.far;
     let i = Math.floor(rand() * 6);
     while (i < near.length) {
-      const run = inner ? 1 + rand() * 1.5 : 3 + rand() * 4;
-      const gap = inner ? 10 + rand() * 12 : 2 + rand() * 4;
-      const runEnd = i + Math.round(run / step);
-      const spacing = (inner ? 1.1 : 0.75) / density;
-      for (let s = i; s < Math.min(runEnd, near.length); s += Math.max(1, Math.round(spacing / step))) {
-        const off = 0.25 + rand() * (inner ? 0.6 : 1.4);
+      const run = cfg.run[0] + rand() * (cfg.run[1] - cfg.run[0]);
+      const gap = cfg.gap[0] + rand() * (cfg.gap[1] - cfg.gap[0]);
+      const n0 = Math.round(run / step);
+      const count = Math.max(1, Math.round(run * cfg.perMeter * density));
+      for (let k = 0; k < count; k++) {
+        const s = i + Math.floor(rand() * Math.max(1, n0));
+        if (s >= near.length) continue;
+        const off = 0.15 + rand() * cfg.depth;
         const p = at(s, inner, off);
-        const tall = !inner && rand() < 0.55;
-        const scale = inner ? 0.55 + rand() * 0.25 : 0.8 + rand() * 0.35;
+        const tall = rand() < cfg.reedShare;
+        const scale = cfg.scale[0] + rand() * (cfg.scale[1] - cfg.scale[0]);
         const item = { x: p.x, z: p.z, s: scale, yaw: rand() * Math.PI * 2, tint: rand() };
         (tall ? reed : sacc)[rand() < 0.5 ? 0 : 1].push(item);
       }
-      i = runEnd + Math.round(gap / step);
+      i += n0 + Math.round(gap / step);
     }
   }
 
@@ -1255,10 +1268,10 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
     disposables.push({ dispose: () => im.dispose() });
   };
   const plantTint = (t: P) => c.setScalar(0.9 + t.tint * 0.2);
-  addInstanced(buildSaccharum(11), plantMat, sacc[0], 'riverside-saccharum-a', !isMobile, plantTint);
-  addInstanced(buildSaccharum(23), plantMat, sacc[1], 'riverside-saccharum-b', !isMobile, plantTint);
-  addInstanced(buildReed(31), plantMat, reed[0], 'riverside-reed-a', !isMobile, plantTint);
-  addInstanced(buildReed(47), plantMat, reed[1], 'riverside-reed-b', !isMobile, plantTint);
+  addInstanced(buildSaccharum(11), plantMat, sacc[0], 'riverside-saccharum-a', false, plantTint);
+  addInstanced(buildSaccharum(23), plantMat, sacc[1], 'riverside-saccharum-b', false, plantTint);
+  addInstanced(buildReed(31), plantMat, reed[0], 'riverside-reed-a', false, plantTint);
+  addInstanced(buildReed(47), plantMat, reed[1], 'riverside-reed-b', false, plantTint);
   // 鵝卵石：灰、米灰、淺褐灰
   const STONES = [0x8e8a82, 0xa39d92, 0x7d7a74, 0x9a8e7e, 0xb3aca0];
   addInstanced(buildPebble(), stoneMat, pebbles, 'riverside-pebbles', false, (t) =>
