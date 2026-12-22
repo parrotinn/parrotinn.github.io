@@ -440,7 +440,7 @@ function createParrotMesh(
 /** 鳥籠鋼線共用材質（所有籠子同一個，合併網格時可以併成一批） */
 let cageBarMaterial: THREE.MeshStandardMaterial | null = null;
 function getCageBarMaterial() {
-  if (!cageBarMaterial) cageBarMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f2f4, roughness: 0.16, metalness: 1.0 }); // 鋼線很細，反光要更集中才看得到
+  if (!cageBarMaterial) cageBarMaterial = new THREE.MeshStandardMaterial({ color: 0xdadee2, roughness: 0.42, metalness: 0.9 });
   return cageBarMaterial;
 }
 
@@ -569,21 +569,19 @@ function createSteelCage(
   }
 
   // 籠身鋼線：全部改成圓柱體（每面 10 根縱向鋼線、頂面 10 根），粗細為原本貼圖線條的 0.6 倍（直徑約 5.8 mm）
-  void wireMat;
   const barMat = getCageBarMaterial();
   const BAR_R = 0.0029;
   const BARS = 10;
   const bodyBottom = trayBaseY + trayRimH;
   const bodyH = topY - bodyBottom;
-  // 鋼線是圓柱，但法線採用所在那一面的朝向，
-  // 陽光照到時整面鋼線會一起亮，保留原本大片的反光效果
+  // 側面鋼線：一般圓柱（法線維持圓柱本身）
   const faceBarGeo = (len: number, face: THREE.Vector3, horizontal: boolean) => {
     const geo = new THREE.CylinderGeometry(BAR_R, BAR_R, len, 6, 1, true);
     if (horizontal) geo.rotateX(Math.PI / 2);
     const nrm = geo.attributes.normal;
     const v = new THREE.Vector3();
     for (let i = 0; i < nrm.count; i++) {
-      v.fromBufferAttribute(nrm, i).multiplyScalar(0.0).addScaledVector(face, 1.0).normalize();
+      v.fromBufferAttribute(nrm, i).multiplyScalar(1.0).addScaledVector(face, 0.0).normalize();
       nrm.setXYZ(i, v.x, v.y, v.z);
     }
     return geo;
@@ -607,12 +605,11 @@ function createSteelCage(
       g.add(bar);
     });
   }
-  const geoTop = faceBarGeo(innerD, new THREE.Vector3(0, 1, 0), true);
-  for (let k = 1; k <= BARS; k++) {
-    const bar = new THREE.Mesh(geoTop, barMat);
-    bar.position.set(-innerW / 2 + (k / (BARS + 1)) * innerW, topY, 0);
-    g.add(bar);
-  }
+  // 頂面：恢復上一版的扁平鋼線（平面＋縱向鋼線貼圖），反光較柔和
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerD), wireMat);
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = topY;
+  g.add(top);
 
   // Wooden perch inside (lowered 15cm from previous height)
   const perchY = Math.max(0.08, (h + 0.1) * 0.56 - 0.15);
