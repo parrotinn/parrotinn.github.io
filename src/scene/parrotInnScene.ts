@@ -2843,7 +2843,7 @@ export function buildParrotInnScene(
       ctx.drawImage(img, (screenCanvas.width - w) / 2, (screenCanvas.height - h) / 2, w, h);
       screenTex.needsUpdate = true;
     };
-    img.src = '/assets/photos/text_advantages.png';
+    img.src = import.meta.env.BASE_URL + 'assets/photos/text_advantages.png';
   }
 
   // 螢幕正下方的黑色收納盒，同時當作螢幕底座（螢幕直接放在盒子上）
@@ -3059,7 +3059,7 @@ export function buildParrotInnScene(
   // Load real official logo PNG asynchronously onto the suspended signboard
   const texLoader = new THREE.TextureLoader();
   texLoader.load(
-    '/assets/parrot-inn/logo_parrot_inn.png',
+    import.meta.env.BASE_URL + 'assets/parrot-inn/logo_parrot_inn.png',
     (logoTex) => {
       logoTex.colorSpace = THREE.SRGBColorSpace;
       logoTex.anisotropy = Math.min(8, maxAniso);

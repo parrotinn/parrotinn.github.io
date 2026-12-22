@@ -823,7 +823,7 @@ export function SceneViewport({
       <div className="relative flex h-full w-full items-center justify-center bg-[#EFE8DA] p-6">
         <div className="max-w-lg text-center">
           <img
-            src="/assets/parrot-inn/floorplan_exact.png"
+            src={import.meta.env.BASE_URL + "assets/parrot-inn/floorplan_exact.png"}
             alt="鸚鵡客棧單層樓平面圖"
             className="mx-auto mb-4 max-h-64 rounded-lg border border-[#28221B]/15 object-contain bg-white p-2"
             referrerPolicy="no-referrer"

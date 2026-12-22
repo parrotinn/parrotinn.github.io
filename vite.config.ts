@@ -4,8 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
+    // GitHub Pages 網址在 /parrot-inn-test3/ 底下，打包時要加上這個前綴
+    base: command === 'build' ? '/parrot-inn-test3/' : '/',
     plugins: [
       react(),
       tailwindcss(),

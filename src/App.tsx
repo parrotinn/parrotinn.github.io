@@ -112,7 +112,7 @@ export default function App() {
           className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[#B84A2A] hover:bg-white"
         >
           <img
-            src="/assets/optimized/logo_160.png"
+            src={import.meta.env.BASE_URL + "assets/optimized/logo_160.png"}
             width={40}
             height={40}
             decoding="async"

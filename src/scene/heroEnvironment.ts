@@ -558,7 +558,7 @@ function buildGround(isMobile: boolean) {
 // ---------- 植栽與河流 ----------
 
 /** Blender 產生（blender/build_scenery.py）：圓形樹冠闊葉樹、遠景樹、椰子樹、灌木、蘆葦 */
-const SCENERY_MODEL_URL = '/models/scenery-v001.glb';
+const SCENERY_MODEL_URL = import.meta.env.BASE_URL + 'models/scenery-v001.glb';
 type VegKind = 'TreeA' | 'TreeB' | 'TreeFar' | 'Palm' | 'ShrubA' | 'ShrubB' | 'Reeds' | 'Grass';
 
 /**
