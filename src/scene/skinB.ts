@@ -445,6 +445,9 @@ const ModelHazeShader = {
     uBoxMin: { value: new THREE.Vector3(-17, -0.5, -15) },
     uBoxMax: { value: new THREE.Vector3(18, 3.5, 19) },
     uStrength: { value: 0.035 }, // 朦朧感再減半
+    // 遠景（天空、遠山、城市：深度 = 1）改用 A 版曝光 0.97，大樓顏色跟 A 版一樣清楚
+    tDepth: { value: null as THREE.Texture | null },
+    uBackdropScale: { value: 0.97 / SKIN_B_EXPOSURE },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -458,10 +461,14 @@ const ModelHazeShader = {
     uniform vec3 uBoxMin;
     uniform vec3 uBoxMax;
     uniform float uStrength;
+    uniform sampler2D tDepth;
+    uniform float uBackdropScale;
     varying vec2 vUv;
     const float FEATHER = 2.5; // 朦朧與正常畫面的過渡距離（公尺）
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
+      float isFar = step(0.99999, texture2D(tDepth, vUv).r);
+      base.rgb *= mix(1.0, uBackdropScale, isFar);
       vec4 vp = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
       vec3 rd = normalize((uCamWorld * vec4(vp.xyz / vp.w, 0.0)).xyz);
       // 外擴 FEATHER 公尺的柔邊範圍，在範圍內取樣，密度從模型邊界往外慢慢淡出
@@ -487,33 +494,6 @@ const ModelHazeShader = {
       }
       float amount = uStrength * (1.0 - exp(-acc / 3.0));
       gl_FragColor = vec4(base.rgb + amount * vec3(1.0, 0.82, 0.6), base.a);
-    }
-  `,
-};
-
-/**
- * 遠景曝光：天空、遠山、城市等遠景（深度 = 1 的像素）改用 A 版曝光 0.97，
- * 讓大樓顏色跟 A 版一樣清楚；模型與地面維持 B 版曝光。
- */
-const BackdropExposureShader = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    tDepth: { value: null as THREE.Texture | null },
-    uScale: { value: 1 },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform sampler2D tDepth;
-    uniform float uScale;
-    varying vec2 vUv;
-    void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
-      float far = step(0.99999, texture2D(tDepth, vUv).r);
-      gl_FragColor = vec4(c.rgb * mix(1.0, uScale, far), c.a);
     }
   `,
 };
@@ -566,10 +546,6 @@ export function createSkinBPipeline(opts: {
   const haze = new ShaderPass(ModelHazeShader);
   composer.addPass(haze);
 
-  const backdropExposure = new ShaderPass(BackdropExposureShader);
-  backdropExposure.uniforms.uScale.value = 0.97 / SKIN_B_EXPOSURE;
-  composer.addPass(backdropExposure);
-
   composer.addPass(new OutputPass());
 
   const grade = new ShaderPass(GradeShader);
@@ -584,8 +560,8 @@ export function createSkinBPipeline(opts: {
       haze.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
       haze.uniforms.uCamWorld.value.copy(camera.matrixWorld);
       haze.uniforms.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
-      // RenderPass 畫進當下的 readBuffer，用它的深度判斷遠景
-      backdropExposure.uniforms.tDepth.value = composer.readBuffer.depthTexture;
+      // RenderPass 畫進當下的 readBuffer；朦朧 pass 讀它（寫到另一個 buffer），用它的深度判斷遠景，不會形成讀寫循環
+      haze.uniforms.tDepth.value = composer.readBuffer.depthTexture;
       composer.render();
     },
     setSize(w, h) {
