@@ -272,8 +272,8 @@ const RULES: Record<number, MatRule> = {
   0x35393e: { color: 0x34342f },
   // 汽車大燈 → 稍深的黃色
   0xfff8dc: { color: 0xffe08a, emissive: 0xffbf3a },
-  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：偏墨綠，明度維持上一版（畫面亮度約 186），霧面
-  0x456b5b: { color: 0x58c2a6, roughness: 0.7 },
+  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：淺墨綠：畫面上約 #6E8276（松針灰調、明度約 51%），霧面
+  0x456b5b: { color: 0x4a6a6c, roughness: 0.7 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
