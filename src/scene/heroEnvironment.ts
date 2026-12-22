@@ -1081,21 +1081,22 @@ function culm(base: THREE.Vector3, top: THREE.Vector3, r: number) {
  * 甜根子草（Saccharum spontaneum）：一叢細長葉 1.1–1.5 m，
  * 幾支直立花莖 1.8–2.3 m，頂端是蓬鬆的銀白色絲狀花穗（往四周散開、略下垂）。
  */
-function buildSaccharum(seed: number) {
+function buildSaccharum(seed: number, fan = false) {
   const rnd = mulberry32(seed);
   const parts: THREE.BufferGeometry[] = [];
   const o = new THREE.Vector3();
   for (let i = 0; i < 16; i++) {
     const yaw = rnd() * Math.PI * 2;
-    const b = o.clone().set(Math.cos(yaw) * 0.08 * rnd(), 0, Math.sin(yaw) * 0.08 * rnd());
-    parts.push(ribbon(b, 1.0 + rnd() * 0.5, 0.035, yaw, 0.35 + rnd() * 0.4, 0.15 + rnd() * 0.2, rnd() < 0.25 ? RS_LEAF_DRY : RS_LEAF));
+    const b = fan ? o.clone() : o.clone().set(Math.cos(yaw) * 0.08 * rnd(), 0, Math.sin(yaw) * 0.08 * rnd());
+    parts.push(ribbon(b, 1.0 + rnd() * 0.5, 0.035, yaw, (fan ? 0.6 : 0.35) + rnd() * 0.4, 0.15 + rnd() * 0.2, rnd() < 0.25 ? RS_LEAF_DRY : RS_LEAF));
   }
-  const stems = 5 + Math.floor(rnd() * 3);
+  const stems = fan ? 7 + Math.floor(rnd() * 3) : 5 + Math.floor(rnd() * 3);
   for (let i = 0; i < stems; i++) {
-    const yaw = rnd() * Math.PI * 2;
-    const tilt = 0.06 + rnd() * 0.12;
-    const h = 1.8 + rnd() * 0.5;
-    const b = new THREE.Vector3(Math.cos(yaw) * 0.05, 0, Math.sin(yaw) * 0.05);
+    // fan：所有花莖從同一個生長點往四周散射（平均分配方位，傾斜較大）
+    const yaw = fan ? ((i + rnd() * 0.6) / stems) * Math.PI * 2 : rnd() * Math.PI * 2;
+    const tilt = fan ? 0.22 + rnd() * 0.3 : 0.06 + rnd() * 0.12;
+    const h = (fan ? 1.6 : 1.8) + rnd() * 0.5;
+    const b = fan ? new THREE.Vector3() : new THREE.Vector3(Math.cos(yaw) * 0.05, 0, Math.sin(yaw) * 0.05);
     const top = new THREE.Vector3(Math.cos(yaw) * h * tilt, h, Math.sin(yaw) * h * tilt);
     parts.push(culm(b, top, 0.009));
     // 花穗：從莖頂往上、往外散開的一束絲
@@ -1115,17 +1116,19 @@ function buildSaccharum(seed: number) {
  * 蘆葦（Phragmites）：較高的直立莖 2.2–2.9 m，莖節上斜伸出長葉，
  * 頂端是往同一側下垂的褐紫色羽狀花穗。
  */
-function buildReed(seed: number) {
+function buildReed(seed: number, fan = false) {
   const rnd = mulberry32(seed);
   const parts: THREE.BufferGeometry[] = [];
   const windYaw = rnd() * Math.PI * 2; // 花穗與葉片整體往同一側倒
   const stems = 6 + Math.floor(rnd() * 3);
   for (let i = 0; i < stems; i++) {
-    const yaw = rnd() * Math.PI * 2;
-    const tilt = 0.04 + rnd() * 0.08;
-    const h = 2.2 + rnd() * 0.7;
-    const b = new THREE.Vector3(Math.cos(yaw) * 0.12 * rnd(), 0, Math.sin(yaw) * 0.12 * rnd());
-    const top = b.clone().add(new THREE.Vector3(Math.cos(windYaw) * h * tilt, h, Math.sin(windYaw) * h * tilt));
+    const yaw = fan ? ((i + rnd() * 0.6) / stems) * Math.PI * 2 : rnd() * Math.PI * 2;
+    const tilt = fan ? 0.2 + rnd() * 0.28 : 0.04 + rnd() * 0.08;
+    const h = (fan ? 2.0 : 2.2) + rnd() * 0.7;
+    // fan：所有莖從同一個生長點往四周散射；一般：莖分散在叢基部、整體往風向倒
+    const b = fan ? new THREE.Vector3() : new THREE.Vector3(Math.cos(yaw) * 0.12 * rnd(), 0, Math.sin(yaw) * 0.12 * rnd());
+    const lean = fan ? yaw : windYaw;
+    const top = b.clone().add(new THREE.Vector3(Math.cos(lean) * h * tilt, h, Math.sin(lean) * h * tilt));
     parts.push(culm(b, top, 0.012));
     // 莖節上的葉片（互生，斜上再下垂）
     const nodes = 5;
@@ -1138,7 +1141,7 @@ function buildReed(seed: number) {
     // 花穗：往風向一側下垂的羽狀穗
     const plumeLen = 0.4 + rnd() * 0.12;
     for (let k = 0; k < 6; k++) {
-      const py = windYaw + (rnd() - 0.5) * 1.1;
+      const py = lean + (rnd() - 0.5) * 1.1;
       const start = top.clone().addScaledVector(_up, -0.05 * k);
       parts.push(ribbon(start, plumeLen, 0.075, py, 0.5 + rnd() * 0.3, 0.35 + rnd() * 0.2, RS_REED_PLUME, 4));
     }
@@ -1171,14 +1174,14 @@ function buildPebble() {
  * - 每一側都是「一段成叢、一段空著」交錯，不連成一整排。
  */
 /**
- * 河岸成叢的疏密（長度單位：公尺）：run＝一叢沿河長度、gap＝叢與叢的空隙、perMeter＝每公尺株數、
- * depth＝離水邊最遠幾公尺、reedShare＝蘆葦比例（其餘為甜根子草）、scale＝大小倍率。
+ * 河岸成叢的疏密（長度單位：公尺，[最小, 最大] 之間隨機）：run＝一叢沿河長度、gap＝叢與叢的空隙、
+ * perMeter＝每公尺平均株數、back＝這一叢離水邊的距離、clumpScale＝這一叢的大小倍率、reedShare＝蘆葦平均比例。
  * 目標：預設與常用視角下約 60% 的河道水面仍可看見。
  */
 const RIVERSIDE_CLUMPS = {
-  far: { run: [4, 8], gap: [1, 2], perMeter: 4, depth: 1.6, reedShare: 0.5, scale: [0.9, 1.25] },
-  near: { run: [3, 6], gap: [1, 2], perMeter: 5.5, depth: 1.0, reedShare: 0.5, scale: [0.9, 1.25] },
-};
+  far: { run: [1.5, 11], gap: [0.5, 7], perMeter: 6, back: [0.2, 3], clumpScale: [0.65, 1.35], reedShare: 0.5 },
+  near: { run: [1.2, 8], gap: [0.5, 5], perMeter: 10, back: [0.15, 2], clumpScale: [0.65, 1.3], reedShare: 0.5 },
+} as const;
 
 function buildRiverside(isMobile: boolean, path: RiverPath) {
   const rand = mulberry32(4242);
@@ -1189,8 +1192,8 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
   const density = 1;
 
   type P = { x: number; z: number; s: number; yaw: number; tint: number };
-  const sacc: P[][] = [[], []];
-  const reed: P[][] = [[], []];
+  const sacc: P[][] = [[], [], []];
+  const reed: P[][] = [[], [], []];
   const pebbles: P[] = [];
 
   /** 取得沿河長 s 處、某一側、離水邊 off 公尺的位置 */
@@ -1207,25 +1210,35 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
   const step = near.length > 1 ? near[1].s - near[0].s : 0.8;
 
   for (const inner of [false, true]) {
-    // 一段成叢、一段空著（兩岸都有）；參數見 RIVERSIDE_CLUMPS
+    // 不規則成叢（兩岸都有）：每一叢的長度、空隙、離水距離、大小、疏密各自隨機；
+    // 叢的中段較密、兩端漸疏，邊緣不會切齊。參數見 RIVERSIDE_CLUMPS
     const cfg = inner ? RIVERSIDE_CLUMPS.near : RIVERSIDE_CLUMPS.far;
+    const lerp = (r: readonly number[], t: number) => r[0] + t * (r[1] - r[0]);
     let i = Math.floor(rand() * 6);
     while (i < near.length) {
-      const run = cfg.run[0] + rand() * (cfg.run[1] - cfg.run[0]);
-      const gap = cfg.gap[0] + rand() * (cfg.gap[1] - cfg.gap[0]);
-      const n0 = Math.round(run / step);
-      const count = Math.max(1, Math.round(run * cfg.perMeter * density));
+      const run = lerp(cfg.run, rand() ** 1.6); // 偏短的叢多、偶爾一長段
+      const gap = lerp(cfg.gap, rand() ** 1.8); // 多數小空隙、偶爾大空檔
+      const back = lerp(cfg.back, rand() ** 1.4); // 這一叢離水邊多遠
+      const clumpScale = lerp(cfg.clumpScale, rand());
+      const n0 = Math.max(1, Math.round(run / step));
+      const count = Math.max(1, Math.round(run * cfg.perMeter * lerp([0.55, 1.45], rand()) * density));
+      const reedShare = cfg.reedShare + (rand() - 0.5) * 0.6; // 有的叢幾乎全是蘆葦、有的幾乎全是甜根子草
       for (let k = 0; k < count; k++) {
-        const s = i + Math.floor(rand() * Math.max(1, n0));
+        const u = (rand() + rand()) / 2; // 三角分布：中段密、兩端疏
+        const s = i + Math.floor(u * n0);
         if (s >= near.length) continue;
-        const off = 0.15 + rand() * cfg.depth;
+        const spread = (rand() - 0.5) * (0.6 + 0.8 * (1 - Math.abs(u - 0.5) * 2)); // 中段較寬
+        const off = Math.max(0.1, back + spread);
         const p = at(s, inner, off);
-        const tall = rand() < cfg.reedShare;
-        const scale = cfg.scale[0] + rand() * (cfg.scale[1] - cfg.scale[0]);
+        const tall = rand() < reedShare;
+        const edge = 1 - Math.abs(u - 0.5) * 0.7; // 兩端略矮
+        const scale = clumpScale * edge * lerp([0.8, 1.15], rand());
         const item = { x: p.x, z: p.z, s: scale, yaw: rand() * Math.PI * 2, tint: rand() };
-        (tall ? reed : sacc)[rand() < 0.5 ? 0 : 1].push(item);
+        // 40% 從同一點散射生長（第 2 組），其餘分兩種一般叢型
+        const r = rand();
+        (tall ? reed : sacc)[r < 0.4 ? 2 : r < 0.7 ? 0 : 1].push(item);
       }
-      i += n0 + Math.round(gap / step);
+      i += n0 + Math.max(1, Math.round(gap / step));
     }
   }
 
@@ -1272,6 +1285,8 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
   addInstanced(buildSaccharum(23), plantMat, sacc[1], 'riverside-saccharum-b', false, plantTint);
   addInstanced(buildReed(31), plantMat, reed[0], 'riverside-reed-a', false, plantTint);
   addInstanced(buildReed(47), plantMat, reed[1], 'riverside-reed-b', false, plantTint);
+  addInstanced(buildSaccharum(59, true), plantMat, sacc[2], 'riverside-saccharum-fan', false, plantTint);
+  addInstanced(buildReed(67, true), plantMat, reed[2], 'riverside-reed-fan', false, plantTint);
   // 鵝卵石：灰、米灰、淺褐灰
   const STONES = [0x8e8a82, 0xa39d92, 0x7d7a74, 0x9a8e7e, 0xb3aca0];
   addInstanced(buildPebble(), stoneMat, pebbles, 'riverside-pebbles', false, (t) =>
