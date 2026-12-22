@@ -25,6 +25,12 @@ export function setHeroSunBearing(deg: number) {
   activeSunBearing = deg;
 }
 
+/** 城市天際線的霧化程度（1＝PRD A 原樣；0.5＝霧化減半） */
+let cityHaze = 1;
+export function setHeroCityHaze(amount: number) {
+  cityHaze = amount;
+}
+
 /** 城市天際線順時針轉動角度（度） */
 const CITY_ROTATE_DEG = 10;
 
@@ -330,14 +336,19 @@ function buildLayers(isMobile: boolean) {
         }
       }
       towers.sort((a, b) => b.h - a.h);
-      for (const t of towers) tower(t.b, t.w, t.h, mix([138, 150, 166], [198, 188, 180], sunWeight(t.b, 50)), 0.8);
+      // 霧化減少時：剪影更不透明、顏色往較深的本色靠
+      const clear = 1 - cityHaze;
+      const op = (a: number) => 1 - (1 - a) * cityHaze;
+      const deepen = (c: number[]) => mix(c, [c[0] * 0.78, c[1] * 0.8, c[2] * 0.84], clear);
+      for (const t of towers)
+        tower(t.b, t.w, t.h, deepen(mix([138, 150, 166], [198, 188, 180], sunWeight(t.b, 50))), op(0.8));
       // 特別高的尖塔（預設視角左側）
-      const sp = [126, 139, 157];
-      tower(-14, 6, 78, sp, 0.85);
-      tower(-14, 4, 90, sp, 0.85);
-      tower(-14, 2.4, 100, sp, 0.82);
+      const sp = deepen([126, 139, 157]);
+      tower(-14, 6, 78, sp, op(0.85));
+      tower(-14, 4, 90, sp, op(0.85));
+      tower(-14, 2.4, 100, sp, op(0.82));
       const x = xOf(-14);
-      ctx.fillStyle = rgba(sp, 0.78);
+      ctx.fillStyle = rgba(sp, op(0.78));
       ctx.beginPath();
       ctx.moveTo(x - 2, yOf(100));
       ctx.lineTo(x, yOf(128));
@@ -347,7 +358,7 @@ function buildLayers(isMobile: boolean) {
       ctx.globalCompositeOperation = 'source-atop';
       const g = ctx.createLinearGradient(0, yOf(60), 0, yOf(0));
       g.addColorStop(0, 'rgba(228,216,198,0)');
-      g.addColorStop(1, 'rgba(228,216,198,0.8)');
+      g.addColorStop(1, `rgba(228,216,198,${0.8 * cityHaze})`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'source-over';

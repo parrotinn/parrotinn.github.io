@@ -10,6 +10,7 @@ import {
   HAZE_COLOR,
   HAZE_FAR,
   HAZE_NEAR,
+  setHeroCityHaze,
   setHeroSunBearing,
   SUN_BEARING_DEG,
 } from '../scene/heroEnvironment';
@@ -23,8 +24,9 @@ import {
   SKIN_B_HAZE,
   SKIN_B_SKY_GROUND,
   SKIN_B_SKY_STOPS,
-  SKIN_B_SUN_BEARING_DEG,
+  SKIN_B_CITY_HAZE,
   SKIN_B_SUN_GLOW,
+  SKIN_B_VISUAL_SUN,
   type SkinBPipeline,
 } from '../scene/skinB';
 import { VISUAL_SKIN } from '../visualSkin';
@@ -142,7 +144,8 @@ export function SceneViewport({
     // 建築主視覺背景：黃金時刻天空＋桃園遠山＋城市剪影＋草丘＋前景樹影（太陽在東北東、畫面外）
     // 模型直接放在分層 3D 場景的地面上：平移／旋轉時地面、樹、車道與遠景依距離一起移動
     const skinB = VISUAL_SKIN === 'b';
-    setHeroSunBearing(skinB ? SKIN_B_SUN_BEARING_DEG : SUN_BEARING_DEG);
+    setHeroSunBearing(skinB ? SKIN_B_VISUAL_SUN.bearing : SUN_BEARING_DEG);
+    setHeroCityHaze(skinB ? SKIN_B_CITY_HAZE : 1);
     const backdrop = createHeroEnvironment(
       isMobileDevice,
       OVERVIEW_CAMERA,
