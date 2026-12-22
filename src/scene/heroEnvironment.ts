@@ -96,7 +96,26 @@ function grade(ctx: CanvasRenderingContext2D, W: number, H: number, amount = 0.2
 const SKY_TOP_DEG = 60;
 const SKY_SPAN_DEG = 70; // +60° .. -10°
 
-function paintSky(W: number, H: number) {
+/** 天空配色（PRD B 視覺皮膚可替換；預設＝PRD A 原色） */
+export interface SkyPalette {
+  stops: [number, string][];
+  ground: string;
+  sunGlow: [string, string, string];
+}
+const PRD_A_SKY: SkyPalette = {
+  stops: [
+    [0, '#4a6585'],
+    [0.45, '#6f829b'],
+    [0.68, '#a3a3ae'],
+    [0.82, '#c7b8b4'],
+    [0.93, '#e4d2b4'],
+    [1, '#eecfa0'],
+  ],
+  ground: '#e3d3b6',
+  sunGlow: ['rgba(255,226,190,0)', 'rgba(255,214,165,', 'rgba(255,205,150,'],
+};
+
+function paintSky(W: number, H: number, palette: SkyPalette = PRD_A_SKY) {
   const { canvas, ctx } = newCanvas(W, H);
   const horizon = H * (SKY_TOP_DEG / SKY_SPAN_DEG);
   const pxPerDeg = W / 360;
@@ -104,15 +123,10 @@ function paintSky(W: number, H: number) {
 
   // 頂部鋼藍 → 藍灰 → 粉灰 → 奶油黃 → 地平線蜜桃金
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-  sky.addColorStop(0, '#4a6585');
-  sky.addColorStop(0.45, '#6f829b');
-  sky.addColorStop(0.68, '#a3a3ae');
-  sky.addColorStop(0.82, '#c7b8b4');
-  sky.addColorStop(0.93, '#e4d2b4');
-  sky.addColorStop(1, '#eecfa0');
+  for (const [at, col] of palette.stops) sky.addColorStop(at, col);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, horizon);
-  ctx.fillStyle = '#e3d3b6';
+  ctx.fillStyle = palette.ground;
   ctx.fillRect(0, horizon, W, H - horizon);
 
   // 太陽光暈（太陽在畫面外，只留暖光）
@@ -122,9 +136,9 @@ function paintSky(W: number, H: number) {
     const wide = sunWeight(b, 120);
     if (wide < 0.01) continue;
     const g = ctx.createLinearGradient(0, horizon - 40 * degPx, 0, horizon);
-    g.addColorStop(0, 'rgba(255,226,190,0)');
-    g.addColorStop(0.6, `rgba(255,214,165,${0.24 * w + 0.05 * wide})`);
-    g.addColorStop(1, `rgba(255,205,150,${0.5 * w + 0.12 * wide})`);
+    g.addColorStop(0, palette.sunGlow[0]);
+    g.addColorStop(0.6, `${palette.sunGlow[1]}${0.24 * w + 0.05 * wide})`);
+    g.addColorStop(1, `${palette.sunGlow[2]}${0.5 * w + 0.12 * wide})`);
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, 2, horizon + 2);
   }
@@ -987,13 +1001,14 @@ export interface HeroEnvironment {
 export function createHeroEnvironment(
   isMobile: boolean,
   initialCamera: { position: [number, number, number]; target: [number, number, number] },
+  skyPalette?: SkyPalette,
 ): HeroEnvironment {
   const group = new THREE.Group();
   group.name = 'hero-environment';
   const disposables: { dispose: () => void }[] = [];
 
   // 天空
-  const skyTexture = new THREE.CanvasTexture(paintSky(2048, 768));
+  const skyTexture = new THREE.CanvasTexture(paintSky(2048, 768, skyPalette));
   skyTexture.colorSpace = THREE.SRGBColorSpace;
   skyTexture.wrapS = THREE.RepeatWrapping;
   skyTexture.wrapT = THREE.ClampToEdgeWrapping;

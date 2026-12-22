@@ -46,9 +46,9 @@ interface ServiceState {
 type ReceptionChoice = 'none' | '0.5' | '1';
 
 const inputCls =
-  'block w-full min-w-0 rounded-xl border border-[#28221B]/18 bg-white px-3 py-2 text-sm text-[#28221B] outline-none focus:border-[#B84A2A]';
+  'block w-full min-w-0 rounded-xl border border-[#28221B]/18 bg-white px-3 py-2 text-sm text-[#28221B] outline-none focus:border-[color:var(--color-accent)]';
 const smallSelectCls =
-  'block w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2.5 py-2 text-sm text-[#28221B] outline-none focus:border-[#B84A2A]';
+  'block w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2.5 py-2 text-sm text-[#28221B] outline-none focus:border-[color:var(--color-accent)]';
 // 日期欄位：手機（iOS Safari）預設沒有底色，強制白底與一致高度
 // 入住日、離宿日：與「住宿鳥寶」卡片同樣的底色與邊框（#FAF6EE、#28221B/10）
 const dateCls = `${inputCls.replace('bg-white', 'bg-[#FAF6EE]').replace('border-[#28221B]/18', 'border-[#28221B]/10')} appearance-none min-h-[42px] [color-scheme:light]`;
@@ -120,7 +120,7 @@ function FoldSection({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {summary && (
-            <span className="rounded-md bg-[#FBF2EC] px-2 py-0.5 text-xs font-semibold text-[#B84A2A]">
+            <span className="rounded-md bg-[#FBF2EC] px-2 py-0.5 text-xs font-semibold text-[color:var(--color-accent)]">
               {summary}
             </span>
           )}
@@ -408,14 +408,14 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              earlyBird ? 'border-[#B84A2A] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+              earlyBird ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
             }`}
           >
             <input
               type="checkbox"
               checked={earlyBird}
               onChange={(e) => setEarlyBird(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A2A]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
             />
             <span className="min-w-0">
               <span className={`block ${sectionTitle}`}>過年早鳥優惠</span>
@@ -426,14 +426,14 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           </label>
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              selfCage ? 'border-[#B84A2A] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+              selfCage ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
             }`}
           >
             <input
               type="checkbox"
               checked={selfCage}
               onChange={(e) => setSelfCage(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A2A]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
             />
             <span className="min-w-0">
               <span className={`block ${sectionTitle}`}>自備鳥籠</span>
@@ -444,14 +444,14 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           </label>
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              defaultSolo ? 'border-[#B84A2A] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+              defaultSolo ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
             }`}
           >
             <input
               type="checkbox"
               checked={defaultSolo}
               onChange={(e) => setDefaultSolo(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A2A]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
             />
             <span className={`min-w-0 ${sectionTitle}`}>報價單註明「預設分籠」</span>
           </label>
@@ -492,7 +492,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                   onClick={() => removeBird(bird.id)}
                   disabled={birds.length <= 1}
                   aria-label={`移除鳥寶 ${idx + 1}`}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#7A6E5F] hover:text-[#B84A2A] disabled:opacity-30"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#7A6E5F] hover:text-[color:var(--color-accent)] disabled:opacity-30"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -561,7 +561,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
         <button
           type="button"
           onClick={addBird}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#28221B]/20 bg-white py-3 text-sm font-semibold text-[#3D2B1F] hover:border-[#B84A2A] hover:text-[#B84A2A]"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#28221B]/20 bg-white py-3 text-sm font-semibold text-[#3D2B1F] hover:border-[color:var(--color-accent)] hover:text-[color:var(--color-accent)]"
         >
           <Plus className="h-4 w-4" />
           新增鳥寶
@@ -597,14 +597,14 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               <label
                 key={task.id}
                 className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 transition-colors ${
-                  checked ? 'border-[#B84A2A] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white hover:bg-[#FAF6EE]'
+                  checked ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white hover:bg-[#FAF6EE]'
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleTask(task.id)}
-                  className="h-4 w-4 shrink-0 accent-[#B84A2A]"
+                  className="h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
                 />
                 <span className="min-w-0 text-xs font-semibold text-[#28221B]">{task.label}</span>
               </label>
@@ -882,7 +882,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           {result.error}
         </div>
       ) : (
-        <div className="min-w-0 space-y-4 rounded-2xl border border-[#B84A2A]/30 bg-[#FCF4EE] p-4 sm:p-5">
+        <div className="min-w-0 space-y-4 rounded-2xl border border-[color:var(--color-accent)]/30 bg-[#FCF4EE] p-4 sm:p-5">
           <p className="text-xs font-medium text-[#7A5E4B]">
             共 {result.nights} 晚・{birds.length} 隻鳥寶
             {result.includesCny ? `（含 ${result.cnyNights} 晚過年中）` : ''}
@@ -893,7 +893,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               <span>住宿原價</span>
               <span className="font-semibold">{result.fmt.listPrice}</span>
             </div>
-            <div className="flex justify-between gap-3 text-[#B84A2A]">
+            <div className="flex justify-between gap-3 text-[color:var(--color-accent)]">
               <span>優惠折抵</span>
               <span className="font-semibold">
                 {result.discount >= 0 ? `-${result.fmt.discount}` : `+${formatNum(-result.discount)}`}
@@ -901,7 +901,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             </div>
             <div className="flex items-end justify-between gap-3 border-t border-[#28221B]/10 pt-2">
               <span className="font-bold text-[#3D2B1F]">最終金額</span>
-              <span className="text-3xl font-extrabold tracking-tight text-[#B84A2A]">
+              <span className="text-3xl font-extrabold tracking-tight text-[color:var(--color-accent)]">
                 NT$ {result.fmt.final}
               </span>
             </div>
@@ -915,7 +915,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={handleCopyAndBook}
               data-testid="copy-and-book-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#B84A2A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#9E3D21]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[color:var(--color-accent-deep)]"
             >
               {copiedBook ? <Check className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
               {copiedBook ? '已複製，請在私訊貼上' : '複製並開啟私訊預約'}

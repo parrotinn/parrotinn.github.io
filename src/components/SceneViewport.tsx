@@ -13,6 +13,19 @@ import {
   SUN_BEARING_DEG,
 } from '../scene/heroEnvironment';
 import { stepShuttleCarMotion } from '../scene/shuttleCar';
+import {
+  applySkinBLights,
+  applySkinBMaterials,
+  collectInteractiveMeshes,
+  createDawnEnvironment,
+  createSkinBPipeline,
+  SKIN_B_HAZE,
+  SKIN_B_SKY_GROUND,
+  SKIN_B_SKY_STOPS,
+  SKIN_B_SUN_GLOW,
+  type SkinBPipeline,
+} from '../scene/skinB';
+import { VISUAL_SKIN } from '../visualSkin';
 import type { InteractiveObjectId } from '../types/inn';
 
 interface SceneViewportProps {
@@ -126,16 +139,23 @@ export function SceneViewport({
     const scene = new THREE.Scene();
     // 建築主視覺背景：黃金時刻天空＋桃園遠山＋城市剪影＋草丘＋前景樹影（太陽在東北東、畫面外）
     // 模型直接放在分層 3D 場景的地面上：平移／旋轉時地面、樹、車道與遠景依距離一起移動
-    const backdrop = createHeroEnvironment(isMobileDevice, OVERVIEW_CAMERA);
+    const skinB = VISUAL_SKIN === 'b';
+    const backdrop = createHeroEnvironment(
+      isMobileDevice,
+      OVERVIEW_CAMERA,
+      skinB ? { stops: SKIN_B_SKY_STOPS, ground: SKIN_B_SKY_GROUND, sunGlow: SKIN_B_SUN_GLOW } : undefined,
+    );
     scene.add(backdrop.group);
     scene.background = backdrop.skyTexture;
-    scene.fog = new THREE.Fog(HAZE_COLOR, HAZE_NEAR, HAZE_FAR);
+    scene.fog = skinB
+      ? new THREE.Fog(SKIN_B_HAZE.color, SKIN_B_HAZE.near, SKIN_B_HAZE.far)
+      : new THREE.Fog(HAZE_COLOR, HAZE_NEAR, HAZE_FAR);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     let envRT: THREE.WebGLRenderTarget | null = null;
     try {
-      envRT = pmrem.fromScene(roomEnv, 0.04);
+      envRT = (skinB ? createDawnEnvironment(renderer) : null) ?? pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envRT.texture;
     } catch {
       // Proceed gracefully with studio lights if PMREM fails on constrained WebGL drivers
@@ -271,11 +291,14 @@ export function SceneViewport({
     const rimLight = new THREE.DirectionalLight(0xc9d4e2, 0.4);
     bearingToVector(SUN_BEARING_DEG + 180, 30, rimLight.position).multiplyScalar(14);
     scene.add(rimLight);
+    if (skinB) applySkinBLights({ renderer, hemi, keyLight, rimLight });
 
     let built: BuiltParrotInnScene;
+    let disposeSkinTextures: (() => void) | null = null;
     try {
       built = buildParrotInnScene(renderer);
       scene.add(built.root);
+      if (skinB) disposeSkinTextures = applySkinBMaterials(scene, renderer);
       if (!isSoftwareGl) {
         renderer.compile(scene, camera);
       }
@@ -290,6 +313,17 @@ export function SceneViewport({
       setWebglUnavailable(true);
       onErrorRef.current?.('目前瀏覽器 3D 場景載入異常，已切換為平面圖與資訊導覽模式。');
       return;
+    }
+
+    // PRD B 後製管線（軟體繪圖時不啟用，維持原本的直接渲染）
+    let pipeline: SkinBPipeline | null = null;
+    let outlinedId: InteractiveObjectId | null = null;
+    if (skinB && !isSoftwareGl) {
+      try {
+        pipeline = createSkinBPipeline({ renderer, scene, camera, width: initW, height: initH, isMobile: isMobileDevice });
+      } catch {
+        pipeline = null;
+      }
     }
 
     onReadyRef.current?.();
@@ -366,6 +400,7 @@ export function SceneViewport({
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      pipeline?.setSize(w, h);
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
@@ -778,7 +813,15 @@ export function SceneViewport({
       }
       built.update(dt, elapsedSec, camera.quaternion);
       backdrop.update(camera, dt);
-      renderer.render(scene, camera);
+      if (pipeline) {
+        if (selectedIdRef.current !== outlinedId) {
+          outlinedId = selectedIdRef.current;
+          pipeline.setSelected(collectInteractiveMeshes(built.root, outlinedId));
+        }
+        pipeline.render(elapsedSec);
+      } else {
+        renderer.render(scene, camera);
+      }
       const cw = container?.clientWidth || initW;
       const ch = container?.clientHeight || initH;
       updateHotspots(cw, ch);
@@ -811,6 +854,8 @@ export function SceneViewport({
       built.dispose();
       backdrop.dispose();
       envRT?.dispose();
+      pipeline?.dispose();
+      disposeSkinTextures?.();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);
@@ -869,12 +914,12 @@ export function SceneViewport({
               aria-label={`聚焦物件 ${obj.shortLabel}`}
               style={{ opacity: 0 }}
               // 玻璃感標籤：底色只有 25% 不透明＋強背景模糊與提飽和；細白邊、柔和陰影與文字光暈維持辨識度
-              className={`absolute left-0 top-0 flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap backdrop-blur-xl backdrop-saturate-[1.8] shadow-[0_4px_14px_rgba(28,22,16,0.22),inset_0_1px_0_rgba(255,255,255,0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B84A2A] ${
+              className={`absolute left-0 top-0 flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap backdrop-blur-xl backdrop-saturate-[1.8] shadow-[0_4px_14px_rgba(28,22,16,0.22),inset_0_1px_0_rgba(255,255,255,0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-accent)] ${
                 isSelected
-                  ? 'z-30 border-white/45 bg-[#B84A2A]/25 text-white [text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
+                  ? 'z-30 border-white/45 bg-[color:var(--color-accent)]/25 text-white [text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
                   : isHovered
                     ? 'z-20 border-white/40 bg-[#28221B]/25 text-[#FFFDF8] [text-shadow:0_1px_3px_rgba(0,0,0,0.75)]'
-                    : 'z-10 border-white/70 bg-[#FFFDF8]/25 text-[#28221B] [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-[#B84A2A]/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
+                    : 'z-10 border-white/70 bg-[#FFFDF8]/25 text-[#28221B] [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-[color:var(--color-accent)]/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
               }`}
             >
               <span>{obj.shortLabel}</span>

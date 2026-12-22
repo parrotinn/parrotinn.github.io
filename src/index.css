@@ -17,8 +17,18 @@
     --color-ink: #28221b;
     --color-ink-muted: #665c4e;
     --color-accent: #b84a2a;
+    --color-accent-deep: #9e3d21;
     --color-olive: #56684f;
     --color-border: rgba(40, 34, 27, 0.12);
+  }
+
+  /* PRD B 視覺皮膚（草稿）：主色改為暖光橘。文字與按鈕用深一階的燒橘確保可讀性（對白底 4.7:1），
+     淡橘 #F2A65A 用於光暈與互動提示。網址加 ?skin=a 可切回 PRD A 原色。 */
+  :root[data-skin='b'] {
+    --color-canvas: #f5efe6;
+    --color-accent: #a9531a;
+    --color-accent-deep: #8a4213;
+    --color-accent-soft: #f2a65a;
   }
 
   html,

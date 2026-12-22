@@ -109,7 +109,7 @@ export default function App() {
           onClick={handleGoHome}
           aria-label="返回 3D 模型首頁並重置視角"
           data-testid="home-logo-btn"
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[#B84A2A] hover:bg-white"
+          className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[color:var(--color-accent)] hover:bg-white"
         >
           <img
             src={import.meta.env.BASE_URL + "assets/optimized/logo_160.png"}
@@ -139,7 +139,7 @@ export default function App() {
             target="_blank"
             rel="noreferrer"
             data-testid="header-booking-btn"
-            className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#B84A2A] px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[#9E3D21]"
+            className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[color:var(--color-accent-deep)]"
           >
             <MessageCircle className="h-4 w-4" />
             私訊預約
