@@ -40,14 +40,18 @@ export const SKIN_B_SUN_GLOW: [string, string, string] = [
 ];
 
 /** 霧：背景最淡、最冷 */
-export const SKIN_B_HAZE = { color: 0xc5cbd0, near: 16, far: 340 };
+// 霧氣濃度減半：線性霧的範圍拉長一倍（同距離的霧化程度約為原本 50%）
+export const SKIN_B_HAZE = { color: 0xc5cbd0, near: 16, far: 664 };
 
 /**
- * 清晨低角度逆光：太陽在首頁初始畫面的前方偏左（初始鏡頭朝北偏東約 11°），
- * 讓籠具金屬一開場就有曙光反光；仰角 15°。PRD A 原本是東北東、仰角 42°。
+ * 清晨低角度逆光：太陽在首頁初始畫面的前方偏右（初始鏡頭朝北偏東約 11°），
+ * 讓陽台與靠陽台的籠具一開場就有曙光反光；仰角 15°。PRD A 原本是東北東、仰角 42°。
  */
-export const SKIN_B_SUN_BEARING_DEG = 0;
+export const SKIN_B_SUN_BEARING_DEG = 20;
 export const SKIN_B_SUN_ELEVATION_DEG = 15;
+
+/** 整體亮度：取 PRD A 與 PRD B 初版的中間值 */
+export const SKIN_B_EXPOSURE = 1.27;
 
 // ---------- 光源 ----------
 
@@ -58,7 +62,7 @@ export function applySkinBLights(opts: {
   rimLight: THREE.DirectionalLight;
 }) {
   const { renderer, hemi, keyLight, rimLight } = opts;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMappingExposure = SKIN_B_EXPOSURE;
 
   // 環境光：上冷下暖，強度低於主光
   hemi.color.setHex(0xc9d5e3);
@@ -375,6 +379,44 @@ const GradeShader = {
   `,
 };
 
+/**
+ * 輕微丁達爾效應：從太陽在畫面上的位置散出柔和、不規則的光束，淡淡疊在空氣中。
+ * 不取樣畫面亮部（避免反光被拖成條紋），也不新增任何 3D 物件。
+ */
+const GodRaysShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uSun: { value: new THREE.Vector2(0.5, 1.2) },
+    uAspect: { value: 1.6 },
+    uStrength: { value: 0.075 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uSun;
+    uniform float uAspect;
+    uniform float uStrength;
+    varying vec2 vUv;
+    void main() {
+      vec4 base = texture2D(tDiffuse, vUv);
+      vec2 d = vUv - uSun;
+      d.x *= uAspect;
+      float r = length(d);
+      float a = atan(d.y, d.x);
+      // 幾道寬窄不一的光束（多個正弦疊加，避免規則感）
+      float beams = 0.5 + 0.5 * sin(a * 23.0 + 1.7) * sin(a * 9.0 + 0.4);
+      beams = pow(max(beams, 0.0), 2.2) * (0.6 + 0.4 * sin(a * 41.0 + 2.3));
+      float fade = exp(-r * 1.35);
+      float glow = exp(-r * 2.4) * 0.35;
+      float amount = (beams * fade + glow) * uStrength;
+      gl_FragColor = vec4(base.rgb + amount * vec3(1.0, 0.82, 0.6), base.a);
+    }
+  `,
+};
+
 export interface SkinBPipeline {
   render: (elapsedSec: number) => void;
   setSize: (w: number, h: number) => void;
@@ -419,6 +461,11 @@ export function createSkinBPipeline(opts: {
   bloom.enabled = true; // 手機也開，讓曙光反光一致（效能於驗收階段實測）
   composer.addPass(bloom);
 
+  const rays = new ShaderPass(GodRaysShader);
+  composer.addPass(rays);
+  const sunDir = bearingToVector(SKIN_B_SUN_BEARING_DEG, SKIN_B_SUN_ELEVATION_DEG);
+  const sunPt = new THREE.Vector3();
+
   composer.addPass(new OutputPass());
 
   const grade = new ShaderPass(GradeShader);
@@ -429,11 +476,17 @@ export function createSkinBPipeline(opts: {
   return {
     render(elapsedSec) {
       grade.uniforms.uTime.value = elapsedSec;
+      // 太陽在畫面上的位置（可在畫面外）；太陽在鏡頭後方時不畫光束
+      sunPt.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
+      rays.enabled = sunPt.z < 1;
+      rays.uniforms.uSun.value.set(sunPt.x * 0.5 + 0.5, sunPt.y * 0.5 + 0.5);
+      rays.uniforms.uAspect.value = size.x / Math.max(1, size.y);
       composer.render();
     },
     setSize(w, h) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
+      size.set(w, h);
       grade.uniforms.uResolution.value.set(w, h);
     },
     setSelected(objects) {
