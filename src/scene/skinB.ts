@@ -262,8 +262,8 @@ const RULES: Record<number, MatRule> = {
   0x1c1e21: { color: 0x22221f, roughness: 0.8 },
   0x222528: { color: 0x262624, roughness: 0.5 },
   0x35393e: { color: 0x34342f },
-  // 鳥籠底盤（原墨綠）→ 暖灰褐，霧面
-  0x456b5b: { color: 0x8c8276, roughness: 0.7 },
+  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：材質 #5C9C62，經燈光與調色後畫面上約 #82AA6C，霧面
+  0x456b5b: { color: 0x5c9c62, roughness: 0.7 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
@@ -432,10 +432,13 @@ const GodRaysShader = {
       float shape = (1.0 - smoothstep(HALF_W * 0.5, HALF_W, abs(u)))
                   * (1.0 - smoothstep(HALF_H * 0.4, HALF_H, abs(w)));
       // 3～4 道寬光束，間距不規則
-      // 光束依高度分層（帶一點橫向錯位），從任何角度看都是一道道斜射的光
-      float k = w * 6.0 + u * 1.2;
-      float beams = 0.5 + 0.5 * sin(k + 0.9 + 0.8 * sin(k * 0.37 + 0.4));
-      beams = pow(max(beams, 0.0), 3.0) * (0.65 + 0.35 * sin(w * 17.0 - u * 2.7 + 2.3));
+      // 4 根與陽光平行的柔邊光柱（固定在世界座標，從任何角度看都是直的）
+      vec2 q = vec2(u, w);
+      float beams = 0.0;
+      beams += 1.00 * exp(-dot(q - vec2(-1.25, 0.95), q - vec2(-1.25, 0.95)) / 0.10);
+      beams += 0.80 * exp(-dot(q - vec2(0.15, 1.35), q - vec2(0.15, 1.35)) / 0.14);
+      beams += 0.90 * exp(-dot(q - vec2(1.05, 0.30), q - vec2(1.05, 0.30)) / 0.09);
+      beams += 0.70 * exp(-dot(q - vec2(-0.35, -0.05), q - vec2(-0.35, -0.05)) / 0.12);
       // 靠近反光處最亮，往太陽方向漸淡；過了反光處很快消失
       float fade = smoothstep(-0.6, 0.4, along) * (1.0 - smoothstep(SHAFT_LEN * 0.35, SHAFT_LEN, along));
       return shape * beams * fade;
@@ -447,26 +450,29 @@ const GodRaysShader = {
       vec3 rd = normalize((uCamWorld * vec4(vp.xyz / vp.w, 0.0)).xyz);
       vec3 e1 = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
       vec3 e2 = cross(e1, uSunDir);
-      // 視線與包住光柱的球體相交，只在交集段取樣
-      vec3 c = uTarget + uSunDir * (SHAFT_LEN * 0.5);
-      float R = SHAFT_LEN * 0.5 + HALF_W;
-      vec3 oc = uCamPos - c;
-      float bq = dot(oc, rd);
-      float h = bq * bq - (dot(oc, oc) - R * R);
+      // 視線轉到光柱的區域座標（along, u, w），與光柱的長方體精確相交，取樣點只落在光柱內
+      vec3 o = uCamPos - uTarget;
+      vec3 lo = vec3(dot(o, uSunDir), dot(o, e1), dot(o, e2));
+      vec3 ld = vec3(dot(rd, uSunDir), dot(rd, e1), dot(rd, e2));
+      vec3 bmin = vec3(-0.6, -HALF_W, -HALF_H);
+      vec3 bmax = vec3(SHAFT_LEN, HALF_W, HALF_H);
+      vec3 inv = 1.0 / (ld + vec3(1e-6));
+      vec3 ta = (bmin - lo) * inv;
+      vec3 tb = (bmax - lo) * inv;
+      vec3 tmn = min(ta, tb);
+      vec3 tmx = max(ta, tb);
+      float t0 = max(max(max(tmn.x, tmn.y), tmn.z), 0.0);
+      float t1 = min(min(tmx.x, tmx.y), tmx.z);
       float amount = 0.0;
-      if (h > 0.0) {
-        float sq = sqrt(h);
-        float t0 = max(-bq - sq, 0.0);
-        float t1 = -bq + sq;
-        if (t1 > t0) {
-          const int N = 24;
-          float dt = (t1 - t0) / float(N);
-          float acc = 0.0;
-          for (int i = 0; i < N; i++) {
-            acc += density(uCamPos + rd * (t0 + (float(i) + 0.5) * dt), e1, e2) * dt;
-          }
-          amount = acc / (2.0 * HALF_W) * uStrength;
+      if (t1 > t0) {
+        const int N = 40;
+        float dt = (t1 - t0) / float(N);
+        float acc = 0.0;
+        for (int i = 0; i < N; i++) {
+          acc += density(uCamPos + rd * (t0 + (float(i) + 0.5) * dt), e1, e2) * dt;
         }
+        // 柔性飽和：順著光柱看時不會累積成一團亮斑
+        amount = uStrength * 0.2 * (1.0 - exp(-5.0 * acc / (2.0 * HALF_W)));
       }
       gl_FragColor = vec4(base.rgb + amount * vec3(1.0, 0.82, 0.6), base.a);
     }
@@ -533,6 +539,7 @@ export function createSkinBPipeline(opts: {
   return {
     render(elapsedSec) {
       grade.uniforms.uTime.value = elapsedSec;
+      camera.updateMatrixWorld();
       rays.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
       rays.uniforms.uCamWorld.value.copy(camera.matrixWorld);
       rays.uniforms.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
