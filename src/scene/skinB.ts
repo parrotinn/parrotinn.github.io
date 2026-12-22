@@ -82,7 +82,7 @@ export function applySkinBLights(opts: {
   bearingToVector(SKIN_B_SUN_BEARING_DEG, SKIN_B_SUN_ELEVATION_DEG, keyLight.position).multiplyScalar(18);
   keyLight.shadow.radius = 5;
   keyLight.shadow.blurSamples = 12;
-  keyLight.shadow.intensity = 0.45; // 陰影明顯度 -50%
+  keyLight.shadow.intensity = 0.54; // 陰影明顯度：-50% 後再 +20%
 
   // 背光側冷色天光
   rimLight.color.setHex(0xb8c6d8);
@@ -237,7 +237,7 @@ type MatRule = {
   metalness?: number;
   opacity?: number;
   emissive?: number;
-  kind?: 'plaster' | 'wood' | 'glass';
+  kind?: 'plaster' | 'plasterWhite' | 'wood' | 'glass';
 };
 
 /** 草皮貼圖的色彩倍率（線性），讓畫面上的草皮落在原草皮與底盤的中間色 */
@@ -247,7 +247,7 @@ const TURF_TINT: [number, number, number] = [1.39, 1.14, 1.02];
 const RULES: Record<number, MatRule> = {
   // 牆面 → 暖米白、高粗糙度、細微紋理
   0xeae1b8: { color: 0xf1e6cf, roughness: 0.92, kind: 'plaster' }, // 奶油色牆（保留偏黃辨識）
-  0xeaeef0: { color: 0xf5efe6, roughness: 0.9, kind: 'plaster' }, // 白牆
+  0xeaeef0: { color: 0xeef0ee, roughness: 0.9, kind: 'plasterWhite' }, // 白牆：維持原本的白色，只加細微粗糙度
   0xebe8e0: { color: 0xf2ece2, roughness: 0.7 }, // 冷氣機身
   // 木作 → 往木質棕靠攏、0.6–0.8
   0xc7a882: { color: 0xb38f69, roughness: 0.7, kind: 'wood' },
@@ -270,10 +270,10 @@ const RULES: Record<number, MatRule> = {
   0x1c1e21: { color: 0x22221f, roughness: 0.8 },
   0x222528: { color: 0x262624, roughness: 0.5 },
   0x35393e: { color: 0x34342f },
-  // 汽車大燈 → 淡黃色
-  0xfff8dc: { color: 0xfff0b0, emissive: 0xffd77a },
-  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：上一版 75% 透明疊在木板上的顏色、明度 +20%，不透明，霧面
-  0x456b5b: { color: 0x94c95c, roughness: 0.7 },
+  // 汽車大燈 → 稍深的黃色
+  0xfff8dc: { color: 0xffe08a, emissive: 0xffbf3a },
+  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：偏墨綠，明度維持上一版（畫面亮度約 186），霧面
+  0x456b5b: { color: 0x58c2a6, roughness: 0.7 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
@@ -337,6 +337,10 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
         if (rule.kind === 'plaster') {
           mat.roughnessMap = plasterRough;
           mat.map = plasterTint;
+          mat.bumpMap = plasterRough;
+          mat.bumpScale = 0.4;
+        } else if (rule.kind === 'plasterWhite') {
+          mat.roughnessMap = plasterRough;
           mat.bumpMap = plasterRough;
           mat.bumpScale = 0.4;
         } else if (rule.kind === 'wood') {
@@ -476,6 +480,33 @@ const ModelHazeShader = {
   `,
 };
 
+/**
+ * 遠景曝光：天空、遠山、城市等遠景（深度 = 1 的像素）改用 A 版曝光 0.97，
+ * 讓大樓顏色跟 A 版一樣清楚；模型與地面維持 B 版曝光。
+ */
+const BackdropExposureShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.Texture | null },
+    uScale: { value: 1 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform float uScale;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      float far = step(0.99999, texture2D(tDepth, vUv).r);
+      gl_FragColor = vec4(c.rgb * mix(1.0, uScale, far), c.a);
+    }
+  `,
+};
+
 export interface SkinBPipeline {
   render: (elapsedSec: number) => void;
   setSize: (w: number, h: number) => void;
@@ -497,6 +528,7 @@ export function createSkinBPipeline(opts: {
   const rt = new THREE.WebGLRenderTarget(size.x, size.y, {
     type: THREE.HalfFloatType,
     samples: isMobile ? 0 : 4,
+    depthTexture: new THREE.DepthTexture(size.x, size.y),
   });
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(renderer.getPixelRatio());
@@ -523,6 +555,10 @@ export function createSkinBPipeline(opts: {
   const haze = new ShaderPass(ModelHazeShader);
   composer.addPass(haze);
 
+  const backdropExposure = new ShaderPass(BackdropExposureShader);
+  backdropExposure.uniforms.uScale.value = 0.97 / SKIN_B_EXPOSURE;
+  composer.addPass(backdropExposure);
+
   composer.addPass(new OutputPass());
 
   const grade = new ShaderPass(GradeShader);
@@ -537,6 +573,8 @@ export function createSkinBPipeline(opts: {
       haze.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
       haze.uniforms.uCamWorld.value.copy(camera.matrixWorld);
       haze.uniforms.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
+      // RenderPass 畫進當下的 readBuffer，用它的深度判斷遠景
+      backdropExposure.uniforms.tDepth.value = composer.readBuffer.depthTexture;
       composer.render();
     },
     setSize(w, h) {
