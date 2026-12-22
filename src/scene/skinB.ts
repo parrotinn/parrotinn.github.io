@@ -53,6 +53,8 @@ export const SKIN_B_SUN_BEARING_DEG = 19;
 export const SKIN_B_SUN_ELEVATION_DEG = 13.5;
 
 /** 畫面上看得到的太陽位置（天空曙光暈、丁達爾光束起點）：東邊、低角度 */
+/** 天空與城市遠景暫時回到 PRD A 原樣（大樓霧氣不做任何調整），供比較 */
+export const SKIN_B_BACKDROP_ORIGINAL = true;
 export const SKIN_B_VISUAL_SUN = { bearing: 90, elevation: 12 }; // 天空曙光暈：平面圖正東、仰角 12°（首頁畫面外右側）
 
 /** 整體亮度：取 PRD A 與 PRD B 初版的中間值 */
@@ -80,7 +82,7 @@ export function applySkinBLights(opts: {
   bearingToVector(SKIN_B_SUN_BEARING_DEG, SKIN_B_SUN_ELEVATION_DEG, keyLight.position).multiplyScalar(18);
   keyLight.shadow.radius = 5;
   keyLight.shadow.blurSamples = 12;
-  keyLight.shadow.intensity = 0.9; // 陰影保留細節，避免死黑
+  keyLight.shadow.intensity = 0.45; // 陰影明顯度 -50%
 
   // 背光側冷色天光
   rimLight.color.setHex(0xb8c6d8);
@@ -234,8 +236,12 @@ type MatRule = {
   roughness?: number;
   metalness?: number;
   opacity?: number;
+  emissive?: number;
   kind?: 'plaster' | 'wood' | 'glass';
 };
+
+/** 草皮貼圖的色彩倍率（線性），讓畫面上的草皮落在原草皮與底盤的中間色 */
+const TURF_TINT: [number, number, number] = [1.39, 1.14, 1.02];
 
 /** key：PRD A 材質原色（sRGB hex） */
 const RULES: Record<number, MatRule> = {
@@ -264,8 +270,10 @@ const RULES: Record<number, MatRule> = {
   0x1c1e21: { color: 0x22221f, roughness: 0.8 },
   0x222528: { color: 0x262624, roughness: 0.5 },
   0x35393e: { color: 0x34342f },
-  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：材質 #628E38，經燈光與調色後畫面上約 #93A85D，霧面
-  0x456b5b: { color: 0x628e38, roughness: 0.7, opacity: 0.75 },
+  // 汽車大燈 → 淡黃色
+  0xfff8dc: { color: 0xfff0b0, emissive: 0xffd77a },
+  // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：上一版 75% 透明疊在木板上的顏色、明度 +20%，不透明，霧面
+  0x456b5b: { color: 0x94c95c, roughness: 0.7 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
@@ -299,6 +307,12 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
       if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue;
       const mat = m as THREE.MeshStandardMaterial;
 
+      // 人工草皮（門口地墊、電腦層架）：取原本草皮與底盤顏色的中間色
+      if (mat.map && mat.color.getHex() === 0xffffff && Math.abs(mat.roughness - 0.94) < 1e-6) {
+        mat.color.setRGB(TURF_TINT[0], TURF_TINT[1], TURF_TINT[2], THREE.LinearSRGBColorSpace);
+        continue;
+      }
+
       // 帶原有貼圖的牆（白磚、陽台波浪牆）：保留圖案，只加粗糙度變化、微調色溫
       if (mat.map && (mat.map.image as HTMLCanvasElement | undefined)) {
         if (mat.roughness >= 0.78 && mat.roughness <= 0.84 && !mat.transparent) {
@@ -315,6 +329,7 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
         if (rule.color !== undefined) mat.color.setHex(rule.color);
         if (rule.roughness !== undefined) mat.roughness = rule.roughness;
         if (rule.metalness !== undefined) mat.metalness = rule.metalness;
+        if (rule.emissive !== undefined) mat.emissive.setHex(rule.emissive);
         if (rule.opacity !== undefined) {
           mat.transparent = true;
           mat.opacity = rule.opacity;
@@ -401,7 +416,7 @@ const GradeShader = {
 };
 
 /**
- * 模型周圍的晨光朦朧：一個包住整棟模型（含停車位）的空氣層，
+ * 山丘上的晨光朦朧：一個包住整個可操作視角範圍的空氣層，
  * 視線穿過越長越霧，帶暖色。固定在世界座標，不隨視角移動；不新增任何物件。
  * 強度為先前丁達爾光束的約 25%，邊界有 2.5 公尺的柔和過渡。
  */
@@ -411,8 +426,9 @@ const ModelHazeShader = {
     uInvProj: { value: new THREE.Matrix4() },
     uCamWorld: { value: new THREE.Matrix4() },
     uCamPos: { value: new THREE.Vector3() },
-    uBoxMin: { value: new THREE.Vector3(-5.3, -0.1, -2.9) },
-    uBoxMax: { value: new THREE.Vector3(6.7, 3.0, 3.1) },
+    // 涵蓋整個可操作視角的山丘範圍（平移範圍＋最遠縮放距離）
+    uBoxMin: { value: new THREE.Vector3(-17, -0.5, -15) },
+    uBoxMax: { value: new THREE.Vector3(18, 3.5, 19) },
     uStrength: { value: 0.035 }, // 朦朧感再減半
   },
   vertexShader: /* glsl */ `
