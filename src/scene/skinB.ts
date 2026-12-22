@@ -240,6 +240,17 @@ type MatRule = {
   kind?: 'plaster' | 'plasterWhite' | 'wood' | 'glass';
 };
 
+/** 底盤三色比較：網址加 ?tray=1 / 2 / 3（畫面上目標色 #6E8276 / #84968B / #5B6E63）；材質色已依燈光校正 */
+const TRAY_OPTIONS = [0x4a6a6c, 0x75928e, 0x26474a];
+function trayColor() {
+  try {
+    const n = Number(new URLSearchParams(window.location.search).get('tray'));
+    return TRAY_OPTIONS[n >= 1 && n <= 3 ? n - 1 : 0];
+  } catch {
+    return TRAY_OPTIONS[0];
+  }
+}
+
 /** 草皮貼圖的色彩倍率（線性），讓畫面上的草皮落在原草皮與底盤的中間色 */
 const TURF_TINT: [number, number, number] = [1.39, 1.14, 1.02];
 
@@ -273,7 +284,7 @@ const RULES: Record<number, MatRule> = {
   // 汽車大燈 → 稍深的黃色
   0xfff8dc: { color: 0xffe08a, emissive: 0xffbf3a },
   // 鳥籠底盤（原墨綠）→ 使用者指定的淡草綠：淺墨綠：畫面上約 #6E8276（松針灰調、明度約 51%），霧面
-  0x456b5b: { color: 0x4a6a6c, roughness: 0.7 },
+  0x456b5b: { color: trayColor(), roughness: 0.7 },
 };
 
 /** 植栽：降飽和、往橄欖綠偏，加一點透光感（輕微自發光模擬背光） */
