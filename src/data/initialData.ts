@@ -238,6 +238,13 @@ export const NAV_CATEGORIES: NavCategory[] = [
   },
 ];
 
+/**
+ * 「我們提供的設備」介紹（常見問題與「環境設備 > 園區導覽」共用同一份）。
+ * **文字** 會以粗體顯示（設備相關的部分）。
+ */
+export const EQUIPMENT_INTRO =
+  '**【我們的服務】**\n• 提供**合作停車場「鎮江停車場」**，來店顧客可索取折抵單據，享有一小時免費停車的優惠。\n• 提供**收費接送鳥寶服務**，方便顧客，並減少路途上的不便與壓力。\n• 為鳥寶準備**每日行程表**，確保牠們的作息與飲食規律，讓飼主更安心。\n\n**【硬裝設計特色】**\n• **高效氣密門窗**，降低外部噪音約15分貝，提供寧靜的居住環境。\n• 採用**暖色系裝潢**，增加顧客及鳥寶親和力，減少壓迫及恐慌。\n• 屋頂及門窗採用**大面玻璃設計**，增加採光，減少鳥寶抑鬱狀況。\n• 配備**智慧家居系統**，能提供照明、音樂娛樂及空調服務，提升居住體驗。\n• 利用**溫濕度調節通風扇與冷氣**的開啟時間，節能減碳。\n\n**【軟裝設計特色】**\n• 提供**多種站棍與玩具**，增加鳥寶探索能力及活動範圍。\n• 備有**棲木放風區和藤編放風區**，滿足鳥寶放風活動需求。\n• 定期更換飼料廠牌，並使用**德國BRITA X9濾水器**過濾飲用水，加強飲食健康防護。\n• 定期**檢測空氣品質**及深度清理環境，使用**清潔工具**清理羽、絨毛及毛屑，降低病菌感染風險。';
+
 export const INITIAL_DATA_STORE: InnDataStore = {
   brand: {
     name: '鸚鵡客棧',
@@ -245,12 +252,14 @@ export const INITIAL_DATA_STORE: InnDataStore = {
     sinceYear: 2019,
     address: '桃園市蘆竹區圳佳路 8 號',
     parkingName: '鎮江停車場',
+    parkingMapUrl:
+      'https://www.google.com/maps/dir/?api=1&destination=25.0430187,121.2968969&destination_place_id&travelmode=driving&utm_source=chatgpt.com',
     parkingNote: '開車前來的家長可先至鄰近「鎮江停車場」停放，再步行前往；若攜帶大型運輸籠，請提前聯繫協助引導下籠位置。',
     businessHours: '全年無休（春節除外）10:00–22:00，採線上預約制',
     phones: ['0955199588', '0936991996'],
-    facebookUrl: 'https://www.facebook.com/search/top?q=%E9%B8%9A%E9%B5%A1%E5%AE%A2%E6%A3%A7%20Parrot%20Inn',
+    facebookUrl: 'https://www.facebook.com/profile.php?id=100064305327243',
     messengerUrl: 'https://m.me/2094541864171679',
-    instagramUrl: 'https://www.instagram.com/',
+    instagramUrl: 'https://www.instagram.com/parrot_inn/',
     lineId: '@parrotinn',
     registrationNumber: '82268552（核准設立：108/05/31）',
     registrationName: '鸚鵡客棧',
@@ -1028,7 +1037,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       categoryId: 'services-flow',
       question: '1. 我們提供的設備？',
       answer:
-        '【我們的服務】\n• 提供合作停車場「鎮江停車場」，來店顧客可索取折抵單據，享有一小時免費停車的優惠。\n• 提供收費接送鳥寶服務，方便顧客，並減少路途上的不便與壓力。\n• 為鳥寶準備每日行程表，確保牠們的作息與飲食規律，讓飼主更安心。\n\n【硬裝設計特色】\n• 高效氣密門窗，降低外部噪音約15分貝，提供寧靜的居住環境。\n• 採用暖色系裝潢，增加顧客及鳥寶親和力，減少壓迫及恐慌。\n• 屋頂及門窗採用大面玻璃設計，增加採光，減少鳥寶抑鬱狀況。\n• 配備智慧家居系統，能提供照明、音樂娛樂及空調服務，提升居住體驗。\n• 利用溫濕度調節通風扇與冷氣的開啟時間，節能減碳。\n\n【軟裝設計特色】\n• 提供多種站棍與玩具，增加鳥寶探索能力及活動範圍。\n• 備有棲木放風區和藤編放風區，滿足鳥寶放風活動需求。\n• 定期更換飼料廠牌，並使用德國BRITA X9濾水器過濾飲用水，加強飲食健康防護。\n• 定期檢測空氣品質及深度清理環境，使用清潔工具清理羽、絨毛及毛屑，降低病菌感染風險。',
+        EQUIPMENT_INTRO,
     },
     {
       id: 'faq-sf-2',
@@ -1967,6 +1976,8 @@ export const INITIAL_DATA_STORE: InnDataStore = {
         'tour-pano-room',
         'tour-day-balcony',
       ],
+      // 圖片下方同步一份「我們提供的設備」介紹
+      afterMediaText: EQUIPMENT_INTRO,
     },
     {
       id: 'cb-env-3d-tour',

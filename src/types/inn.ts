@@ -71,6 +71,8 @@ export interface ContentBlock {
   /** 圖片＋文字的介紹卡片 */
   featureCard?: { mediaId: string; text: string };
   mediaIds?: string[];
+  /** 顯示在圖片下方的文字（支援 **粗體**） */
+  afterMediaText?: string;
   callout?: {
     tone: 'info' | 'warm' | 'warning';
     title: string;
@@ -241,6 +243,8 @@ export interface BrandInfo {
   sinceYear: number;
   address: string;
   parkingName: string;
+  /** 停車場的 Google 地圖導航連結 */
+  parkingMapUrl?: string;
   parkingNote: string;
   businessHours: string;
   phones: string[];

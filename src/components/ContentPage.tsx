@@ -166,6 +166,19 @@ const CAGE_SHOP_ZONES = [
   '外出籠 / 站架',
 ] as const;
 
+/** 把 **文字** 轉成粗體，其餘照原樣輸出（搭配 whitespace-pre-line 保留換行） */
+function renderRichText(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') ? (
+      <strong key={i} className="font-bold text-[#28221B]">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
 function MediaCard({
   asset,
   className = '',
@@ -295,7 +308,7 @@ export function ContentPage({
             <p className="flex items-start gap-2">
               <MapPin className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
               <span>
-                <strong>地址：</strong>
+                <strong>交通位置：</strong>
                 {dataStore.brand.address}
               </span>
             </p>
@@ -329,15 +342,21 @@ export function ContentPage({
             <p className="flex items-start gap-2">
               <Navigation className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
               <span>
-                <strong>交通位置：</strong>
+                <strong>位置鄰近：</strong>
                 鄰近桃園交流道與桃園國際機場
               </span>
             </p>
             <p className="flex items-start gap-2">
               <SquareParking className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
               <span>
-                <strong>鄰近停車：</strong>
-                {dataStore.brand.parkingName}
+                <strong>合作停車場：</strong>
+                {dataStore.brand.parkingMapUrl ? (
+                  <a href={dataStore.brand.parkingMapUrl} target="_blank" rel="noreferrer" className={telLinkCls}>
+                    {dataStore.brand.parkingName}
+                  </a>
+                ) : (
+                  dataStore.brand.parkingName
+                )}
               </span>
             </p>
             <p className="flex items-start gap-2">
@@ -540,7 +559,7 @@ export function ContentPage({
               key={idx}
               className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl border border-[#28221B]/10 bg-[#FCF9F3] px-5 py-4"
             >
-              <p className="text-xs font-medium text-[#7A6D5E]">{h.label}</p>
+              <p className="text-base font-medium text-[#7A6D5E]">{h.label}</p>
               <p className="text-base font-bold text-[#28221B]">{h.value}</p>
             </div>
           ))}
@@ -699,6 +718,15 @@ export function ContentPage({
               )}
             </>
           )}
+        </div>
+      )}
+
+      {/* 圖片下方的補充文字（例如園區導覽下方的設備介紹） */}
+      {block.afterMediaText && (
+        <div className="mb-6 rounded-2xl border border-[#28221B]/10 bg-white p-5 sm:p-6">
+          <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
+            {renderRichText(block.afterMediaText)}
+          </p>
         </div>
       )}
 
@@ -1090,7 +1118,7 @@ export function ContentPage({
                         {isOpen && (
                           <div className="border-t border-[#28221B]/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
                             <p className="whitespace-pre-line text-sm leading-7 text-[#4F463B]">
-                              {faq.answer}
+                              {renderRichText(faq.answer)}
                             </p>
                             {faqMedia.some((m) => m.url) && (
                               <div className="grid items-center gap-4 sm:grid-cols-3">
