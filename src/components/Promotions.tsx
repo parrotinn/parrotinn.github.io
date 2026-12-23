@@ -99,8 +99,8 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
                   alt={im.alt}
                   loading="lazy"
                   decoding="async"
-                  width={1222}
-                  height={1632}
+                  width={im.width ?? 1222}
+                  height={im.height ?? 1632}
                   className="block h-auto w-full"
                 />
               </button>
@@ -137,10 +137,10 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
   return (
     <article
       className={`min-w-0 rounded-2xl border p-5 sm:p-6 ${
-        promo.images?.length ? 'sm:col-span-2' : ''
+        ''
       } ${
-        // 卡片底色：使用者指定的淡米色（螢幕上看起來約 #F8F2E9，色彩描述檔轉換後偏暗，設定值補到 #FBF5EF）（說明文字那張維持白色）
-        ended ? 'border-[#28221B]/10 bg-[#FBF5EF]' : 'border-[#28221B]/15 bg-[#FBF5EF] shadow-sm'
+        // 卡片底色：跟「每日住宿日程表」區塊同一組（說明文字那張維持白色）
+        'border-[#28221B]/10 bg-[#FAF6EE]/70'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -159,10 +159,30 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
       <h3 className={`mt-3 text-lg font-bold ${ended ? 'text-[#5B5145]' : 'text-[#28221B]'}`}>{promo.title}</h3>
       <p className="mt-2 text-sm leading-7 text-[#4F463B]">{promo.body}</p>
 
-      {promo.images && promo.images.length > 0 && (
+      {promo.images && promo.images.length > 1 && (
         <div className="mt-4">
           <ImageCarousel images={promo.images} />
         </div>
+      )}
+      {promo.images && promo.images.length === 1 && (
+        // 只有一張圖：直接放大顯示，點圖開新分頁看原圖
+        <a
+          href={promo.images[0].url}
+          target="_blank"
+          rel="noreferrer"
+          className="mx-auto mt-4 block max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-[#28221B]/10 bg-white"
+          aria-label={`開新分頁看大圖：${promo.images[0].label}`}
+        >
+          <img
+            src={promo.images[0].url}
+            alt={promo.images[0].alt}
+            loading="lazy"
+            decoding="async"
+            width={promo.images[0].width}
+            height={promo.images[0].height}
+            className="block h-auto w-full"
+          />
+        </a>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -195,7 +215,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
 
 export function Promotions({ promotions, messengerUrl }: { promotions: Promotion[]; messengerUrl: string }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4">
       {promotions.map((p) => (
         <PromotionCard key={p.id} promo={p} messengerUrl={messengerUrl} />
       ))}

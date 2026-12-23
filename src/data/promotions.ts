@@ -4,6 +4,8 @@ export interface PromotionImage {
   /** 上方快速切換按鈕的短標題 */
   label: string;
   alt: string;
+  width?: number;
+  height?: number;
 }
 
 export interface Promotion {
@@ -43,6 +45,15 @@ export const PROMOTIONS: Promotion[] = [
     status: 'active',
     body: '全年適用的三項條件優惠及五項任務優惠。實際適用項目請依粉專公告，並在預約時與小編核對。',
     link: { url: 'https://www.facebook.com/share/p/1CXdgx4zwE/', label: '查看粉專公告' },
+    images: [
+      {
+        url: import.meta.env.BASE_URL + 'assets/promotions/promo2026_conditions_missions.jpg',
+        label: '條件與任務',
+        alt: '2026 優惠：連續住宿滿 7 天 95 折、滿 14 天 9 折、滿 28 天 85 折；同籠每偶數隻半價；非同籠每住滿三隻 95 折；完成 Google 五星好評、FB 分享指定貼文、FB 或 IG 公開貼文打卡、成功推薦好友入住等任務再打 95 折',
+        width: 1440,
+        height: 1017,
+      },
+    ],
   },
   {
     id: 'off-season-free-trial',
