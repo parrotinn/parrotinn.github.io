@@ -174,6 +174,13 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const [customer, setCustomer] = useState({ name: '', phone: '', area: '', reason: '' });
   const [checkin, setCheckin] = useState('2026-12-24');
   const [checkout, setCheckout] = useState('2026-12-31');
+  const stayDays = useMemo(() => {
+    const a = Date.parse(checkin);
+    const b = Date.parse(checkout);
+    if (Number.isNaN(a) || Number.isNaN(b) || b < a) return null;
+    const diff = Math.round((b - a) / 86400000);
+    return { nights: Math.max(1, diff), days: diff + 1 };
+  }, [checkin, checkout]);
   const [selfCage, setSelfCage] = useState(false);
   // 早鳥優惠預設關閉，顧客確認已在 1/4 前預約並付清才勾選
   const [earlyBird, setEarlyBird] = useState(false);
@@ -411,10 +418,11 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             />
           </div>
         </div>
-        <p className="text-xs leading-relaxed text-[#6E6253]">
-          晚數＝離宿日減入住日（離宿當天白天不收費），當日入住當日離宿算 1 晚。2027 過年 2/5–2/9
-          晚每隻每晚加 50 元；使用店內鳥籠需 2/4（含）前入住、2/10（含）後離宿。
-        </p>
+        {stayDays && (
+          <p className="text-xs leading-relaxed text-[#6E6253]">
+            共 {stayDays.nights} 晚，日曆天 {stayDays.days} 天
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${

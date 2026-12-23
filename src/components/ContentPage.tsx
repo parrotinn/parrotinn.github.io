@@ -13,7 +13,6 @@ import {
   House,
   MapPin,
   MessageCircle,
-  Navigation,
   Phone,
   SquareParking,
   Star,
@@ -362,13 +361,6 @@ export function ContentPage({
                 <a href={dataStore.brand.instagramUrl} target="_blank" rel="noreferrer" className={telLinkCls}>
                   Instagram
                 </a>
-              </span>
-            </p>
-            <p className="flex items-start gap-2">
-              <Navigation className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
-              <span>
-                <strong>位置鄰近：</strong>
-                鄰近桃園交流道與桃園國際機場
               </span>
             </p>
             <p className="flex items-start gap-2">
