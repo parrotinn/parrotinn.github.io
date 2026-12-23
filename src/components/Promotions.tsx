@@ -163,9 +163,8 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
         </ul>
       )}
       {promo.screenshot && (
-        <p className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#9E3D21]/35 bg-[#FBF2EC] px-3.5 py-2.5 text-sm font-semibold text-[#9E3D21]">
-          <span>📸 截圖這張卡片，預約時傳給我們</span>
-          <span className="shrink-0 text-xs font-medium text-[#7A6A58]">鸚鵡客棧 Parrot Inn</span>
+        <p className="mt-3 rounded-xl border border-[#9E3D21]/35 bg-[#FBF2EC] px-3.5 py-2.5 text-sm font-semibold text-[#9E3D21]">
+          📸 截圖這張卡片，預約時傳給我們
         </p>
       )}
 
