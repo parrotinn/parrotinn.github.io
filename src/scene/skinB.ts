@@ -247,10 +247,12 @@ function createWoodBoardColor(aniso: number) {
   };
   ctx.fillStyle = 'rgb(255,249,240)';
   ctx.fillRect(0, 0, W, H);
+  // 木紋深淺：只要稍微看得見紋路（1＝原本較深的版本）
+  const K = 0.4;
   // 寬的深淺色帶（早材／晚材）
   for (let y = 0; y < H; y++) {
     const band = Math.sin(y * 0.045 + Math.sin(y * 0.011) * 3) * 0.5 + 0.5;
-    const a = 0.1 + band * 0.16;
+    const a = (0.1 + band * 0.16) * K;
     ctx.fillStyle = `rgba(150,105,65,${a.toFixed(3)})`;
     ctx.fillRect(0, y, W, 1);
   }
@@ -262,7 +264,7 @@ function createWoodBoardColor(aniso: number) {
     const ph = rnd() * 6.28;
     const amp = 3 + rnd() * 9;
     const dark = rnd() < 0.35;
-    ctx.strokeStyle = dark ? `rgba(95,60,32,${(0.5 + rnd() * 0.25).toFixed(2)})` : `rgba(120,80,45,${(0.28 + rnd() * 0.2).toFixed(2)})`;
+    ctx.strokeStyle = dark ? `rgba(95,60,32,${((0.5 + rnd() * 0.25) * K).toFixed(3)})` : `rgba(120,80,45,${((0.28 + rnd() * 0.2) * K).toFixed(3)})`;
     ctx.lineWidth = dark ? 1.6 + rnd() * 2.2 : 0.8 + rnd() * 1.2;
     ctx.beginPath();
     for (let x = 0; x <= W; x += 8) {
@@ -275,7 +277,7 @@ function createWoodBoardColor(aniso: number) {
   // 細纖維：短的淺／深細條
   for (let i = 0; i < 2600; i++) {
     const v = rnd() < 0.5;
-    ctx.fillStyle = v ? 'rgba(110,72,40,0.18)' : 'rgba(255,245,230,0.25)';
+    ctx.fillStyle = v ? `rgba(110,72,40,${0.18 * K})` : `rgba(255,245,230,${0.25 * K})`;
     ctx.fillRect(rnd() * W, rnd() * H, 12 + rnd() * 60, 1);
   }
   // 小木節（橢圓，周圍木紋繞開的感覺用同心淡圈表示）
@@ -283,7 +285,7 @@ function createWoodBoardColor(aniso: number) {
     const kx = 120 + rnd() * (W - 240);
     const ky = 60 + rnd() * (H - 120);
     for (let r = 4; r >= 1; r--) {
-      ctx.fillStyle = `rgba(90,55,28,${(0.12 + (4 - r) * 0.1).toFixed(2)})`;
+      ctx.fillStyle = `rgba(90,55,28,${((0.12 + (4 - r) * 0.1) * K).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(kx, ky, 5 * r + 4, 2.2 * r + 2, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -444,7 +446,7 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
           mat.color.setRGB(mat.color.r / woodBoard.mean[0], mat.color.g / woodBoard.mean[1], mat.color.b / woodBoard.mean[2]);
           mat.roughnessMap = woodGrain;
           mat.bumpMap = woodGrain;
-          mat.bumpScale = 0.8;
+          mat.bumpScale = 0.5;
         } else if (rule.kind === 'glass') {
           mat.envMapIntensity = 1.6;
         }
