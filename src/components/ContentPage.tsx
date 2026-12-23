@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -35,7 +35,9 @@ import { DailySchedule } from './DailySchedule';
 import { Promotions } from './Promotions';
 import { PROMOTIONS } from '../data/promotions';
 import { RefundTimeline } from './RefundTimeline';
-import { Tour3D } from './Tour3D';
+
+// 3D導覽（含 three.js）點進去才載入
+const Tour3D = lazy(() => import('./Tour3D').then((m) => ({ default: m.Tour3D })));
 
 interface ContentPageProps {
   categoryId: NavCategoryId;
@@ -731,10 +733,21 @@ export function ContentPage({
 
       {/* 圖片下方的補充文字（例如園區導覽下方的設備介紹） */}
       {block.afterMediaText && (
-        <div className="mb-6 rounded-2xl border border-[#28221B]/10 bg-white p-5 sm:p-6">
-          <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
-            {renderRichText(block.afterMediaText)}
-          </p>
+        <div className="mb-6 grid gap-4 lg:grid-cols-3">
+          {/* 以空行分段，每段一張卡片；段落第一行「**【標題】**」當卡片標題 */}
+          {block.afterMediaText.split(/\n\s*\n/).map((section, i) => {
+            const [firstLine, ...rest] = section.split('\n');
+            const heading = firstLine.match(/^\*\*【(.+)】\*\*$/)?.[1];
+            const body = heading ? rest.join('\n') : section;
+            return (
+              <div key={i} className="rounded-2xl border border-[#28221B]/10 bg-white p-5 sm:p-6">
+                {heading && <h3 className="mb-2 text-base font-bold text-[#28221B] sm:text-lg">{heading}</h3>}
+                <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
+                  {renderRichText(body)}
+                </p>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -1412,7 +1425,7 @@ export function ContentPage({
       {block.specialWidget === 'shops' && (
         <div className="space-y-5">
           {activeShopCategory === '鳥籠小舖' && (
-            <div className="space-y-2.5 rounded-2xl border border-[#28221B]/10 bg-[#FCF9F3] p-4">
+            <div className="space-y-2.5 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-4">
               <p className="text-xs font-bold text-[#3D2B1F]">
                 請問要到哪個專區呢？（大籠 / 中籠 / 小籠專區、外出籠 / 站架）
               </p>
@@ -1422,10 +1435,10 @@ export function ContentPage({
                     key={zone}
                     type="button"
                     onClick={() => setCageZoneFilter(zone)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
                       cageZoneFilter === zone
-                        ? 'bg-[#3D2B1F] text-[#FAF5EE]'
-                        : 'border border-[#28221B]/15 bg-white text-[#4A4136] hover:border-[#3D2B1F]'
+                        ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
+                        : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
                     }`}
                   >
                     {zone}
@@ -1643,7 +1656,11 @@ export function ContentPage({
         </div>
       )}
 
-      {block.specialWidget === 'env-disabled-tour' && <Tour3D />}
+      {block.specialWidget === 'env-disabled-tour' && (
+        <Suspense fallback={<p className="text-sm text-[#5A5043]">正在載入 3D導覽...</p>}>
+          <Tour3D />
+        </Suspense>
+      )}
     </section>
   );
 }

@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
-import { SceneViewport } from './components/SceneViewport';
 import {
   INITIAL_DATA_STORE,
   INTERACTIVE_OBJECTS,
@@ -14,6 +13,11 @@ import type {
   NavCategoryId,
 } from './types/inn';
 import { getCircularObjectIndex } from './utils/pricing';
+
+// 3D 場景（含 three.js）另外拆檔，晚一步載入：Logo、選單、私訊預約按鈕先出現
+const SceneViewport = lazy(() =>
+  import('./components/SceneViewport').then((m) => ({ default: m.SceneViewport })),
+);
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -176,13 +180,15 @@ export default function App() {
             : 'h-full'
         }`}
       >
-        <SceneViewport
-          selectedObjectId={selectedObjectId}
-          onSelectObject={handleSelectObject}
-          onSceneReady={() => setSceneReady(true)}
-          resetViewSignal={resetViewSignal}
-          showcase={showcase && !isViewingPage}
-        />
+        <Suspense fallback={null}>
+          <SceneViewport
+            selectedObjectId={selectedObjectId}
+            onSelectObject={handleSelectObject}
+            onSceneReady={() => setSceneReady(true)}
+            resetViewSignal={resetViewSignal}
+            showcase={showcase && !isViewingPage}
+          />
+        </Suspense>
 
         {!sceneReady && (
           <div role="status" aria-live="polite" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#F6F1E6]">
