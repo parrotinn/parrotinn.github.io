@@ -13,6 +13,8 @@ import type {
   NavCategoryId,
 } from './types/inn';
 import { getCircularObjectIndex } from './utils/pricing';
+import { pathToRoute, routeTitle, routeToPath, type PageRoute } from './utils/routes';
+import { trackPageView } from './analytics';
 
 // 3D 場景（含 three.js）另外拆檔，晚一步載入：Logo、選單、私訊預約按鈕先出現
 const SceneViewport = lazy(() =>
@@ -25,14 +27,44 @@ const prefersReducedMotion = () =>
 
 export default function App() {
   const dataStore = INITIAL_DATA_STORE;
+  // 打開網站時看網址：直接打開某個內頁的網址（例如 /boarding/boarding-calculator/）就進那一頁
+  const [activeRoute, setActiveRoute] = useState<PageRoute | null>(() =>
+    pathToRoute(window.location.pathname),
+  );
+  // 直接從內頁網址進來時，3D 場景也要選到那個分類的物件
+  const [initialObjectId] = useState<InteractiveObjectId | null>(() => {
+    const r = pathToRoute(window.location.pathname);
+    return r ? (NAV_CATEGORIES.find((c) => c.id === r.categoryId)?.objectId ?? null) : null;
+  });
   const [selectedObjectId, setSelectedObjectId] =
-    useState<InteractiveObjectId | null>(null);
-  const [activeRoute, setActiveRoute] = useState<{
-    categoryId: NavCategoryId;
-    subItemId: string;
-    faqCategoryId?: FaqCategoryId | null;
-  } | null>(null);
+    useState<InteractiveObjectId | null>(initialObjectId);
   const [sceneReady, setSceneReady] = useState(false);
+
+  // 頁面 → 網址：切換內頁時更新網址列（可以上一頁／下一頁）、分頁標題，並記一次頁面瀏覽
+  useEffect(() => {
+    const path = routeToPath(activeRoute);
+    const title = routeTitle(activeRoute);
+    if (window.location.pathname !== path) {
+      window.history.pushState(null, '', path);
+    }
+    document.title = title;
+    trackPageView(path, title);
+  }, [activeRoute?.categoryId, activeRoute?.subItemId, activeRoute?.faqCategoryId]);
+
+  // 網址 → 頁面：按瀏覽器的上一頁／下一頁
+  useEffect(() => {
+    const onPopState = () => {
+      const r = pathToRoute(window.location.pathname);
+      setShowcase(false);
+      setActiveRoute(r);
+      setSelectedObjectId(
+        r ? (NAV_CATEGORIES.find((c) => c.id === r.categoryId)?.objectId ?? null) : null,
+      );
+      if (!r) setResetViewSignal((n) => n + 1);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [resetViewSignal, setResetViewSignal] = useState(0);
   // 展示模式：雙擊左上 Logo 進入，隱藏物件介紹按鈕、以首頁初始俯角逆時針環繞；點其他按鈕即結束
   const [showcase, setShowcase] = useState(false);

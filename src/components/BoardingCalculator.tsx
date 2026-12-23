@@ -18,6 +18,7 @@ import {
   SPECIES_BY_ID,
   SPECIES_GROUPS,
 } from '../utils/quoteData';
+import { trackEvent } from '../analytics';
 
 interface BoardingCalculatorProps {
   /** 保留介面相容；報價規則以 utils/quoteData.ts（店家報價 Skill）為準 */
@@ -315,12 +316,14 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       document.body.removeChild(ta);
     }
     setCopied(true);
+    trackEvent('quote_copy');
     window.setTimeout(() => setCopied(false), 2200);
   };
 
   const handleCopyAndBook = () => {
     if (!quoteText) return;
     copyTextSync(quoteText);
+    trackEvent('quote_copy_and_book');
     window.open(messengerUrl, '_blank', 'noopener,noreferrer');
     setCopiedBook(true);
     window.setTimeout(() => setCopiedBook(false), 4000);
