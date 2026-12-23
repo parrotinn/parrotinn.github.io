@@ -155,7 +155,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
     parkingMapUrl:
       'https://www.google.com/maps/dir/?api=1&destination=%E9%8E%AE%E6%B1%9F%E5%81%9C%E8%BB%8A%E5%A0%B4+%E6%A1%83%E5%9C%92%E5%B8%82%E8%98%86%E7%AB%B9%E5%8D%80%E9%8E%AE%E6%B1%9F%E8%A1%974%E8%99%9F&travelmode=driving',
     parkingNote: '開車前來的家長可先至鄰近「鎮江停車場」停放，再步行前往；若攜帶大型運輸籠，請提前聯繫協助引導下籠位置。',
-    businessHours: '10:00–22:00全年無休（春節除外），採線上預約制',
+    businessHours: '10:00–22:00 全年無休（春節除外），採線上預約制',
     phones: ['0955199588', '0936991996'],
     facebookUrl: 'https://www.facebook.com/profile.php?id=100064305327243',
     messengerUrl: 'https://m.me/2094541864171679',

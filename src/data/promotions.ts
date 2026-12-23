@@ -33,7 +33,7 @@ export const WEB_PROMO_UNTIL = '2027-03-31';
 export const PROMOTIONS: Promotion[] = [
   {
     id: WEB_PROMO_ID,
-    title: '官網預約優惠',
+    title: '🎁 官網預約優惠',
     period: '2026/12/01 – 2027/03/31',
     status: 'active',
     body: '第一次住宿的顧客，預約時私訊出示這則活動訊息的截圖，當次住宿享 9 折優惠。',
