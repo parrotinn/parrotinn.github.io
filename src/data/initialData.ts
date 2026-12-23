@@ -1565,7 +1565,8 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       subItemId: 'business-info',
       title: '店家資訊',
       paragraphs: [],
-      mediaIds: ['map-interchange', 'placeholder-registration'],
+      // 行車路線圖（map-interchange）收在交通方式「開車」卡片裡展開
+      mediaIds: ['placeholder-registration'],
       specialWidget: 'business-contact',
     },
     {

@@ -238,6 +238,7 @@ export function ContentPage({
   const [cageZoneFilter, setCageZoneFilter] = useState<(typeof CAGE_SHOP_ZONES)[number]>('全部');
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
   const [showRegistration, setShowRegistration] = useState(false);
+  const [expandedTransit, setExpandedTransit] = useState<string | null>(null);
   const swipeRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
 
   const toggleFaqItem = (id: string) => {
@@ -460,8 +461,17 @@ export function ContentPage({
     <section className="mb-6 space-y-5 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6">
       <h2 className="text-xl font-bold text-[#28221B]">交通方式</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {TRANSIT_GUIDE.map((t) => (
-          <div key={t.title} className="rounded-2xl border border-[#28221B]/12 bg-white p-5 text-sm leading-6">
+        {TRANSIT_GUIDE.map((t) => {
+          const expandAsset = t.expandMedia ? mediaMap.get(t.expandMedia.mediaId) : undefined;
+          const isOpen = expandedTransit === t.title && Boolean(expandAsset?.url);
+          return (
+          // 展開路線圖時，這張卡片佔滿整排，圖才看得清楚
+          <div
+            key={t.title}
+            className={`rounded-2xl border border-[#28221B]/12 bg-white p-5 text-sm leading-6 ${
+              isOpen ? 'sm:col-span-2 lg:col-span-3' : ''
+            }`}
+          >
             <p className="text-[#6B5F50]">{t.title}</p>
             <p className="mt-1 font-bold text-[#28221B]">
               {t.method}
@@ -479,8 +489,29 @@ export function ContentPage({
               )}
             </p>
             <p className="mt-1 text-[#4F463B]">{t.note}</p>
+            {t.expandMedia && expandAsset?.url && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setExpandedTransit(isOpen ? null : t.title)}
+                  aria-expanded={isOpen}
+                  className="mt-2 flex items-center gap-1 text-sm font-semibold text-[color:var(--color-accent)] hover:text-[color:var(--color-accent-deep)]"
+                >
+                  {isOpen ? '收起行車路線' : t.expandMedia.label}
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="mt-3">
+                    <MediaCard asset={expandAsset as MediaAsset & { url: string }} />
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        ))}
+          );
+        })}
       </div>
       <div className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white">
         <iframe

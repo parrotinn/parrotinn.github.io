@@ -225,23 +225,25 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
 
 /**
  * 卡片左側的縱向線：進行中的活動用赤陶紅線（最上面標「進行中」），
- * 已結束的活動用灰線，從第一張已結束的卡片旁邊開始。
+ * 已結束的活動用灰線（最上面標「已結束」），從第一張已結束的卡片旁邊開始。
  */
 function PromotionGroup({
   promos,
   messengerUrl,
   lineCls,
   label,
+  labelCls,
 }: {
   promos: Promotion[];
   messengerUrl: string;
   lineCls: string;
-  label?: string;
+  label: string;
+  labelCls: string;
 }) {
   if (!promos.length) return null;
   return (
     <div>
-      {label && <p className="mb-2 text-sm font-bold text-[color:var(--color-accent)]">{label}</p>}
+      <p className={`mb-2 text-sm font-bold ${labelCls}`}>{label}</p>
       <div className="flex gap-3 sm:gap-4">
         <div aria-hidden="true" className={`w-1 shrink-0 rounded-full ${lineCls}`} />
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
@@ -262,11 +264,14 @@ export function Promotions({ promotions, messengerUrl }: { promotions: Promotion
         messengerUrl={messengerUrl}
         lineCls="bg-[color:var(--color-accent)]"
         label="進行中"
+        labelCls="text-[color:var(--color-accent)]"
       />
       <PromotionGroup
         promos={promotions.filter((p) => p.status === 'ended')}
         messengerUrl={messengerUrl}
         lineCls="bg-[#CFC6B8]"
+        label="已結束"
+        labelCls="text-[#8A7F72]"
       />
     </div>
   );
