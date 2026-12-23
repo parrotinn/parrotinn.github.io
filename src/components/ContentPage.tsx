@@ -734,17 +734,17 @@ export function ContentPage({
       {/* 圖片下方的補充文字（例如園區導覽下方的設備介紹） */}
       {block.afterMediaText && (
         <div className="mb-6 space-y-4">
-          {/* 以空行分段，每段一張全寬卡片（上下排列）；段落第一行「【標題】」當卡片標題，標題與內文之間空一行 */}
-          {block.afterMediaText.split(/\n\s*\n/).map((section, i) => {
+          {/* 以「【標題】」前的空行分段，每段一張全寬卡片（上下排列）；段落第一行「【標題】」當卡片標題，標題與內文之間空一行 */}
+          {block.afterMediaText.split(/\n\s*\n(?=(?:\*\*)?【)/).map((section, i) => {
             const [firstLine, ...rest] = section.split('\n');
             const heading = firstLine.match(/^(?:\*\*)?【(.+)】(?:\*\*)?$/)?.[1];
-            const body = heading ? rest.join('\n') : section;
+            const body = heading ? rest.join('\n').trim() : section;
             return (
               <div
                 key={i}
                 className="rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6"
               >
-                {heading && <h3 className="mb-7 text-base font-bold text-[#28221B] sm:text-lg">{heading}</h3>}
+                {heading && <h3 className="mb-4 text-base font-bold text-[#28221B] sm:text-lg">{heading}</h3>}
                 <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
                   {renderRichText(body)}
                 </p>
