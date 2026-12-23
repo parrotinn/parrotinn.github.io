@@ -20,7 +20,7 @@ export const MAX_DISCOUNT = 25; // 每隻鳥最多折 25%（75 折封頂）
 export const WEB_PROMO_PCT = 10;
 export const WEB_PROMO_START = '2026-12-01'; // 入住日在這段期間內才適用
 export const WEB_PROMO_END = '2027-03-31';
-export const WEB_PROMO_MAX_NIGHTS = 30; // 住宿一個月（含）以內
+export const WEB_PROMO_MAX_NIGHTS = 31; // 住宿一個月（含）以內
 export const WEB_PROMO_LABEL = '官網預約優惠9折';
 
 export interface QuoteBird {

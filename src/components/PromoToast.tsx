@@ -3,12 +3,13 @@ import { X } from 'lucide-react';
 import { WEB_PROMO_UNTIL } from '../data/promotions';
 import { trackEvent } from '../analytics';
 
-// 首頁右下角的「首次預約 9 折」小卡：
-// 3D 載入完後從右邊滑出；點卡片 → 優惠活動介紹；按叉或往右滑 → 關掉，同一台裝置不再出現。
+// 首頁右下角的「首次預約 9 折」小卡（提醒用，優惠本身在優惠活動介紹頁隨時看得到）：
+// 這台裝置第一次打開官網時，3D 載入完後從右邊滑出；點卡片 → 優惠活動介紹；按叉或往右滑 → 關掉。
+// 出現過一次就記在這台裝置上，下次再打開官網不再出現（同一次瀏覽中回到首頁仍會顯示，直到關掉）。
 // 活動結束（WEB_PROMO_UNTIL 之後）自動不顯示。
-const STORAGE_KEY = 'parrotinn-promo-web2027-dismissed';
+const STORAGE_KEY = 'parrotinn-promo-web2027-shown';
 
-function wasDismissed(): boolean {
+function wasShown(): boolean {
   try {
     return window.localStorage.getItem(STORAGE_KEY) === '1';
   } catch {
@@ -16,7 +17,7 @@ function wasDismissed(): boolean {
   }
 }
 
-function rememberDismissed() {
+function rememberShown() {
   try {
     window.localStorage.setItem(STORAGE_KEY, '1');
   } catch {
@@ -35,7 +36,7 @@ interface PromoToastProps {
 }
 
 export function PromoToast({ visible, onOpen }: PromoToastProps) {
-  const [dismissed, setDismissed] = useState(() => wasDismissed() || todayTaipei() > WEB_PROMO_UNTIL);
+  const [dismissed, setDismissed] = useState(() => wasShown() || todayTaipei() > WEB_PROMO_UNTIL);
   const [entered, setEntered] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -48,14 +49,17 @@ export function PromoToast({ visible, onOpen }: PromoToastProps) {
       setEntered(false);
       return;
     }
-    const t = window.setTimeout(() => setEntered(true), 1200);
+    const t = window.setTimeout(() => {
+      setEntered(true);
+      rememberShown();
+    }, 1200);
     return () => window.clearTimeout(t);
   }, [visible, dismissed]);
 
   if (dismissed || !visible) return null;
 
   const close = (how: 'button' | 'swipe') => {
-    rememberDismissed();
+    rememberShown();
     trackEvent('promo_card_close', { method: how });
     setLeaving(true);
     window.setTimeout(() => setDismissed(true), 250);

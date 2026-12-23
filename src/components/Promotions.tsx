@@ -137,12 +137,8 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
   return (
     <article
       id={promo.id}
-      className={`min-w-0 scroll-mt-24 rounded-2xl border p-5 sm:p-6 ${
-        // 卡片底色：跟「每日住宿日程表」區塊同一組；截圖用的優惠卡加赤陶紅外框
-        promo.screenshot
-          ? 'border-2 border-[color:var(--color-accent)] bg-[#FFFDF8]'
-          : 'border-[#28221B]/10 bg-[#FAF6EE]/70'
-      }`}
+      // 卡片底色：跟「每日住宿日程表」區塊同一組
+      className="min-w-0 scroll-mt-24 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
@@ -165,12 +161,6 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             <li key={t}>{t}</li>
           ))}
         </ul>
-      )}
-      {promo.screenshot && (
-        <p className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#FBF2EC] px-3.5 py-2.5 text-sm font-semibold text-[#9E3D21]">
-          <span>📸 截圖這張卡片，預約時傳給我們</span>
-          <span className="shrink-0 text-xs font-medium text-[#7A6A58]">鸚鵡客棧 Parrot Inn</span>
-        </p>
       )}
 
       {promo.images && promo.images.length > 1 && (
@@ -227,12 +217,51 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
   );
 }
 
+/**
+ * 卡片左側的縱向線：進行中的活動用赤陶紅線（最上面標「進行中」），
+ * 已結束的活動用灰線，從第一張已結束的卡片旁邊開始。
+ */
+function PromotionGroup({
+  promos,
+  messengerUrl,
+  lineCls,
+  label,
+}: {
+  promos: Promotion[];
+  messengerUrl: string;
+  lineCls: string;
+  label?: string;
+}) {
+  if (!promos.length) return null;
+  return (
+    <div>
+      {label && <p className="mb-2 text-sm font-bold text-[color:var(--color-accent)]">{label}</p>}
+      <div className="flex gap-3 sm:gap-4">
+        <div aria-hidden="true" className={`w-1 shrink-0 rounded-full ${lineCls}`} />
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
+          {promos.map((p) => (
+            <PromotionCard key={p.id} promo={p} messengerUrl={messengerUrl} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Promotions({ promotions, messengerUrl }: { promotions: Promotion[]; messengerUrl: string }) {
   return (
     <div className="grid grid-cols-1 gap-4">
-      {promotions.map((p) => (
-        <PromotionCard key={p.id} promo={p} messengerUrl={messengerUrl} />
-      ))}
+      <PromotionGroup
+        promos={promotions.filter((p) => p.status === 'active')}
+        messengerUrl={messengerUrl}
+        lineCls="bg-[color:var(--color-accent)]"
+        label="進行中"
+      />
+      <PromotionGroup
+        promos={promotions.filter((p) => p.status === 'ended')}
+        messengerUrl={messengerUrl}
+        lineCls="bg-[#CFC6B8]"
+      />
     </div>
   );
 }

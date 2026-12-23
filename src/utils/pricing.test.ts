@@ -313,10 +313,17 @@ test('官網預約優惠：按活動加 10%，與條件、任務並用，75 折�
   assert.equal(capped.roles[0].discountPct, 25);
 });
 
-test('官網預約優惠：超過 30 晚或入住日不在活動期間不適用', () => {
-  const long = ok({
+test('官網預約優惠：超過 31 晚或入住日不在活動期間不適用', () => {
+  const ok31 = ok({
     checkin: '2027-01-01',
     checkout: '2027-02-01',
+    webPromo: true,
+    birds: [{ name: '和尚', price: 350 }],
+  });
+  assert.equal(ok31.webPromoApplied, true);
+  const long = ok({
+    checkin: '2027-01-01',
+    checkout: '2027-02-02',
     webPromo: true,
     birds: [{ name: '和尚', price: 350 }],
   });

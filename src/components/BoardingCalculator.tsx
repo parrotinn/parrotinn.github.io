@@ -638,7 +638,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           <span className="min-w-0">
             <span className="block text-xs font-semibold text-[#28221B]">官網預約優惠 9 折</span>
             <span className="mt-0.5 block text-xs text-[#6B5F50]">
-              首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 30 晚以內，只折住宿費
+              首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 31 晚以內，只折住宿費
             </span>
           </span>
         </label>
