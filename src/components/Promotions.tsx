@@ -139,8 +139,8 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
       className={`min-w-0 rounded-2xl border p-5 sm:p-6 ${
         promo.images?.length ? 'sm:col-span-2' : ''
       } ${
-        // 卡片底色：使用者指定的淡米色 #F8F2E9（說明文字那張維持白色）
-        ended ? 'border-[#28221B]/10 bg-[#F8F2E9]' : 'border-[#28221B]/15 bg-[#F8F2E9] shadow-sm'
+        // 卡片底色：使用者指定的淡米色（螢幕上看起來約 #F8F2E9，色彩描述檔轉換後偏暗，設定值補到 #FBF5EF）（說明文字那張維持白色）
+        ended ? 'border-[#28221B]/10 bg-[#FBF5EF]' : 'border-[#28221B]/15 bg-[#FBF5EF] shadow-sm'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
