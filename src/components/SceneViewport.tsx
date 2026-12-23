@@ -42,13 +42,7 @@ interface SceneViewportProps {
   resetViewSignal?: number;
   /** 展示模式：隱藏物件按鈕，以首頁初始俯角逆時針環繞 */
   showcase?: boolean;
-  /** 「資訊工具」標籤右側顯示🎁（官網預約優惠提醒） */
-  promoBadge?: boolean;
-  onOpenPromo?: () => void;
 }
-
-/** 🎁 掛在哪個物件標籤的右側 */
-const PROMO_BADGE_OBJECT: InteractiveObjectId = 'obj-07-computer';
 
 const _proj = new THREE.Vector3();
 const _targetCamPos = new THREE.Vector3();
@@ -97,12 +91,9 @@ export function SceneViewport({
   onWebglError,
   resetViewSignal = 0,
   showcase = false,
-  promoBadge = false,
-  onOpenPromo,
 }: SceneViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hotspotRefs = useRef<Map<InteractiveObjectId, HTMLButtonElement>>(new Map());
-  const promoBadgeRef = useRef<HTMLButtonElement | null>(null);
   const selectedIdRef = useRef<InteractiveObjectId | null>(selectedObjectId);
   const onSelectRef = useRef(onSelectObject);
   const onReadyRef = useRef(onSceneReady);
@@ -472,19 +463,6 @@ export function SceneViewport({
         const y = (-_proj.y * 0.5 + 0.5) * height;
         const isVisible =
           inFront && x > 18 && x < width - 18 && y > 18 && y < height - 18;
-
-        // 🎁 跟著「資訊工具」標籤，貼在它的右側（每格都更新，🎁 晚出現也對得上位置）
-        if (cfg.id === PROMO_BADGE_OBJECT && promoBadgeRef.current) {
-          const badge = promoBadgeRef.current;
-          if (isVisible) {
-            badge.style.opacity = '1';
-            badge.style.pointerEvents = 'auto';
-            badge.style.transform = `translate3d(${(x + el.offsetWidth / 2 + 6).toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(0, -100%)`;
-          } else {
-            badge.style.opacity = '0';
-            badge.style.pointerEvents = 'none';
-          }
-        }
 
         const prev = lastHotspotPos.get(cfg.id);
         if (
@@ -1058,19 +1036,6 @@ export function SceneViewport({
             </button>
           );
         })}
-        {promoBadge && (
-          <button
-            ref={promoBadgeRef}
-            type="button"
-            onClick={() => onOpenPromo?.()}
-            aria-label="官網預約優惠：首次住宿享 9 折，查看優惠活動"
-            title="首次住宿享 9 折"
-            style={{ opacity: 0 }}
-            className="promo-badge absolute left-0 top-0 z-20 flex h-[26px] w-[26px] items-center justify-center rounded-full border border-white/70 bg-[#FFFDF8]/70 text-sm shadow-[0_4px_14px_rgba(28,22,16,0.22)] backdrop-blur-xl transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-accent)]"
-          >
-            <span aria-hidden="true" className="promo-badge-icon">🎁</span>
-          </button>
-        )}
       </div>
     </div>
   );

@@ -456,11 +456,12 @@ export function ContentPage({
 
   // 交通方式：標題正常、方式粗體、說明正常；下方嵌入 Google 地圖
   const renderTransitGuide = () => (
-    <div className="mb-6 space-y-4 rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-5">
-      <h3 className="text-base font-bold text-[#28221B]">交通方式</h3>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    // 外框與卡片樣式比照「住宿價格」：外層米咖啡底、內層白色卡片
+    <section className="mb-6 space-y-5 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6">
+      <h2 className="text-xl font-bold text-[#28221B]">交通方式</h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {TRANSIT_GUIDE.map((t) => (
-          <div key={t.title} className="rounded-xl border border-[#28221B]/10 bg-[#FAF6EE] p-4 text-sm leading-6">
+          <div key={t.title} className="rounded-2xl border border-[#28221B]/12 bg-white p-5 text-sm leading-6">
             <p className="text-[#6B5F50]">{t.title}</p>
             <p className="mt-1 font-bold text-[#28221B]">
               {t.method}
@@ -481,7 +482,7 @@ export function ContentPage({
           </div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-xl border border-[#28221B]/10">
+      <div className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white">
         <iframe
           src={STORE_MAP_EMBED_URL}
           title="鸚鵡客棧位置地圖"
@@ -491,7 +492,7 @@ export function ContentPage({
           allowFullScreen
         />
       </div>
-    </div>
+    </section>
   );
 
   const renderWarning = () => (

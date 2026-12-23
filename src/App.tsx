@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
-import { markPromoBadgeShown, shouldShowPromoBadge } from './utils/promoBadge';
+import { isWebPromoActive } from './utils/promoBadge';
 import {
   INITIAL_DATA_STORE,
   INTERACTIVE_OBJECTS,
@@ -15,7 +15,7 @@ import type {
 } from './types/inn';
 import { getCircularObjectIndex } from './utils/pricing';
 import { pathToRoute, routeTitle, routeToPath, type PageRoute } from './utils/routes';
-import { trackEvent, trackPageView } from './analytics';
+import { trackPageView } from './analytics';
 
 // 3D 場景（含 three.js）另外拆檔，晚一步載入：Logo、選單、私訊預約按鈕先出現
 const SceneViewport = lazy(() =>
@@ -43,11 +43,8 @@ export default function App() {
   const [selectedObjectId, setSelectedObjectId] =
     useState<InteractiveObjectId | null>(initialObjectId);
   const [sceneReady, setSceneReady] = useState(false);
-  // 🎁 官網預約優惠提醒：這台裝置第一次打開官網才顯示（顯示後記下來，下次不再出現）
-  const [showPromoBadge] = useState(shouldShowPromoBadge);
-  useEffect(() => {
-    if (sceneReady && showPromoBadge) markPromoBadgeShown();
-  }, [sceneReady, showPromoBadge]);
+  // 🎁 官網預約優惠提醒：活動期間常駐顯示在選單的「資訊工具」「優惠活動介紹」
+  const [showPromoBadge] = useState(isWebPromoActive);
 
   // 頁面 → 網址：切換內頁時更新網址列（可以上一頁／下一頁）、分頁標題，並記一次頁面瀏覽
   useEffect(() => {
@@ -230,11 +227,6 @@ export default function App() {
             onSceneReady={() => setSceneReady(true)}
             resetViewSignal={resetViewSignal}
             showcase={showcase && !isViewingPage}
-            promoBadge={showPromoBadge}
-            onOpenPromo={() => {
-              trackEvent('promo_badge_click');
-              handleSelectPage('tools', 'promotions');
-            }}
           />
         </Suspense>
         )}

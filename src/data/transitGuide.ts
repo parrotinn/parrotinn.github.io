@@ -16,7 +16,7 @@ export const TRANSIT_GUIDE: TransitItem[] = [
   {
     title: '搭台鐵＋公車',
     method: '台鐵桃園站轉 GR／5014／5015／5022／5059 公車',
-    note: '「頂南崁」站下車，步行約 5–8 分鐘即到；或桃園站前搭計程車約 15 分鐘',
+    note: '「頂南崁」站下車，步行約 5–8 分鐘；或桃園站前搭計程車約 15 分鐘',
   },
   {
     title: '搭公車',
@@ -26,7 +26,7 @@ export const TRANSIT_GUIDE: TransitItem[] = [
   {
     title: '搭高鐵',
     method: '高鐵桃園站轉機場捷運，到「山鼻站」',
-    note: '再搭計程車約 10 分鐘（約 NT$120–150），或轉 5014A 公車到南崁步行',
+    note: '再搭計程車約 10 分鐘，或轉 5014A 公車到南崁步行',
   },
   {
     title: '預約接送',
