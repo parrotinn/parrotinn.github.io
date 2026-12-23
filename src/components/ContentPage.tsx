@@ -733,14 +733,17 @@ export function ContentPage({
 
       {/* 圖片下方的補充文字（例如園區導覽下方的設備介紹） */}
       {block.afterMediaText && (
-        <div className="mb-6 grid gap-4 lg:grid-cols-3">
-          {/* 以空行分段，每段一張卡片；段落第一行「**【標題】**」當卡片標題 */}
+        <div className="-mx-4 mb-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0">
+          {/* 以空行分段，每段一張卡片；段落第一行「**【標題】**」當卡片標題。手機／平板橫向滑動，桌面三欄 */}
           {block.afterMediaText.split(/\n\s*\n/).map((section, i) => {
             const [firstLine, ...rest] = section.split('\n');
             const heading = firstLine.match(/^\*\*【(.+)】\*\*$/)?.[1];
             const body = heading ? rest.join('\n') : section;
             return (
-              <div key={i} className="rounded-2xl border border-[#28221B]/10 bg-white p-5 sm:p-6">
+              <div
+                key={i}
+                className="w-[85%] shrink-0 snap-start rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:w-[60%] sm:p-6 lg:w-auto"
+              >
                 {heading && <h3 className="mb-2 text-base font-bold text-[#28221B] sm:text-lg">{heading}</h3>}
                 <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
                   {renderRichText(body)}
