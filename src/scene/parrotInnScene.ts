@@ -1540,213 +1540,128 @@ export function createChibiStaff(
   const group = new THREE.Group();
   // 'bob'：短鮑伯頭女生（米白上衣＋咖啡色圍裙＋藍灰裙子＋咖啡色鞋），對應團隊成員第三位插圖
   const isBob = variant === 'bob';
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4cfb0, roughness: 0.68 });
+  // 造型：「圓潤公仔」——膠囊身體、大頭、眼睛反光與腮紅（2026-12-23 使用者選定）
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4cfb0, roughness: 0.6 });
   const hairMat = new THREE.MeshStandardMaterial({
     color: variant === 'male' ? 0x1f1c1a : isBob ? 0x5a3a2a : 0x3b2a22,
-    roughness: 0.75,
+    roughness: 0.6,
   });
   const shirtMat = new THREE.MeshStandardMaterial({
     // 男生照團隊成員第二位插圖：橄欖綠背心
     color: variant === 'male' ? 0x7f8e68 : isBob ? 0xf7f1e5 : 0xf7f7f5,
-    roughness: 0.82,
+    roughness: 0.7,
   });
   const bottomMat = new THREE.MeshStandardMaterial({
     color: variant === 'male' ? 0x33363b : isBob ? 0x4a5a6b : 0x7ea6c8,
-    roughness: 0.8,
+    roughness: 0.7,
   });
   const shoeMat = new THREE.MeshStandardMaterial({
     color: isBob ? 0x7a4e3a : variant === 'male' ? 0xcfd3d6 : 0xf4f4f2,
-    roughness: 0.55,
+    roughness: 0.5,
   });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.3 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.25 });
+  const shineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+  const blushMat = new THREE.MeshStandardMaterial({ color: 0xf2a3a0, roughness: 0.8 });
 
   addContactShadow(group, shadowTex, 0.5, 0.5, 0.015);
 
-  // Legs
-  const legGeo = new THREE.CylinderGeometry(0.048, 0.042, variant === 'male' ? 0.28 : 0.34, 10);
-  const leftLeg = new THREE.Mesh(legGeo, variant === 'female' ? bottomMat : skinMat);
-  leftLeg.position.set(-0.08, 0.2, 0);
-  leftLeg.castShadow = true;
-  group.add(leftLeg);
+  const part = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = group) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    parent.add(o);
+    return o;
+  };
 
-  const rightLeg = new THREE.Mesh(legGeo, variant === 'female' ? bottomMat : skinMat);
-  rightLeg.position.set(0.08, 0.2, 0);
-  rightLeg.castShadow = true;
-  group.add(rightLeg);
-
-  // 鞋子（男生是灰色拖鞋）
+  // 腿：支點在髖部（幾何往下移），走路時以髖部為軸擺動；鞋子掛在腿上一起動
+  const HIP_Y = 0.28;
+  const legGeo = new THREE.CapsuleGeometry(0.055, 0.14, 6, 12);
+  legGeo.translate(0, -0.125, 0);
+  const legMat = variant === 'female' ? bottomMat : skinMat;
+  const leftLeg = part(legGeo, legMat, -0.075, HIP_Y);
+  const rightLeg = part(legGeo, legMat, 0.075, HIP_Y);
   for (const leg of [leftLeg, rightLeg]) {
-    if (variant === 'male') {
-      const slipper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 14), shoeMat);
-      slipper.scale.set(0.85, 1, 1.25);
-      slipper.position.set(0, -0.17, 0.03);
-      leg.add(slipper);
-      continue;
-    }
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.16), shoeMat);
-    shoe.position.set(0, -0.16, 0.03);
-    leg.add(shoe);
+    const shoe = part(new THREE.SphereGeometry(0.07, 16, 12), shoeMat, 0, -0.235, 0.025, leg);
+    shoe.scale.set(1, 0.65, 1.35);
   }
 
-  // Shorts / Jeans hip（鮑伯頭女生是 A 字裙）
-  const hip = new THREE.Mesh(
-    isBob
-      ? new THREE.CylinderGeometry(0.15, 0.21, 0.22, 14)
-      : new THREE.BoxGeometry(0.28, 0.18, 0.2),
-    bottomMat,
-  );
-  hip.position.y = isBob ? 0.41 : 0.42;
-  hip.castShadow = true;
-  group.add(hip);
+  // 褲子／裙子
+  if (isBob) part(new THREE.CylinderGeometry(0.15, 0.22, 0.2, 24), bottomMat, 0, 0.33);
+  else part(new THREE.CapsuleGeometry(0.14, 0.04, 6, 20), bottomMat, 0, 0.33);
 
-  // Torso (Q-version slightly rounded)
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.36, 12), shirtMat);
-  torso.position.y = 0.67;
-  torso.castShadow = true;
-  group.add(torso);
-
-  // Arms
-  const armGeo = new THREE.CylinderGeometry(0.036, 0.034, 0.28, 8);
-  const leftArm = new THREE.Mesh(armGeo, skinMat);
-  leftArm.position.set(-0.19, 0.68, 0);
-  leftArm.castShadow = true;
-  group.add(leftArm);
-
-  const rightArm = new THREE.Mesh(armGeo, skinMat);
-  rightArm.position.set(0.19, 0.68, 0);
-  rightArm.castShadow = true;
-  group.add(rightArm);
+  // 身體
+  part(new THREE.CapsuleGeometry(0.15, 0.16, 8, 24), shirtMat, 0, 0.5);
 
   if (isBob) {
-    // 咖啡色圍裙：貼合身體弧度的胸片＋腰帶＋往外散開的下襬＋掛脖帶＋口袋
-    const apronMat = new THREE.MeshStandardMaterial({
-      color: 0x9c6b4e,
-      roughness: 0.85,
-      side: THREE.DoubleSide,
-    });
+    // 咖啡色圍裙：貼著身體的前片＋腰帶＋背後蝴蝶結
+    const apronMat = new THREE.MeshStandardMaterial({ color: 0x9c6b4e, roughness: 0.8, side: THREE.DoubleSide });
     const apronDark = new THREE.MeshStandardMaterial({ color: 0x7e5238, roughness: 0.85 });
-    const bib = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.143, 0.152, 0.2, 16, 1, true, -0.62, 1.24),
-      apronMat,
-    );
-    bib.position.y = 0.66;
-    group.add(bib);
-    const lowerApron = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.158, 0.222, 0.24, 18, 1, true, -0.78, 1.56),
-      apronMat,
-    );
-    lowerApron.position.y = 0.4;
-    group.add(lowerApron);
-    const waistBand = new THREE.Mesh(new THREE.TorusGeometry(0.154, 0.011, 6, 28), apronDark);
-    waistBand.rotation.x = Math.PI / 2;
-    waistBand.position.y = 0.54;
-    group.add(waistBand);
-    // 背後的蝴蝶結
+    part(new THREE.CylinderGeometry(0.158, 0.2, 0.34, 24, 1, true, -0.7, 1.4), apronMat, 0, 0.43);
+    const band = part(new THREE.TorusGeometry(0.158, 0.01, 6, 28), apronDark, 0, 0.47);
+    band.rotation.x = Math.PI / 2;
     for (const sx of [-1, 1]) {
-      const loop = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), apronDark);
+      const loop = part(new THREE.SphereGeometry(0.026, 8, 6), apronDark, sx * 0.03, 0.47, -0.16);
       loop.scale.set(1.3, 0.8, 0.5);
-      loop.position.set(sx * 0.03, 0.54, -0.16);
-      group.add(loop);
     }
-    // 掛脖帶
-    for (const sx of [-1, 1]) {
-      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 6), apronDark);
-      strap.position.set(sx * 0.052, 0.815, 0.112);
-      strap.rotation.set(-0.45, 0, sx * 0.3); // 上端往脖子中央收
-      group.add(strap);
-    }
-    // 胸前口袋
-    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.01), apronDark);
-    pocket.position.set(0, 0.63, 0.152);
-    group.add(pocket);
   }
 
-  if (variant !== 'male') {
-    const sleeveGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.11, 8);
-    const lSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
-    lSleeve.position.y = 0.08;
-    leftArm.add(lSleeve);
-    const rSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
-    rSleeve.position.y = 0.08;
-    rightArm.add(rSleeve);
+  // 手臂：支點在肩膀（走路擺手、打字往前伸都以肩膀為軸）
+  const SHOULDER_Y = 0.62;
+  const armGeo = new THREE.CapsuleGeometry(0.045, 0.16, 6, 12);
+  armGeo.translate(0, -0.1, 0);
+  const leftArm = part(armGeo, skinMat, -0.185, SHOULDER_Y);
+  const rightArm = part(armGeo, skinMat, 0.185, SHOULDER_Y);
+  leftArm.rotation.z = -0.18;
+  rightArm.rotation.z = 0.18;
+  for (const arm of [leftArm, rightArm]) {
+    // 打字時手臂位置不變，只往前轉（SceneViewport 讀這兩個值）
+    arm.userData.restPos = arm.position.clone();
+    arm.userData.workPos = arm.position.clone();
+    if (variant !== 'male') part(new THREE.SphereGeometry(0.06, 14, 10), shirtMat, 0, -0.01, 0, arm);
   }
 
-  // Chibi Head (oversized for cute Q-version silhouette)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), skinMat);
-  head.position.y = 1.07;
-  head.castShadow = true;
-  group.add(head);
-
-  // Hair cap
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.232, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    hairMat,
-  );
-  hair.position.set(0, 1.09, -0.015);
-  group.add(hair);
+  // 大頭＋頭髮
+  part(new THREE.SphereGeometry(0.27, 32, 24), skinMat, 0, 0.97);
+  part(new THREE.SphereGeometry(0.285, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 0.99, -0.02);
 
   if (variant === 'male') {
-    // 刺刺短髮
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 6), hairMat);
-      spike.position.set(Math.sin(a) * 0.12, 1.27, Math.cos(a) * 0.12 - 0.02);
-      spike.rotation.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
-      group.add(spike);
+    // 圓圓的刺刺短髮
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      part(new THREE.SphereGeometry(0.06, 10, 8), hairMat, Math.sin(a) * 0.15, 1.2, Math.cos(a) * 0.15 - 0.03);
     }
     // 頭上站著的巴丹鸚鵡
     const cockatoo = createPerchedBird('cockatoo');
-    cockatoo.position.set(0.07, 1.27, 0.0);
-    cockatoo.scale.setScalar(1.6);
+    cockatoo.position.set(0.06, 1.22, 0.0);
+    cockatoo.scale.setScalar(1.45);
     group.add(cockatoo);
   }
-
-  if (isBob) {
-    // 鮑伯頭：包住兩側與後腦、長度到下巴
-    const bob = new THREE.Mesh(
-      // 前方臉部留空（phi 以 +Z 為 0.5π），其餘包住
-      new THREE.SphereGeometry(0.245, 18, 14, Math.PI * 0.68, Math.PI * 1.64, 0, Math.PI * 0.72),
-      hairMat,
-    );
-    bob.position.set(0, 1.07, -0.01);
-    group.add(bob);
-    // 瀏海
-    const bangs = new THREE.Mesh(
-      new THREE.SphereGeometry(0.236, 16, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.12, Math.PI * 0.2),
-      hairMat,
-    );
-    bangs.position.set(0, 1.07, 0);
-    group.add(bangs);
-  }
-
   if (variant === 'female') {
+    // 馬尾
+    const tail = part(new THREE.SphereGeometry(0.1, 16, 12), hairMat, 0, 0.98, -0.3);
+    tail.scale.set(0.9, 1.4, 0.9);
     // 右肩（角色面向 +Z，右手邊是 -X）站著金太陽
     const conure = createPerchedBird('sunConure');
-    conure.position.set(-0.25, 0.8, 0.02);
-    conure.scale.setScalar(1.35);
+    conure.position.set(-0.24, 0.66, 0.02);
+    conure.scale.setScalar(1.45);
     group.add(conure);
   }
   if (isBob) {
+    // 鮑伯頭：包住兩側與後腦
+    part(new THREE.SphereGeometry(0.3, 32, 20, Math.PI * 0.7, Math.PI * 1.6, 0, Math.PI * 0.68), hairMat, 0, 0.97, -0.01);
     // 左肩站著玄鳳（右手操作滑鼠，不擋到）
     const tiel = createPerchedBird('cockatiel');
-    tiel.position.set(0.25, 0.8, 0.02);
-    tiel.scale.setScalar(1.35);
+    tiel.position.set(0.24, 0.66, 0.02);
+    tiel.scale.setScalar(1.45);
     group.add(tiel);
   }
 
-  if (variant === 'female') {
-    // Ponytail
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 8), hairMat);
-    tail.position.set(0, 1.02, -0.24);
-    tail.rotation.x = -0.5;
-    group.add(tail);
-  }
-
-  // Cute eyes facing +Z
+  // 眼睛（含反光）＋腮紅，面向 +Z
   for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
-    eye.position.set(sx * 0.075, 1.06, 0.195);
-    group.add(eye);
+    part(new THREE.SphereGeometry(0.034, 14, 10), eyeMat, sx * 0.09, 0.95, 0.245);
+    part(new THREE.SphereGeometry(0.011, 8, 6), shineMat, sx * 0.09 + 0.01, 0.965, 0.275);
+    const blush = part(new THREE.SphereGeometry(0.035, 12, 8), blushMat, sx * 0.16, 0.89, 0.2);
+    blush.scale.set(1, 0.55, 0.4);
   }
 
   group.position.copy(waypoints[0]);

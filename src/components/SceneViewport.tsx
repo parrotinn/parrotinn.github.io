@@ -577,14 +577,14 @@ export function SceneViewport({
           }
           rig.leftLeg.rotation.x *= 0.8;
           rig.rightLeg.rotation.x *= 0.8;
-          // 手臂以肩膀為支點往前伸（圓柱的中心往前上方移，讓上端留在肩膀）
+          // 手臂以肩膀為支點往前伸（位置由人物模型的 userData 提供）
           rig.leftArm.rotation.x = -1.05 + Math.sin(elapsedSec * 17) * 0.07;
           rig.rightArm.rotation.x = -1.05 + Math.sin(elapsedSec * 17 + 1.6) * 0.07;
-          rig.leftArm.position.set(-0.19, 0.75, 0.12);
-          rig.rightArm.position.set(0.19, 0.75, 0.12);
+          rig.leftArm.position.copy(rig.leftArm.userData.workPos);
+          rig.rightArm.position.copy(rig.rightArm.userData.workPos);
           if (rig.workTimer === 0) {
-            rig.leftArm.position.set(-0.19, 0.68, 0);
-            rig.rightArm.position.set(0.19, 0.68, 0);
+            rig.leftArm.position.copy(rig.leftArm.userData.restPos);
+            rig.rightArm.position.copy(rig.rightArm.userData.restPos);
             built.computerState.target = 0;
             rig.pauseTimer = 0.9; // 等鍵盤滑鼠收好再離開
           }

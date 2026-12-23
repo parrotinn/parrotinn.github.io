@@ -9,8 +9,8 @@
 
 @layer base {
   :root {
-    --font-sans: 'Huninn', 'Noto Sans TC', 'DM Sans', system-ui, -apple-system, sans-serif;
-    --font-serif: 'Huninn', 'Noto Serif TC', Georgia, serif;
+    --font-sans: 'Chiron GoRound TC', 'Noto Sans TC', 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Chiron GoRound TC', 'Noto Serif TC', Georgia, serif;
     --color-canvas: #f6f1e6;
     --color-surface: #fffdf8;
     --color-surface-muted: #ede5d4;
@@ -112,19 +112,3 @@ html {
   scrollbar-width: none;
 }
 
-/*
- * Huninn 只有一種字重，粗體是瀏覽器自動加粗。
- * 電腦（滑鼠操作）上的自動加粗字邊會糊，改用細描邊做粗體：字形清楚、筆畫一樣變粗。
- * 手機上原本就清楚，維持瀏覽器預設。
- */
-@media (pointer: fine) {
-  html {
-    font-synthesis-weight: none;
-  }
-  :where(b, strong, h1, h2, h3, h4, h5, h6, th, .font-semibold, .font-bold, .font-extrabold, .font-black) {
-    -webkit-text-stroke: 0.028em currentColor;
-  }
-  :where(.font-normal, .font-light, .font-medium) {
-    -webkit-text-stroke: 0;
-  }
-}

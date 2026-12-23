@@ -231,7 +231,7 @@ function createWoodGrain(aniso: number) {
 
 /**
  * 層板木紋（顏色貼圖，與材質顏色相乘）：沿板子長邊（u 方向）的平切木紋，
- * 深淺年輪帶＋細纖維＋偶爾的小木節，距離一般視角也看得出是木板。
+ * 深淺年輪帶＋細纖維（不畫節疤），只要稍微看得見紋路。
  */
 function createWoodBoardColor(aniso: number) {
   const W = 1024;
@@ -279,17 +279,6 @@ function createWoodBoardColor(aniso: number) {
     const v = rnd() < 0.5;
     ctx.fillStyle = v ? `rgba(110,72,40,${0.18 * K})` : `rgba(255,245,230,${0.25 * K})`;
     ctx.fillRect(rnd() * W, rnd() * H, 12 + rnd() * 60, 1);
-  }
-  // 小木節（橢圓，周圍木紋繞開的感覺用同心淡圈表示）
-  for (let k = 0; k < 3; k++) {
-    const kx = 120 + rnd() * (W - 240);
-    const ky = 60 + rnd() * (H - 120);
-    for (let r = 4; r >= 1; r--) {
-      ctx.fillStyle = `rgba(90,55,28,${((0.12 + (4 - r) * 0.1) * K).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(kx, ky, 5 * r + 4, 2.2 * r + 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
   // 貼圖平均值（線性空間）：材質顏色除以它，讓木紋只改紋路、整體平均色調維持原本木色
   const px = ctx.getImageData(0, 0, W, H).data;
