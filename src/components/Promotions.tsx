@@ -202,7 +202,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-accent-deep)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#F1E8DA]"
           >
             <MessageCircle className="h-4 w-4" />
             {promo.messengerCta}
