@@ -1603,6 +1603,28 @@ export function createChibiStaff(
       const loop = part(new THREE.SphereGeometry(0.026, 8, 6), apronDark, sx * 0.03, 0.47, -0.16);
       loop.scale.set(1.3, 0.8, 0.5);
     }
+    // 掛脖帶：從圍裙上緣沿著胸口往上，繞到脖子後面
+    const strapPath = (pts: [number, number, number][]) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = new THREE.Vector3(...pts[i]);
+        const b = new THREE.Vector3(...pts[i + 1]);
+        const len = a.distanceTo(b);
+        const seg = part(new THREE.CylinderGeometry(0.009, 0.009, len + 0.008, 6), apronDark);
+        seg.position.copy(a).add(b).multiplyScalar(0.5);
+        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        if (i > 0) part(new THREE.SphereGeometry(0.0095, 8, 6), apronDark, a.x, a.y, a.z); // 轉折處接順
+      }
+    };
+    for (const sx of [-1, 1]) {
+      strapPath([
+        [sx * 0.062, 0.595, 0.153],
+        [sx * 0.058, 0.655, 0.133],
+        [sx * 0.05, 0.705, 0.085],
+        [sx * 0.045, 0.725, 0.0],
+      ]);
+    }
+    // 胸前口袋
+    part(new THREE.BoxGeometry(0.08, 0.05, 0.01), apronDark, 0, 0.4, 0.19).rotation.x = -0.12;
   }
 
   // 手臂：支點在肩膀（走路擺手、打字往前伸都以肩膀為軸）

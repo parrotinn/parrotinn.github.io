@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
@@ -32,6 +32,7 @@ export default function App() {
   const [resetViewSignal, setResetViewSignal] = useState(0);
   // 展示模式：雙擊左上 Logo 進入，隱藏物件介紹按鈕、以首頁初始俯角逆時針環繞；點其他按鈕即結束
   const [showcase, setShowcase] = useState(false);
+  const lastLogoTapRef = useRef(0);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -111,14 +112,17 @@ export default function App() {
       <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 p-4 md:p-5">
         <button
           type="button"
-          onClick={handleGoHome}
-          onDoubleClick={() => {
+          onClick={() => {
+            // 自己判斷「點兩下」：手機瀏覽器不一定會送出 dblclick，電腦和手機都用同一套判斷
+            const now = performance.now();
+            const isDouble = now - lastLogoTapRef.current < 400;
+            lastLogoTapRef.current = isDouble ? 0 : now;
             handleGoHome();
-            setShowcase(true);
+            if (isDouble) setShowcase(true);
           }}
           aria-label="返回 3D 模型首頁並重置視角（雙擊進入環繞展示）"
           data-testid="home-logo-btn"
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[color:var(--color-accent)] hover:bg-white"
+          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[color:var(--color-accent)] hover:bg-white"
         >
           <img
             src={import.meta.env.BASE_URL + "assets/optimized/logo_160.png"}
