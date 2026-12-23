@@ -13,7 +13,7 @@ export const TRANSIT_GUIDE: TransitItem[] = [
   {
     title: '開車',
     method: '國道 1 號南崁交流道下約 5 分鐘',
-    note: '往南崁方向沿中正路直行，右轉圳佳路即到鸚鵡客棧',
+    note: '往南崁方向沿中正路直行，右轉南華一街後再右轉圳佳路，即可抵達鸚鵡客棧',
     expandMedia: { label: '查看行車路線', mediaId: 'map-interchange' },
   },
   {
