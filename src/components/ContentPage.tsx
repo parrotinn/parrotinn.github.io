@@ -183,6 +183,19 @@ function renderRichText(text: string) {
   );
 }
 
+/** 常見問題答案：獨立一行的「【標題】」下方空半行再接內文 */
+function renderFaqAnswer(text: string) {
+  return text.split(/^(【[^】\n]+】)\n/m).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="mb-3.5 block">
+        {part}
+      </span>
+    ) : (
+      <span key={i}>{renderRichText(part)}</span>
+    ),
+  );
+}
+
 function MediaCard({
   asset,
   className = '',
@@ -1146,7 +1159,7 @@ export function ContentPage({
                         {isOpen && (
                           <div className="border-t border-[#28221B]/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
                             <p className="whitespace-pre-line text-sm leading-7 text-[#4F463B]">
-                              {renderRichText(faq.answer)}
+                              {renderFaqAnswer(faq.answer)}
                             </p>
                             {faqMedia.some((m) => m.url) && (
                               <div className="grid items-center gap-4 sm:grid-cols-3">
