@@ -30,7 +30,7 @@ export default function App() {
   } | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [resetViewSignal, setResetViewSignal] = useState(0);
-  // 展示模式：雙擊左上 Logo 進入，隱藏物件介紹按鈕、固定仰拍視角超慢速逆時針環繞；點其他按鈕即結束
+  // 展示模式：雙擊左上 Logo 進入，隱藏物件介紹按鈕、以首頁初始俯角逆時針環繞；點其他按鈕即結束
   const [showcase, setShowcase] = useState(false);
 
   useEffect(() => {

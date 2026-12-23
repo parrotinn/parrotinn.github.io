@@ -40,7 +40,7 @@ interface SceneViewportProps {
   onWebglError?: (msg: string) => void;
   /** 每次數字改變就把鏡頭平滑重置回初始視角（左上角 Logo 觸發） */
   resetViewSignal?: number;
-  /** 展示模式：隱藏物件按鈕，鏡頭固定仰拍、超慢速逆時針環繞 */
+  /** 展示模式：隱藏物件按鈕，以首頁初始俯角逆時針環繞 */
   showcase?: boolean;
 }
 
@@ -58,14 +58,17 @@ const FOCUS_HEADER_PX = 64;
 // 鏡頭可平移的合理範圍（鏡頭注視點的 X／Z 範圍，涵蓋室內、陽台與門口道路）
 const PAN_LIMIT = { minX: -6.2, maxX: 7.2, minZ: -3.6, maxZ: 3.8 };
 
-// 展示模式（雙擊 Logo）：繞模型中心的低機位仰拍，約 4 分鐘轉一圈（從上方看為逆時針）
-const SHOWCASE = {
-  center: [-0.36, -0.34] as [number, number],
-  radius: 10.5,
-  camY: 0.4,
-  lookY: 1.7,
-  speed: (Math.PI * 2) / 240,
-};
+// 展示模式（雙擊 Logo）：維持首頁初始視角的俯角與距離，只繞注視點水平旋轉，約 32 秒轉一圈（從上方看為逆時針）
+const SHOWCASE = (() => {
+  const [px, py, pz] = OVERVIEW_CAMERA.position;
+  const [tx, ty, tz] = OVERVIEW_CAMERA.target;
+  return {
+    target: [tx, ty, tz] as [number, number, number],
+    horiz: Math.hypot(px - tx, pz - tz),
+    height: py - ty,
+    speed: (Math.PI * 2) / 32,
+  };
+})();
 
 function detectSoftwareGl(): boolean {
   try {
@@ -776,19 +779,20 @@ export function SceneViewport({
 
       const inShowcase = showcaseRef.current && !activeId;
       if (inShowcase) {
-        // 展示模式：從目前方位開始，固定低機位仰拍、超慢速逆時針（俯視）環繞
+        // 展示模式：從目前方位開始，以首頁初始俯角繞模型逆時針（俯視）旋轉
         controls.enabled = false;
+        const [stx, sty, stz] = SHOWCASE.target;
         if (!wasShowcase) {
-          showcaseAngle = Math.atan2(camera.position.x - SHOWCASE.center[0], camera.position.z - SHOWCASE.center[1]);
+          showcaseAngle = Math.atan2(camera.position.x - stx, camera.position.z - stz);
         }
         showcaseAngle += SHOWCASE.speed * dt;
         _targetCamPos.set(
-          SHOWCASE.center[0] + Math.sin(showcaseAngle) * SHOWCASE.radius,
-          SHOWCASE.camY,
-          SHOWCASE.center[1] + Math.cos(showcaseAngle) * SHOWCASE.radius,
+          stx + Math.sin(showcaseAngle) * SHOWCASE.horiz,
+          sty + SHOWCASE.height,
+          stz + Math.cos(showcaseAngle) * SHOWCASE.horiz,
         );
-        _targetLookAt.set(SHOWCASE.center[0], SHOWCASE.lookY, SHOWCASE.center[1]);
-        const a = 1 - Math.exp(-1.6 * dt);
+        _targetLookAt.set(stx, sty, stz);
+        const a = 1 - Math.exp(-2.5 * dt);
         camera.position.lerp(_targetCamPos, a);
         controls.target.lerp(_targetLookAt, a);
         camera.lookAt(controls.target);

@@ -289,11 +289,24 @@ function createWoodBoardColor(aniso: number) {
       ctx.fill();
     }
   }
+  // 貼圖平均值（線性空間）：材質顏色除以它，讓木紋只改紋路、整體平均色調維持原本木色
+  const px = ctx.getImageData(0, 0, W, H).data;
+  const sum = [0, 0, 0];
+  const toLin = (v: number) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  for (let i = 0; i < px.length; i += 16) {
+    sum[0] += toLin(px[i]);
+    sum[1] += toLin(px[i + 1]);
+    sum[2] += toLin(px[i + 2]);
+  }
+  const n = px.length / 16;
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = aniso;
   t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return { texture: t, mean: [sum[0] / n, sum[1] / n, sum[2] / n] as [number, number, number] };
 }
 
 // ---------- 材質對照（依 PRD A 原始顏色辨認，只改參數） ----------
@@ -328,14 +341,14 @@ const RULES: Record<number, MatRule> = {
   0xeaeef0: { color: 0xeef0ee, roughness: 0.9, kind: 'plasterWhite' }, // 白牆：維持原本的白色，只加細微粗糙度
   0xebe8e0: { color: 0xf2ece2, roughness: 0.7 }, // 冷氣機身
   // 木作 → 往木質棕靠攏、0.6–0.8
-  0xc7a882: { color: 0xc49f78, roughness: 0.7, kind: 'woodBoard' }, // 層板：明顯木紋（貼圖會壓暗一點，底色調亮補回）
+  0xc7a882: { color: 0xb38f69, roughness: 0.7, kind: 'woodBoard' }, // 層板：只加明顯木紋，整體色調維持原本木色
   0xb18d62: { color: 0x9c7a57, roughness: 0.68, kind: 'wood' },
   0x73523a: { color: 0x6e5039, roughness: 0.78, kind: 'wood' },
   0xe3cfa9: { color: 0xd6bf98, roughness: 0.66, kind: 'wood' }, // 保溫箱木殼
   0xd6be94: { color: 0xc8ad85, roughness: 0.72, kind: 'wood' },
   // 樹枝站架底板、鹿角蕨背板 → 跟層架同一種木板顏色
-  0x564d44: { color: 0xc49f78, roughness: 0.7, kind: 'woodBoard' },
-  0x8a5e3b: { color: 0xc49f78, roughness: 0.7, kind: 'woodBoard' },
+  0x564d44: { color: 0xb38f69, roughness: 0.7, kind: 'woodBoard' },
+  0x8a5e3b: { color: 0xb38f69, roughness: 0.7, kind: 'woodBoard' },
   // 金屬籠具 → 金屬感 0.9、柔和反射
   0xcfd6db: { color: 0xd3d6d8, roughness: 0.44, metalness: 0.9 },
   0xbac2c7: { color: 0xc4c8ca, roughness: 0.46, metalness: 0.9 },
@@ -373,7 +386,7 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
   const plasterTint = createPlasterTint(aniso);
   const woodGrain = createWoodGrain(aniso);
   const woodBoard = createWoodBoardColor(aniso);
-  const created = [plasterRough, plasterTint, woodGrain, woodBoard];
+  const created = [plasterRough, plasterTint, woodGrain, woodBoard.texture];
   const seen = new Set<THREE.Material>();
 
   root.traverse((obj) => {
@@ -427,7 +440,8 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
           mat.bumpMap = woodGrain;
           mat.bumpScale = 0.6;
         } else if (rule.kind === 'woodBoard') {
-          mat.map = woodBoard;
+          mat.map = woodBoard.texture;
+          mat.color.setRGB(mat.color.r / woodBoard.mean[0], mat.color.g / woodBoard.mean[1], mat.color.b / woodBoard.mean[2]);
           mat.roughnessMap = woodGrain;
           mat.bumpMap = woodGrain;
           mat.bumpScale = 0.8;
