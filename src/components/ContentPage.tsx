@@ -744,7 +744,7 @@ export function ContentPage({
                 key={i}
                 className="rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6"
               >
-                {heading && <h3 className="mb-4 text-base font-bold text-[#28221B] sm:text-lg">{heading}</h3>}
+                {heading && <h3 className="mb-4 text-base font-bold text-[#28221B]">{heading}</h3>}
                 <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
                   {renderRichText(body)}
                 </p>
