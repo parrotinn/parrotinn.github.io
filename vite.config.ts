@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(({command}) => {
+export default defineConfig(() => {
   return {
-    // GitHub Pages 網址在 /parrot-inn/ 底下，打包時要加上這個前綴
-    base: command === 'build' ? '/parrot-inn/' : '/',
+    // GitHub Pages 網址 https://parrotinn.github.io/ 在網域根目錄，不需要路徑前綴
+    base: '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
