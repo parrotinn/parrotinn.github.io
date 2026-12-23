@@ -32,6 +32,8 @@ import type {
 import { classifySwipeGesture } from '../utils/pricing';
 import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
+import { Promotions } from './Promotions';
+import { PROMOTIONS } from '../data/promotions';
 import { RefundTimeline } from './RefundTimeline';
 import { Tour3D } from './Tour3D';
 
@@ -846,6 +848,10 @@ export function ContentPage({
             </div>
           </section>
         </div>
+      )}
+
+      {block.specialWidget === 'promotions' && (
+        <Promotions promotions={PROMOTIONS} messengerUrl={dataStore.brand.messengerUrl} />
       )}
 
       {block.specialWidget === 'daily-schedule' && (

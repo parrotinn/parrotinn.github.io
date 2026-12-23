@@ -418,12 +418,14 @@ export function SceneViewport({
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
 
     // Resize observer handles both viewport resize and top/bottom split height transitions
+    const resetPixelRatioRef = { current: () => {} };
     const handleResize = () => {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
       if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
+      resetPixelRatioRef.current(); // 視窗大小改了：重新從最高解析度開始，再依效能往下調
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -531,10 +533,46 @@ export function SceneViewport({
     let showcaseAngle = 0;
     let wasShowcase = false;
 
+    // 動態解析度：畫面跟不上螢幕更新率（例如 120Hz）時，只降低解析度倍率、不讓更新率掉下來。
+    // 只往下調、不會自己往上試（往上試會先掉幀，旋轉時看得出一頓一頓）；視窗大小改變時才重新從最高倍率開始。
+    // 螢幕更新間隔 refreshMs 在開始渲染前用幾個空白影格量出來，之後再以看到的最短間隔修正。
+    const maxPixelRatio = renderer.getPixelRatio();
+    const minPixelRatio = Math.min(1, maxPixelRatio);
+    let pixelRatio = maxPixelRatio;
+    let lastRatioChange = 0;
+    let refreshMs = 1000 / 60;
+    let frameSum = 0;
+    let frameCount = 0;
+    const adaptResolution = (now: number, intervalMs: number) => {
+      if (isSoftwareGl || intervalMs <= 0 || intervalMs > 100) return; // 分頁切走、卡頓的影格不算
+      if (intervalMs > 4) refreshMs = Math.min(refreshMs, intervalMs);
+      frameSum += intervalMs;
+      frameCount++;
+      if (frameCount < 12 || now - lastRatioChange < 500) return;
+      const avg = frameSum / frameCount;
+      frameSum = 0;
+      frameCount = 0;
+      if (avg > refreshMs * 1.2 && pixelRatio > minPixelRatio) {
+        pixelRatio = Math.max(minPixelRatio, pixelRatio - 0.25);
+        lastRatioChange = now;
+        renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(lastW, lastH);
+        pipeline?.setSize(lastW, lastH);
+      }
+    };
+    resetPixelRatioRef.current = () => {
+      pixelRatio = maxPixelRatio;
+      renderer.setPixelRatio(pixelRatio);
+      frameSum = 0;
+      frameCount = 0;
+      lastRatioChange = performance.now();
+    };
+
     function tick() {
       if (disposed) return;
 
       const now = performance.now();
+      adaptResolution(now, now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.08);
       lastTime = now;
       const elapsedSec = now / 1000;
@@ -889,7 +927,23 @@ export function SceneViewport({
       }
     }
 
-    rafId = requestAnimationFrame(tick);
+    // 先跑幾個空白影格量螢幕更新率，再開始渲染
+    {
+      const stamps: number[] = [];
+      const probe = (t: number) => {
+        if (disposed) return;
+        stamps.push(t);
+        if (stamps.length < 10) {
+          rafId = requestAnimationFrame(probe);
+          return;
+        }
+        const gaps = stamps.slice(1).map((v, i) => v - stamps[i]).sort((a, b) => a - b);
+        refreshMs = Math.max(4, gaps[Math.floor(gaps.length / 2)]);
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(probe);
+    }
 
     return () => {
       disposed = true;

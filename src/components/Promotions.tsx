@@ -1,0 +1,201 @@
+import { useRef, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
+import type { Promotion, PromotionImage } from '../data/promotions';
+
+/**
+ * 圖片輪播：沿用每日行程表的設計——上方快速切換按鈕、可左右滑動、目前那張置中放大、外側左右箭頭。
+ * 點置中的圖片會開新分頁看原圖（海報字小，方便放大閱讀）。
+ */
+function ImageCarousel({ images }: { images: PromotionImage[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const programmaticScrollRef = useRef(false);
+  const scrollTimerRef = useRef<number | null>(null);
+
+  const scrollToIndex = (idx: number) => {
+    const clamped = Math.max(0, Math.min(images.length - 1, idx));
+    setActiveIndex(clamped);
+    const container = scrollerRef.current;
+    const card = cardRefs.current[clamped];
+    if (!container || !card) return;
+    programmaticScrollRef.current = true;
+    if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+    const cRect = container.getBoundingClientRect();
+    const kRect = card.getBoundingClientRect();
+    const targetLeft = container.scrollLeft + (kRect.left - cRect.left) - (cRect.width - kRect.width) / 2;
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    scrollTimerRef.current = window.setTimeout(() => {
+      programmaticScrollRef.current = false;
+    }, 700);
+  };
+
+  const handleScroll = () => {
+    if (programmaticScrollRef.current) return;
+    const container = scrollerRef.current;
+    if (!container) return;
+    const cRect = container.getBoundingClientRect();
+    const center = cRect.left + cRect.width / 2;
+    let closestIdx = activeIndex;
+    let bestDist = Infinity;
+    cardRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const dist = Math.abs(r.left + r.width / 2 - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closestIdx = idx;
+      }
+    });
+    if (closestIdx !== activeIndex) setActiveIndex(closestIdx);
+  };
+
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {images.map((im, idx) => (
+          <button
+            key={im.url}
+            type="button"
+            onClick={() => scrollToIndex(idx)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
+              idx === activeIndex
+                ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
+                : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
+            }`}
+          >
+            {idx + 1}. {im.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="relative">
+        <div
+          ref={scrollerRef}
+          onScroll={handleScroll}
+          className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto py-6"
+          style={{ scrollbarWidth: 'thin' }}
+        >
+          <div aria-hidden="true" className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]" />
+          {images.map((im, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <button
+                key={im.url}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
+                }}
+                type="button"
+                onClick={() => (isActive ? window.open(im.url, '_blank', 'noopener') : scrollToIndex(idx))}
+                aria-label={isActive ? `開新分頁看大圖：${im.label}` : `切換到：${im.label}`}
+                className={`snap-center shrink-0 overflow-hidden rounded-2xl border bg-white transition-all duration-300 ease-out ${
+                  isActive
+                    ? 'w-64 scale-105 cursor-zoom-in border-[#3D2B1F] shadow-lg sm:w-72'
+                    : 'w-64 scale-90 border-[#28221B]/12 opacity-75 hover:opacity-95 sm:w-72'
+                }`}
+              >
+                <img
+                  src={im.url}
+                  alt={im.alt}
+                  loading="lazy"
+                  decoding="async"
+                  width={1222}
+                  height={1632}
+                  className="block h-auto w-full"
+                />
+              </button>
+            );
+          })}
+          <div aria-hidden="true" className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]" />
+        </div>
+
+        {[
+          { dir: -1, label: '上一張', pos: 'left-[max(0px,calc(50%-134px-46px))] sm:left-[calc(50%-151px-52px)]', Icon: ChevronLeft, hidden: activeIndex === 0 },
+          { dir: 1, label: '下一張', pos: 'right-[max(0px,calc(50%-134px-46px))] sm:right-[calc(50%-151px-52px)]', Icon: ChevronRight, hidden: activeIndex === images.length - 1 },
+        ].map(({ dir, label, pos, Icon, hidden }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => scrollToIndex(activeIndex + dir)}
+            aria-label={label}
+            tabIndex={hidden ? -1 : 0}
+            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#3D2B1F]/20 bg-white/70 text-[#3D2B1F] shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
+              hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
+            }`}
+          >
+            <Icon className="h-5 w-5" />
+          </button>
+        ))}
+      </div>
+      <p className="text-center text-xs text-[#7D7161]">左右滑動或點上方按鈕切換；點中間的圖片可以看大圖</p>
+    </div>
+  );
+}
+
+function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl: string }) {
+  const ended = promo.status === 'ended';
+  return (
+    <article
+      className={`min-w-0 rounded-2xl border bg-white p-5 sm:p-6 ${
+        promo.images?.length ? 'sm:col-span-2' : ''
+      } ${ended ? 'border-[#28221B]/10' : 'border-[#28221B]/15 shadow-sm'}`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+            ended ? 'bg-[#EAE6DF] text-[#6F665A]' : 'bg-[color:var(--color-accent)] text-white'
+          }`}
+        >
+          {ended ? '已結束・不定期' : '進行中'}
+        </span>
+        <span className="inline-flex items-center gap-1 text-xs text-[#6A5F50]">
+          <CalendarDays className="h-3.5 w-3.5" />
+          {promo.period}
+        </span>
+      </div>
+      <h3 className={`mt-3 text-lg font-bold ${ended ? 'text-[#5B5145]' : 'text-[#28221B]'}`}>{promo.title}</h3>
+      <p className="mt-2 text-sm leading-7 text-[#4F463B]">{promo.body}</p>
+
+      {promo.images && promo.images.length > 0 && (
+        <div className="mt-4">
+          <ImageCarousel images={promo.images} />
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {promo.link && (
+          <a
+            href={promo.link.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#F1E8DA]"
+          >
+            <ExternalLink className="h-4 w-4" />
+            {promo.link.label}
+          </a>
+        )}
+        {promo.messengerCta && (
+          <a
+            href={messengerUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-accent-deep)]"
+          >
+            <MessageCircle className="h-4 w-4" />
+            {promo.messengerCta}
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function Promotions({ promotions, messengerUrl }: { promotions: Promotion[]; messengerUrl: string }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {promotions.map((p) => (
+        <PromotionCard key={p.id} promo={p} messengerUrl={messengerUrl} />
+      ))}
+    </div>
+  );
+}

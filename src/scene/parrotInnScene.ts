@@ -250,7 +250,7 @@ interface ParrotMaterialSet {
   crestMat?: THREE.MeshStandardMaterial;
 }
 
-function createParrotMesh(
+export function createParrotMesh(
   species: ParrotSpecies,
   matCache?: Map<ParrotSpecies, ParrotMaterialSet>,
   sharedBeakMat?: THREE.MeshStandardMaterial,
@@ -579,7 +579,14 @@ function createSteelCage(
   g.add(perch);
 
   // Species-specific parrot perched cleanly inside cage (no crystal toys)
-  const parrot = createParrotMesh(species, parrotMatCache, sharedBeakMat);
+  // 灰色小鳥改成玄鳳、黃色小鳥改成金太陽（沿用員工肩上那兩隻的模型，放大到跟其他小鸚鵡一樣大）
+  let parrot: THREE.Group;
+  if (species === 'small-grey' || species === 'small-yellow') {
+    parrot = createPerchedBird(species === 'small-grey' ? 'cockatiel' : 'sunConure');
+    parrot.scale.setScalar(1.35);
+  } else {
+    parrot = createParrotMesh(species, parrotMatCache, sharedBeakMat);
+  }
   parrot.position.set(0, perchY + 0.01, 0);
   parrot.rotation.y = yaw;
   g.add(parrot);

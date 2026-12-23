@@ -39,9 +39,9 @@ export interface ColorShareSpec {
 
 export const SMALL_CAGE_COLOR_SPECS: readonly ColorShareSpec[] = [
   { species: 'small-green', label: '綠色', targetPercent: 30 },
-  { species: 'small-yellow', label: '黃色', targetPercent: 16 },
+  { species: 'small-yellow', label: '黃色（金太陽）', targetPercent: 16 },
   { species: 'small-blue', label: '藍色', targetPercent: 13 },
-  { species: 'small-grey', label: '灰色', targetPercent: 12 },
+  { species: 'small-grey', label: '灰色（玄鳳）', targetPercent: 12 },
   { species: 'small-white', label: '白色', targetPercent: 9 },
   { species: 'small-black', label: '黑色', targetPercent: 8 },
   { species: 'small-brown', label: '棕色', targetPercent: 4 },

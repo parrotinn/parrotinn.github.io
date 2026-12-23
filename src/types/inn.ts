@@ -92,6 +92,7 @@ export interface ContentBlock {
     | 'shops'
     | 'google-reviews'
     | 'donations'
+    | 'promotions'
     | 'env-disabled-tour'
     | 'business-contact'
     | 'boarding-flow';

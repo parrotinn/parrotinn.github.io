@@ -561,7 +561,7 @@ const ModelHazeShader = {
       float t1 = min(min(tmx.x, tmx.y), tmx.z);
       float acc = 0.0;
       if (t1 > t0) {
-        const int N = 24;
+        const int N = 12; // 12 步已足夠平滑，比 24 步省一半運算
         float dt = (t1 - t0) / float(N);
         for (int i = 0; i < N; i++) {
           vec3 p = uCamPos + rd * (t0 + (float(i) + 0.5) * dt);

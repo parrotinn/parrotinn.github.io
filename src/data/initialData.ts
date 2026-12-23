@@ -208,9 +208,10 @@ export const NAV_CATEGORIES: NavCategory[] = [
     id: 'tools',
     label: '資訊工具',
     objectId: 'obj-07-computer',
-    description: 'Google 評價快照、公益捐款紀錄與常見問答。',
+    description: 'Google 評價快照、優惠活動介紹、公益捐款紀錄與常見問答。',
     subItems: [
       { id: 'google-reviews', label: 'Google 地圖評價' },
+      { id: 'promotions', label: '優惠活動介紹' },
       { id: 'donation-records', label: '善心捐款紀錄' },
       {
         id: 'boarding-faq',
@@ -1929,6 +1930,14 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       title: 'Google 地圖評價',
       paragraphs: [],
       specialWidget: 'google-reviews',
+    },
+    {
+      id: 'cb-promotions',
+      categoryId: 'tools',
+      subItemId: 'promotions',
+      title: '優惠活動介紹',
+      paragraphs: ['目前與過去的住宿優惠活動。各項優惠的適用條件以粉專公告為準，預約時請與小編確認。'],
+      specialWidget: 'promotions',
     },
     {
       id: 'cb-donations',
