@@ -73,19 +73,24 @@ async function main() {
   const paths = ['/', ...allRoutes().map(routeToPath)];
   let done = 0;
   try {
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 900 });
-    // 讓網站知道現在是 prerender：不送 GA、不載 3D 場景
-    await page.evaluateOnNewDocument(() => {
-      (window as unknown as { __PRERENDER__: boolean }).__PRERENDER__ = true;
-    });
-    // 3D 模型與導覽大圖不需要，擋掉加快速度
-    await page.setRequestInterception(true);
-    page.on('request', (r) => {
-      const u = r.url();
-      if (/\.(glb|gltf)$/.test(u) || u.includes('/tour/') || !u.startsWith(`http://127.0.0.1:${port}`)) r.abort();
-      else r.continue();
-    });
+    const newPage = async () => {
+      const page = await browser.newPage();
+      await page.setViewport({ width: 1280, height: 900 });
+      // 讓網站知道現在是 prerender：不送 GA、不載 3D 場景
+      await page.evaluateOnNewDocument(() => {
+        (window as unknown as { __PRERENDER__: boolean }).__PRERENDER__ = true;
+      });
+      // 3D 模型與導覽大圖不需要，擋掉加快速度
+      await page.setRequestInterception(true);
+      page.on('request', (r) => {
+        const u = r.url();
+        if (/\.(glb|gltf)$/.test(u) || u.includes('/tour/') || !u.startsWith(`http://127.0.0.1:${port}`)) r.abort();
+        else r.continue();
+      });
+      return page;
+    };
+    let page = await newPage();
+    const skipped: string[] = [];
 
     for (const path of paths) {
       try {
@@ -114,9 +119,15 @@ async function main() {
       writeFileSync(file, src.replace(marker, `<div id="root">${html}</div>`));
       done++;
       } catch (e) {
-        throw new Error(`prerender：${path} 失敗：${(e as Error).message}`);
+        // 單頁失敗（例如 GitHub 主機較慢，3D 導覽頁逾時）只警告、跳過：那頁照常可用，只是沒有預先產生的內容
+        console.warn(`prerender：${path} 略過：${(e as Error).message}`);
+        skipped.push(path);
+        await page.close().catch(() => {});
+        page = await newPage();
       }
     }
+    if (skipped.length === paths.length) throw new Error('prerender：全部頁面都失敗');
+    if (skipped.length) console.warn(`prerender：略過 ${skipped.length} 頁：${skipped.join('、')}`);
   } finally {
     await browser.close();
     close();
