@@ -733,8 +733,8 @@ export function ContentPage({
 
       {/* 圖片下方的補充文字（例如園區導覽下方的設備介紹） */}
       {block.afterMediaText && (
-        <div className="-mx-4 mb-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0">
-          {/* 以空行分段，每段一張卡片；段落第一行「**【標題】**」當卡片標題。手機／平板橫向滑動，桌面三欄 */}
+        <div className="mb-6 space-y-4">
+          {/* 以空行分段，每段一張全寬卡片（上下排列）；段落第一行「**【標題】**」當卡片標題 */}
           {block.afterMediaText.split(/\n\s*\n/).map((section, i) => {
             const [firstLine, ...rest] = section.split('\n');
             const heading = firstLine.match(/^\*\*【(.+)】\*\*$/)?.[1];
@@ -742,7 +742,7 @@ export function ContentPage({
             return (
               <div
                 key={i}
-                className="w-[85%] shrink-0 snap-start rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:w-[60%] sm:p-6 lg:w-auto"
+                className="rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6"
               >
                 {heading && <h3 className="mb-2 text-base font-bold text-[#28221B] sm:text-lg">{heading}</h3>}
                 <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
@@ -1451,9 +1451,12 @@ export function ContentPage({
             </div>
           )}
 
-          {activeShopCategory === '鳥籠小舖' && cageZoneFilter === '外出籠 / 站架' ? (
+          {activeShopCategory === '鳥籠小舖' &&
+          cageZoneFilter !== '全部' &&
+          !dataStore.products.some((p) => p.category === '鳥籠小舖' && p.cageZone === cageZoneFilter) ? (
+            // 該專區目前沒有刊登品項
             <div className="rounded-2xl border border-dashed border-[#28221B]/20 bg-[#F8F3E8] p-8 text-center">
-              <p className="text-sm font-semibold text-[#4A4136]">外出籠 / 站架專區</p>
+              <p className="text-sm font-semibold text-[#4A4136]">{cageZoneFilter}</p>
               <p className="mt-1 text-xs text-[#6E6253]">
                 目前無線上刊登品項，歡迎來店現場挑選或私訊粉絲專頁洽詢。
               </p>
