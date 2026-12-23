@@ -229,6 +229,73 @@ function createWoodGrain(aniso: number) {
   );
 }
 
+/**
+ * 層板木紋（顏色貼圖，與材質顏色相乘）：沿板子長邊（u 方向）的平切木紋，
+ * 深淺年輪帶＋細纖維＋偶爾的小木節，距離一般視角也看得出是木板。
+ */
+function createWoodBoardColor(aniso: number) {
+  const W = 1024;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  let seed = 97531;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  ctx.fillStyle = 'rgb(255,249,240)';
+  ctx.fillRect(0, 0, W, H);
+  // 寬的深淺色帶（早材／晚材）
+  for (let y = 0; y < H; y++) {
+    const band = Math.sin(y * 0.045 + Math.sin(y * 0.011) * 3) * 0.5 + 0.5;
+    const a = 0.1 + band * 0.16;
+    ctx.fillStyle = `rgba(150,105,65,${a.toFixed(3)})`;
+    ctx.fillRect(0, y, W, 1);
+  }
+  // 年輪線：沿長邊起伏的深色細線
+  const wave = (x: number, ph: number, amp: number) =>
+    Math.sin(x * 0.006 + ph) * amp + Math.sin(x * 0.019 + ph * 2.3) * amp * 0.35;
+  for (let i = 0; i < 46; i++) {
+    const y0 = rnd() * H;
+    const ph = rnd() * 6.28;
+    const amp = 3 + rnd() * 9;
+    const dark = rnd() < 0.35;
+    ctx.strokeStyle = dark ? `rgba(95,60,32,${(0.5 + rnd() * 0.25).toFixed(2)})` : `rgba(120,80,45,${(0.28 + rnd() * 0.2).toFixed(2)})`;
+    ctx.lineWidth = dark ? 1.6 + rnd() * 2.2 : 0.8 + rnd() * 1.2;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 8) {
+      const y = y0 + wave(x, ph, amp);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // 細纖維：短的淺／深細條
+  for (let i = 0; i < 2600; i++) {
+    const v = rnd() < 0.5;
+    ctx.fillStyle = v ? 'rgba(110,72,40,0.18)' : 'rgba(255,245,230,0.25)';
+    ctx.fillRect(rnd() * W, rnd() * H, 12 + rnd() * 60, 1);
+  }
+  // 小木節（橢圓，周圍木紋繞開的感覺用同心淡圈表示）
+  for (let k = 0; k < 3; k++) {
+    const kx = 120 + rnd() * (W - 240);
+    const ky = 60 + rnd() * (H - 120);
+    for (let r = 4; r >= 1; r--) {
+      ctx.fillStyle = `rgba(90,55,28,${(0.12 + (4 - r) * 0.1).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(kx, ky, 5 * r + 4, 2.2 * r + 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = aniso;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // ---------- 材質對照（依 PRD A 原始顏色辨認，只改參數） ----------
 
 type MatRule = {
@@ -237,7 +304,7 @@ type MatRule = {
   metalness?: number;
   opacity?: number;
   emissive?: number;
-  kind?: 'plaster' | 'plasterWhite' | 'wood' | 'glass';
+  kind?: 'plaster' | 'plasterWhite' | 'wood' | 'woodBoard' | 'glass';
 };
 
 /** 底盤三色比較：網址加 ?tray=1 / 2 / 3（畫面上目標色 #6E8276 / #84968B / #5B6E63）；材質色已依燈光校正 */
@@ -261,14 +328,14 @@ const RULES: Record<number, MatRule> = {
   0xeaeef0: { color: 0xeef0ee, roughness: 0.9, kind: 'plasterWhite' }, // 白牆：維持原本的白色，只加細微粗糙度
   0xebe8e0: { color: 0xf2ece2, roughness: 0.7 }, // 冷氣機身
   // 木作 → 往木質棕靠攏、0.6–0.8
-  0xc7a882: { color: 0xb38f69, roughness: 0.7, kind: 'wood' },
+  0xc7a882: { color: 0xc49f78, roughness: 0.7, kind: 'woodBoard' }, // 層板：明顯木紋（貼圖會壓暗一點，底色調亮補回）
   0xb18d62: { color: 0x9c7a57, roughness: 0.68, kind: 'wood' },
   0x73523a: { color: 0x6e5039, roughness: 0.78, kind: 'wood' },
   0xe3cfa9: { color: 0xd6bf98, roughness: 0.66, kind: 'wood' }, // 保溫箱木殼
   0xd6be94: { color: 0xc8ad85, roughness: 0.72, kind: 'wood' },
   // 樹枝站架底板、鹿角蕨背板 → 跟層架同一種木板顏色
-  0x564d44: { color: 0xb38f69, roughness: 0.7, kind: 'wood' },
-  0x8a5e3b: { color: 0xb38f69, roughness: 0.7, kind: 'wood' },
+  0x564d44: { color: 0xc49f78, roughness: 0.7, kind: 'woodBoard' },
+  0x8a5e3b: { color: 0xc49f78, roughness: 0.7, kind: 'woodBoard' },
   // 金屬籠具 → 金屬感 0.9、柔和反射
   0xcfd6db: { color: 0xd3d6d8, roughness: 0.44, metalness: 0.9 },
   0xbac2c7: { color: 0xc4c8ca, roughness: 0.46, metalness: 0.9 },
@@ -305,7 +372,8 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
   const plasterRough = createPlasterRoughness(aniso);
   const plasterTint = createPlasterTint(aniso);
   const woodGrain = createWoodGrain(aniso);
-  const created = [plasterRough, plasterTint, woodGrain];
+  const woodBoard = createWoodBoardColor(aniso);
+  const created = [plasterRough, plasterTint, woodGrain, woodBoard];
   const seen = new Set<THREE.Material>();
 
   root.traverse((obj) => {
@@ -358,6 +426,11 @@ export function applySkinBMaterials(root: THREE.Object3D, renderer: THREE.WebGLR
           mat.roughnessMap = woodGrain;
           mat.bumpMap = woodGrain;
           mat.bumpScale = 0.6;
+        } else if (rule.kind === 'woodBoard') {
+          mat.map = woodBoard;
+          mat.roughnessMap = woodGrain;
+          mat.bumpMap = woodGrain;
+          mat.bumpScale = 0.8;
         } else if (rule.kind === 'glass') {
           mat.envMapIntensity = 1.6;
         }

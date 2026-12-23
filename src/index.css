@@ -9,8 +9,8 @@
 
 @layer base {
   :root {
-    --font-sans: 'Noto Sans TC', 'DM Sans', system-ui, -apple-system, sans-serif;
-    --font-serif: 'Noto Serif TC', Georgia, serif;
+    --font-sans: 'Huninn', 'Noto Sans TC', 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Huninn', 'Noto Serif TC', Georgia, serif;
     --color-canvas: #f6f1e6;
     --color-surface: #fffdf8;
     --color-surface-muted: #ede5d4;

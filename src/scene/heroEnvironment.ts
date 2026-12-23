@@ -1094,7 +1094,7 @@ function buildSaccharum(seed: number, fan = false) {
   const o = new THREE.Vector3();
   for (let i = 0; i < 16; i++) {
     const yaw = rnd() * Math.PI * 2;
-    const b = fan ? o.clone() : o.clone().set(Math.cos(yaw) * 0.08 * rnd(), 0, Math.sin(yaw) * 0.08 * rnd());
+    const b = o.clone(); // 這個尺寸的叢：所有葉片收在同一個生長點
     parts.push(ribbon(b, 1.0 + rnd() * 0.5, 0.035, yaw, (fan ? 0.6 : 0.35) + rnd() * 0.4, 0.15 + rnd() * 0.2, rnd() < 0.25 ? RS_LEAF_DRY : RS_LEAF));
   }
   const stems = fan ? 7 + Math.floor(rnd() * 3) : 5 + Math.floor(rnd() * 3);
@@ -1103,7 +1103,7 @@ function buildSaccharum(seed: number, fan = false) {
     const yaw = fan ? ((i + rnd() * 0.6) / stems) * Math.PI * 2 : rnd() * Math.PI * 2;
     const tilt = fan ? 0.22 + rnd() * 0.3 : 0.06 + rnd() * 0.12;
     const h = (fan ? 1.6 : 1.8) + rnd() * 0.5;
-    const b = fan ? new THREE.Vector3() : new THREE.Vector3(Math.cos(yaw) * 0.05, 0, Math.sin(yaw) * 0.05);
+    const b = new THREE.Vector3(); // 花莖也從同一個生長點長出
     const top = new THREE.Vector3(Math.cos(yaw) * h * tilt, h, Math.sin(yaw) * h * tilt);
     parts.push(culm(b, top, 0.009));
     // 花穗：從莖頂往上、往外散開的一束絲
@@ -1132,8 +1132,8 @@ function buildReed(seed: number, fan = false) {
     const yaw = fan ? ((i + rnd() * 0.6) / stems) * Math.PI * 2 : rnd() * Math.PI * 2;
     const tilt = fan ? 0.2 + rnd() * 0.28 : 0.04 + rnd() * 0.08;
     const h = (fan ? 2.0 : 2.2) + rnd() * 0.7;
-    // fan：所有莖從同一個生長點往四周散射；一般：莖分散在叢基部、整體往風向倒
-    const b = fan ? new THREE.Vector3() : new THREE.Vector3(Math.cos(yaw) * 0.12 * rnd(), 0, Math.sin(yaw) * 0.12 * rnd());
+    // 所有莖都從同一個生長點長出；fan＝往四周散射，一般＝整體往風向倒
+    const b = new THREE.Vector3();
     const lean = fan ? yaw : windYaw;
     const top = b.clone().add(new THREE.Vector3(Math.cos(lean) * h * tilt, h, Math.sin(lean) * h * tilt));
     parts.push(culm(b, top, 0.012));

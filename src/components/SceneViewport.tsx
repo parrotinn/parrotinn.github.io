@@ -40,6 +40,8 @@ interface SceneViewportProps {
   onWebglError?: (msg: string) => void;
   /** 每次數字改變就把鏡頭平滑重置回初始視角（左上角 Logo 觸發） */
   resetViewSignal?: number;
+  /** 展示模式：隱藏物件按鈕，鏡頭固定仰拍、超慢速逆時針環繞 */
+  showcase?: boolean;
 }
 
 const _proj = new THREE.Vector3();
@@ -55,6 +57,15 @@ const FOCUS_HEADER_PX = 64;
 
 // 鏡頭可平移的合理範圍（鏡頭注視點的 X／Z 範圍，涵蓋室內、陽台與門口道路）
 const PAN_LIMIT = { minX: -6.2, maxX: 7.2, minZ: -3.6, maxZ: 3.8 };
+
+// 展示模式（雙擊 Logo）：繞模型中心的低機位仰拍，約 4 分鐘轉一圈（從上方看為逆時針）
+const SHOWCASE = {
+  center: [-0.36, -0.34] as [number, number],
+  radius: 10.5,
+  camY: 0.4,
+  lookY: 1.7,
+  speed: (Math.PI * 2) / 240,
+};
 
 function detectSoftwareGl(): boolean {
   try {
@@ -76,6 +87,7 @@ export function SceneViewport({
   onSceneReady,
   onWebglError,
   resetViewSignal = 0,
+  showcase = false,
 }: SceneViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hotspotRefs = useRef<Map<InteractiveObjectId, HTMLButtonElement>>(new Map());
@@ -85,6 +97,8 @@ export function SceneViewport({
   const onErrorRef = useRef(onWebglError);
   const transitionActiveRef = useRef(false);
   const resetViewRef = useRef<() => void>(() => {});
+  const showcaseRef = useRef(showcase);
+  showcaseRef.current = showcase;
   const [hoveredId, setHoveredId] = useState<InteractiveObjectId | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -511,6 +525,9 @@ export function SceneViewport({
       timerId = window.setTimeout(poll, 5);
     }
 
+    let showcaseAngle = 0;
+    let wasShowcase = false;
+
     function tick() {
       if (disposed) return;
 
@@ -757,7 +774,26 @@ export function SceneViewport({
       const dampLambda = isSoftwareGl ? 10 : 5.5;
       const alpha = 1 - Math.exp(-dampLambda * dt);
 
-      if (!activeId) {
+      const inShowcase = showcaseRef.current && !activeId;
+      if (inShowcase) {
+        // 展示模式：從目前方位開始，固定低機位仰拍、超慢速逆時針（俯視）環繞
+        controls.enabled = false;
+        if (!wasShowcase) {
+          showcaseAngle = Math.atan2(camera.position.x - SHOWCASE.center[0], camera.position.z - SHOWCASE.center[1]);
+        }
+        showcaseAngle += SHOWCASE.speed * dt;
+        _targetCamPos.set(
+          SHOWCASE.center[0] + Math.sin(showcaseAngle) * SHOWCASE.radius,
+          SHOWCASE.camY,
+          SHOWCASE.center[1] + Math.cos(showcaseAngle) * SHOWCASE.radius,
+        );
+        _targetLookAt.set(SHOWCASE.center[0], SHOWCASE.lookY, SHOWCASE.center[1]);
+        const a = 1 - Math.exp(-1.6 * dt);
+        camera.position.lerp(_targetCamPos, a);
+        controls.target.lerp(_targetLookAt, a);
+        camera.lookAt(controls.target);
+      } else if (!activeId) {
+        if (wasShowcase) transitionActiveRef.current = true; // 離開展示模式：平滑回到初始視角
         controls.enabled = true;
         renderer.domElement.style.touchAction = 'none';
         if (transitionActiveRef.current) {
@@ -796,8 +832,14 @@ export function SceneViewport({
         }
       }
 
-      controls.update();
-      if (!activeId) clampPan();
+      // 仰拍時鏡頭低於注視點（超出 OrbitControls 的俯角限制），回到上方之前先不交給 controls，避免畫面跳動
+      if (!inShowcase && camera.position.y >= controls.target.y) {
+        controls.update();
+        if (!activeId) clampPan();
+      } else if (!inShowcase) {
+        camera.lookAt(controls.target);
+      }
+      wasShowcase = inShowcase;
 
       // 建築攝影式「移軸」：低角度時把成像往下移，地平線落在畫面上方約 1/3、模型在中下方；
       // 俯角越大（> 35°）或點選物件對焦時，移軸逐漸歸零
@@ -905,8 +947,8 @@ export function SceneViewport({
       />
 
 
-      {/* Crisp DOM Hotspot Pins projected from exact 3D anchors */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {/* Crisp DOM Hotspot Pins projected from exact 3D anchors（展示模式時隱藏） */}
+      <div className={`pointer-events-none absolute inset-0 overflow-hidden ${showcase ? 'hidden' : ''}`}>
         {INTERACTIVE_OBJECTS.map((obj) => {
           const isSelected = selectedObjectId === obj.id;
           const isHovered = hoveredId === obj.id;

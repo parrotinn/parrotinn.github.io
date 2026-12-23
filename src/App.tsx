@@ -30,18 +30,21 @@ export default function App() {
   } | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [resetViewSignal, setResetViewSignal] = useState(0);
+  // 展示模式：雙擊左上 Logo 進入，隱藏物件介紹按鈕、固定仰拍視角超慢速逆時針環繞；點其他按鈕即結束
+  const [showcase, setShowcase] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && (activeRoute || selectedObjectId)) {
+      if (e.key === 'Escape' && (activeRoute || selectedObjectId || showcase)) {
         handleGoHome();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeRoute, selectedObjectId]);
+  }, [activeRoute, selectedObjectId, showcase]);
 
   const handleGoHome = () => {
+    setShowcase(false);
     setResetViewSignal((n) => n + 1);
     setSelectedObjectId(null);
     setActiveRoute(null);
@@ -49,6 +52,7 @@ export default function App() {
   };
 
   const handleSelectObject = (id: InteractiveObjectId) => {
+    setShowcase(false);
     setSelectedObjectId(id);
     const obj = INTERACTIVE_OBJECTS.find((o) => o.id === id);
     if (!obj) return;
@@ -67,6 +71,7 @@ export default function App() {
     subItemId: string,
     faqCategoryId?: FaqCategoryId | null,
   ) => {
+    setShowcase(false);
     const cat = NAV_CATEGORIES.find((c) => c.id === categoryId);
     setSelectedObjectId(cat?.objectId ?? null);
     setActiveRoute({
@@ -107,7 +112,11 @@ export default function App() {
         <button
           type="button"
           onClick={handleGoHome}
-          aria-label="返回 3D 模型首頁並重置視角"
+          onDoubleClick={() => {
+            handleGoHome();
+            setShowcase(true);
+          }}
+          aria-label="返回 3D 模型首頁並重置視角（雙擊進入環繞展示）"
           data-testid="home-logo-btn"
           className="pointer-events-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[color:var(--color-accent)] hover:bg-white"
         >
@@ -139,6 +148,7 @@ export default function App() {
             target="_blank"
             rel="noreferrer"
             data-testid="header-booking-btn"
+            onClick={() => setShowcase(false)}
             className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[color:var(--color-accent-deep)]"
           >
             <MessageCircle className="h-4 w-4" />
@@ -167,6 +177,7 @@ export default function App() {
           onSelectObject={handleSelectObject}
           onSceneReady={() => setSceneReady(true)}
           resetViewSignal={resetViewSignal}
+          showcase={showcase && !isViewingPage}
         />
 
         {!sceneReady && (
@@ -175,7 +186,7 @@ export default function App() {
           </div>
         )}
 
-        {!isViewingPage && (
+        {!isViewingPage && !showcase && (
           <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-xs font-medium text-[#5A4F42] shadow-sm">
             <span className="hidden [@media(pointer:fine)]:inline">
               拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點左上 Logo 重置視角・點擊模型物件或右上選單瀏覽介紹

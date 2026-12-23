@@ -790,7 +790,7 @@ function createSlottedRackA(
 
     // Tactile power & thermostat toggle switches on right half of top 1/4 panel
     const switchPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, panelH * 0.52, 0.01),
+      new THREE.BoxGeometry(0.086, 0.054, 0.01), // 只比三顆按鈕大一圈，黑色飾板不再佔一大片
       incPanelMat,
     );
     switchPlate.position.set(0.13, panelY, frontZ - 0.011);
@@ -798,7 +798,7 @@ function createSlottedRackA(
 
     // 三個白色直立長方形按鈕並排
     const incButtonMat = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.4 });
-    for (const bx of [0.085, 0.13, 0.175]) {
+    for (const bx of [0.104, 0.13, 0.156]) { // 按鈕間距縮小（縫隙約 0.8 cm）
       const btn = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.04, 0.012), incButtonMat);
       btn.position.set(bx, panelY, frontZ - 0.017);
       incGroup.add(btn);
