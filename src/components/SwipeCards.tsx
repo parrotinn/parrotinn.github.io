@@ -17,8 +17,16 @@ export interface SwipeCardItem {
 const tintOf = (rgb: string | undefined, alpha: number) => `rgba(${rgb ?? '200, 180, 150'}, ${alpha})`;
 
 /** 左右滑動的介紹卡片（每日行程表、環境設備介紹共用） */
-export function SwipeCards({ items, prevLabel = '上一張', nextLabel = '下一張' }: {
+export interface SwipeCardGroup {
+  label: string;
+  /** 這個分類第一張卡片的位置 */
+  start: number;
+}
+
+export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel = '下一張' }: {
   items: SwipeCardItem[];
+  /** 有給的話，上方多一排分頁標籤，下排小按鈕只顯示目前分類的卡片 */
+  groups?: SwipeCardGroup[];
   prevLabel?: string;
   nextLabel?: string;
 }) {
@@ -72,11 +80,42 @@ export function SwipeCards({ items, prevLabel = '上一張', nextLabel = '下一
 
   if (items.length === 0) return null;
 
+  // 目前卡片屬於哪個分類（最後一個 start <= activeIndex 的分類）
+  const groupIdx = groups ? groups.reduce((g, grp, i) => (grp.start <= activeIndex ? i : g), 0) : -1;
+  const groupStart = groups ? groups[groupIdx].start : 0;
+  const groupEnd = groups ? (groups[groupIdx + 1]?.start ?? items.length) : items.length;
+
   return (
     <div className="space-y-6">
-      {/* 快速切換按鈕 */}
+      {/* 分類分頁標籤：選中的下方有底線 */}
+      {groups && (
+        <div role="tablist" className="grid grid-cols-3 border-b border-[#28221B]/12 sm:flex sm:gap-6">
+          {groups.map((grp, i) => {
+            const isActive = i === groupIdx;
+            return (
+              <button
+                key={grp.label}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => scrollToItem(grp.start)}
+                className={`-mb-px whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[13px] font-bold transition-colors sm:text-sm ${
+                  isActive
+                    ? 'border-[#3D2B1F] text-[#28221B]'
+                    : 'border-transparent text-[#8A7E6E] hover:text-[#4A4136]'
+                }`}
+              >
+                {grp.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 快速切換按鈕（有分類時只顯示目前分類的卡片） */}
       <div className="flex flex-wrap items-center gap-2">
         {items.map((item, idx) => {
+          if (idx < groupStart || idx >= groupEnd) return null;
           const isActive = idx === activeIndex;
           return (
             <button
