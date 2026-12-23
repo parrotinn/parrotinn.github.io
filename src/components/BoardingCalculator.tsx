@@ -6,6 +6,7 @@ import {
   calculateQuote,
   formatNum,
   formatQuoteText,
+  WEB_PROMO_LABEL,
   shortDate,
   type ManualReception,
   type QuoteInput,
@@ -179,6 +180,8 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const [defaultSolo, setDefaultSolo] = useState(false);
   const [birds, setBirds] = useState<BirdRow[]>([{ id: 'bird-1', speciesId: 'quaker', count: 1, cage: '' }]);
   const [taskIds, setTaskIds] = useState<string[]>([]);
+  // 官網預約優惠（首次住宿 9 折）：從網址 ?promo=web 進來（例如首頁優惠小卡）就預先勾選
+  const [webPromo, setWebPromo] = useState(() => /[?&]promo=web\b/.test(window.location.search));
   const [services, setServices] = useState<Record<string, ServiceState>>({});
   const [nail, setNail] = useState({ count: 0, amount: 350 });
   const [other, setOther] = useState({ count: 0, name: '', price: 0, daily: false, times: 1 });
@@ -228,6 +231,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       checkout,
       selfCage,
       tasks: taskIds.length,
+      webPromo,
       earlyBirdPaid: earlyBird,
       birds: birds.flatMap((b) => {
         const custom = b.speciesId === CUSTOM_SPECIES;
@@ -252,7 +256,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           : [],
       manualReception: manual,
     };
-  }, [checkin, checkout, selfCage, earlyBird, birds, taskIds, services, nail, other, disc, reception]);
+  }, [checkin, checkout, selfCage, earlyBird, birds, taskIds, webPromo, services, nail, other, disc, reception]);
 
   const missingPrice = birds.some((b) => b.speciesId === CUSTOM_SPECIES && !((b.customPrice ?? 0) > 0));
   const missingDisc = disc.count > 0 && !(disc.price > 0);
@@ -270,7 +274,10 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
     if (!result.ok) return '';
     return formatQuoteText(quoteInput, result, {
       customer,
-      taskLabels: QUOTE_TASKS.filter((t) => taskIds.includes(t.id)).map((t) => t.quoteLabel),
+      taskLabels: [
+        ...(result.webPromoApplied ? [WEB_PROMO_LABEL] : []),
+        ...QUOTE_TASKS.filter((t) => taskIds.includes(t.id)).map((t) => t.quoteLabel),
+      ],
       defaultSolo,
     });
   }, [quoteInput, result, customer, taskIds, defaultSolo]);
@@ -584,14 +591,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
         id="tasks"
         title="活動任務"
         hint="每完成一項折 5%，過年中不適用"
-        summary={
-          [
-            taskIds.length > 0 ? `已選 ${taskIds.length} 項・${100 - 5 * taskIds.length}折` : '',
-            disc.count > 0 ? '其他優惠' : '',
-          ]
-            .filter(Boolean)
-            .join('・') || undefined
-        }
+        summary={taskIds.length > 0 ? `已選 ${taskIds.length} 項・${100 - 5 * taskIds.length}折` : undefined}
       >
         <div className="grid gap-2 sm:grid-cols-2">
           {QUOTE_TASKS.map((task) => {
@@ -615,10 +615,38 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           })}
         </div>
 
+      </FoldSection>
+
+      {/* 4-1. 其他優惠：官網預約優惠、其他自選 */}
+      <FoldSection
+        id="other-discounts"
+        title="其他優惠"
+        hint="按活動計算折扣，過年中不適用"
+        summary={[webPromo ? '官網預約9折' : '', disc.count > 0 ? '其他自選' : ''].filter(Boolean).join('・') || undefined}
+      >
+        <label
+          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
+            webPromo ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white hover:bg-[#FAF6EE]'
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={webPromo}
+            onChange={() => setWebPromo((v) => !v)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+          />
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-[#28221B]">官網預約優惠 9 折</span>
+            <span className="mt-0.5 block text-xs text-[#6B5F50]">
+              首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 30 晚以內，只折住宿費
+            </span>
+          </span>
+        </label>
+
         <div className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#28221B]">其他優惠</p>
+              <p className="text-xs font-semibold text-[#28221B]">其他自選</p>
               <p className="mt-0.5 text-xs text-[#6B5F50]">自訂優惠名稱與單價，從總金額扣除</p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-0.5">

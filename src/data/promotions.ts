@@ -14,6 +14,10 @@ export interface Promotion {
   period: string;
   status: 'active' | 'ended';
   body: string;
+  /** 活動辦法（條列） */
+  terms?: string[];
+  /** 給客人截圖用的重點卡片（加強外框、顯示截圖提示） */
+  screenshot?: boolean;
   link?: { url: string; label: string };
   /** 改成「私訊粉專」按鈕（沒有固定貼文連結時使用） */
   messengerCta?: string;
@@ -22,7 +26,28 @@ export interface Promotion {
 
 const img = (n: number) => import.meta.env.BASE_URL + `assets/promotions/cny2027_${n}.jpg`;
 
+// 官網預約優惠的期間（首頁右下角小卡、計算機共用）；計價規則在 utils/pricing.ts 的 WEB_PROMO_*
+export const WEB_PROMO_ID = 'web-booking-2027';
+export const WEB_PROMO_UNTIL = '2027-03-31';
+
 export const PROMOTIONS: Promotion[] = [
+  {
+    id: WEB_PROMO_ID,
+    title: '2027 官網預約優惠',
+    period: '2026/12/01 – 2027/03/31',
+    status: 'active',
+    body: '第一次住宿鸚鵡客棧的鳥寶，預約時出示這則活動訊息的截圖，當次住宿享 9 折優惠。',
+    terms: [
+      '限第一次住宿的顧客，每位顧客限用一次。',
+      '請截圖這則活動訊息，預約時私訊傳給我們。',
+      '適用 2026/12/01 – 2027/03/31 入住，且住宿一個月（30 晚）以內的訂單。',
+      '只折住宿費，客製化服務、接送等其他費用不打折。',
+      '可以和條件優惠、任務優惠並用，所有優惠合計最低 75 折。',
+      '春節期間（2027/2/5 – 2/9 晚）及特殊活動期間不適用。',
+    ],
+    screenshot: true,
+    messengerCta: '私訊預約',
+  },
   {
     id: 'cny-2027-early-bird',
     title: '2027 預約過年早鳥優惠',

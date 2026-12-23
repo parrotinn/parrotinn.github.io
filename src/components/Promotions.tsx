@@ -136,11 +136,12 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
   const ended = promo.status === 'ended';
   return (
     <article
-      className={`min-w-0 rounded-2xl border p-5 sm:p-6 ${
-        ''
-      } ${
-        // 卡片底色：跟「每日住宿日程表」區塊同一組（說明文字那張維持白色）
-        'border-[#28221B]/10 bg-[#FAF6EE]/70'
+      id={promo.id}
+      className={`min-w-0 scroll-mt-24 rounded-2xl border p-5 sm:p-6 ${
+        // 卡片底色：跟「每日住宿日程表」區塊同一組；截圖用的優惠卡加赤陶紅外框
+        promo.screenshot
+          ? 'border-2 border-[color:var(--color-accent)] bg-[#FFFDF8]'
+          : 'border-[#28221B]/10 bg-[#FAF6EE]/70'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -158,6 +159,19 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
       </div>
       <h3 className={`mt-3 text-lg font-bold ${ended ? 'text-[#5B5145]' : 'text-[#28221B]'}`}>{promo.title}</h3>
       <p className="mt-2 text-sm leading-7 text-[#4F463B]">{promo.body}</p>
+      {promo.terms && (
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-7 text-[#4F463B] marker:text-[color:var(--color-accent)]">
+          {promo.terms.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      )}
+      {promo.screenshot && (
+        <p className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#FBF2EC] px-3.5 py-2.5 text-sm font-semibold text-[#9E3D21]">
+          <span>📸 截圖這張卡片，預約時傳給我們</span>
+          <span className="shrink-0 text-xs font-medium text-[#7A6A58]">鸚鵡客棧 Parrot Inn</span>
+        </p>
+      )}
 
       {promo.images && promo.images.length > 1 && (
         <div className="mt-4">

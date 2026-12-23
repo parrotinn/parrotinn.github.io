@@ -289,3 +289,59 @@ test('navigation helpers wrap cleanly and classify swipe correctly', () => {
   assert.equal(classifySwipeGesture(90, 10), 'prev');
   assert.equal(classifySwipeGesture(-40, 80), 'none');
 });
+
+test('官網預約優惠：按活動加 10%，與條件、任務並用，75 折封頂', () => {
+  // 7 晚（住宿滿 7 天 5%）＋1 任務（5%）＋官網 10% = 20% → 8 折
+  const r = ok({
+    checkin: '2026-12-24',
+    checkout: '2026-12-31',
+    tasks: 1,
+    webPromo: true,
+    birds: [{ name: '和尚', price: 350 }],
+  });
+  assert.equal(r.webPromoApplied, true);
+  assert.equal(r.taskPct, 15);
+  assert.equal(r.fullFormula, '350*(31-24)*0.8=1,960');
+  // 14 晚（10%）＋3 任務（15%）＋官網 10% = 35% → 封頂 25%
+  const capped = ok({
+    checkin: '2027-01-04',
+    checkout: '2027-01-18',
+    tasks: 3,
+    webPromo: true,
+    birds: [{ name: '和尚', price: 350 }],
+  });
+  assert.equal(capped.roles[0].discountPct, 25);
+});
+
+test('官網預約優惠：超過 30 晚或入住日不在活動期間不適用', () => {
+  const long = ok({
+    checkin: '2027-01-01',
+    checkout: '2027-02-01',
+    webPromo: true,
+    birds: [{ name: '和尚', price: 350 }],
+  });
+  assert.equal(long.webPromoApplied, false);
+  assert.ok(long.notes.some((n) => n.includes('一個月')));
+  const late = ok({
+    checkin: '2027-04-01',
+    checkout: '2027-04-03',
+    webPromo: true,
+    birds: [{ name: '和尚', price: 350 }],
+  });
+  assert.equal(late.webPromoApplied, false);
+  assert.equal(late.taskPct, 0);
+});
+
+test('官網預約優惠：過年中不適用（過年中只算早鳥＋天數）', () => {
+  const r = ok({
+    checkin: '2027-02-03',
+    checkout: '2027-02-11',
+    webPromo: true,
+    earlyBirdPaid: false,
+    birds: [{ name: '和尚', price: 350 }],
+  });
+  assert.equal(r.webPromoApplied, true);
+  // 8 晚含過年 → 天數 5%；非過年晚：5%+10%=15%；過年晚：只有 5%
+  assert.equal(r.roles[0].discountPct, 15);
+  assert.equal(r.cnyFactorPct, 95);
+});

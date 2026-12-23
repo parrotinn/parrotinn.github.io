@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
+import { PromoToast } from './components/PromoToast';
 import {
   INITIAL_DATA_STORE,
   INTERACTIVE_OBJECTS,
@@ -20,6 +21,9 @@ import { trackPageView } from './analytics';
 const SceneViewport = lazy(() =>
   import('./components/SceneViewport').then((m) => ({ default: m.SceneViewport })),
 );
+
+// 打包時預先產生頁面（scripts/prerender.ts）不載 3D，只要文字內容
+const IS_PRERENDER = Boolean((window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__);
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -212,6 +216,7 @@ export default function App() {
             : 'h-full'
         }`}
       >
+        {!IS_PRERENDER && (
         <Suspense fallback={null}>
           <SceneViewport
             selectedObjectId={selectedObjectId}
@@ -221,6 +226,7 @@ export default function App() {
             showcase={showcase && !isViewingPage}
           />
         </Suspense>
+        )}
 
         {!sceneReady && (
           <div role="status" aria-live="polite" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#F6F1E6]">
@@ -239,6 +245,12 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* 首頁右下角：首次預約 9 折小卡 */}
+      <PromoToast
+        visible={sceneReady && !isViewingPage && !showcase}
+        onOpen={() => handleSelectPage('tools', 'promotions')}
+      />
 
       {/* Independent PRD V3.0 Content Page */}
       {activeRoute && (

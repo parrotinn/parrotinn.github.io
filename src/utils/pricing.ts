@@ -14,6 +14,15 @@ export const CNY_EARLIEST_CHECKOUT = '2027-02-10'; // 店內鳥籠最早離宿�
 export const CNY_SURCHARGE = 50; // 過年中每隻每晚加價
 export const MAX_DISCOUNT = 25; // 每隻鳥最多折 25%（75 折封頂）
 
+// ── 2027 官網預約優惠（首次住宿，出示活動截圖享 9 折）──────────
+// 按活動任務計算：折扣加進任務折扣（與條件、活動優惠並用，仍受 75 折封頂），
+// 過年中不適用、同籠優惠的鳥不再加折；只折住宿費，客製化服務不打折。
+export const WEB_PROMO_PCT = 10;
+export const WEB_PROMO_START = '2026-12-01'; // 入住日在這段期間內才適用
+export const WEB_PROMO_END = '2027-03-31';
+export const WEB_PROMO_MAX_NIGHTS = 30; // 住宿一個月（含）以內
+export const WEB_PROMO_LABEL = '官網預約優惠9折';
+
 export interface QuoteBird {
   name: string;
   price: number;
@@ -42,6 +51,8 @@ export interface QuoteInput {
   checkout: string;
   selfCage?: boolean;
   tasks?: number;
+  /** 2027 官網預約優惠（首次住宿 9 折） */
+  webPromo?: boolean;
   earlyBirdPaid?: boolean;
   birds: QuoteBird[];
   services?: QuoteService[];
@@ -95,6 +106,8 @@ export interface QuoteSuccess {
   earlyBirdPct: number;
   stayTierPct: number;
   taskPct: number;
+  /** 官網預約優惠是否有算進去（有勾但不符資格時為 false，原因寫在 notes） */
+  webPromoApplied: boolean;
   cnyFactorPct: number;
   longStay75: boolean;
   /** 28 晚以上（可洽詢長住 75 折） */
@@ -292,7 +305,17 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
 
   const early = touches && covers && earlyPaid ? 5 : 0;
   const stay = stayTierPct(nights, touches);
-  const taskPct = 5 * tasks;
+  let webPromoApplied = false;
+  if (input.webPromo) {
+    if (cin < WEB_PROMO_START || cin > WEB_PROMO_END) {
+      notes.push(`官網預約優惠只適用 ${shortDate(WEB_PROMO_START)}–${shortDate(WEB_PROMO_END)} 入住，這筆訂單不適用。`);
+    } else if (nights > WEB_PROMO_MAX_NIGHTS) {
+      notes.push(`官網預約優惠限住宿一個月（${WEB_PROMO_MAX_NIGHTS} 晚）以內，這筆訂單 ${nights} 晚不適用。`);
+    } else {
+      webPromoApplied = true;
+    }
+  }
+  const taskPct = 5 * tasks + (webPromoApplied ? WEB_PROMO_PCT : 0);
 
   // ── 分籠 / 同籠 ──
   const cages = new Map<string, number[]>();
@@ -523,6 +546,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     earlyBirdPct: early,
     stayTierPct: stay,
     taskPct,
+    webPromoApplied,
     cnyFactorPct: cnyFactor,
     longStay75: flat75,
     longStayEligible,

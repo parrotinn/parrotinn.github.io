@@ -6,13 +6,15 @@
 //      下載前發生的事件先排在 dataLayer，下載完自動補送。
 //   4. 本機開發（localhost、區域網路 IP）不送，避免灌進假資料。
 // 啟用方式：把 GA_ID 換成 GA4「評估 ID」（G-開頭）。空字串＝整個關閉。
-export const GA_ID = '';
+export const GA_ID = 'G-B4609X3D4N';
 
 type GtagWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void };
 const w = window as GtagWindow;
 
 const isLocal = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-const enabled = Boolean(GA_ID) && !isLocal;
+// 打包時預先產生頁面（scripts/prerender.ts）也不送
+const isPrerender = Boolean((window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__);
+const enabled = Boolean(GA_ID) && !isLocal && !isPrerender;
 
 let loaded = false;
 
