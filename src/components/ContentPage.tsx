@@ -33,6 +33,7 @@ import { classifySwipeGesture } from '../utils/pricing';
 import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
 import { Promotions } from './Promotions';
+import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS } from '../data/promotions';
 import { RefundTimeline } from './RefundTimeline';
 
@@ -338,7 +339,7 @@ export function ContentPage({
             <p className="flex items-start gap-2">
               <Phone className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
               <span>
-                <strong>預約電話：</strong>
+                <strong>聯絡電話：</strong>
                 <a href={`tel:${dataStore.brand.phones[0]}`} className={telLinkCls}>
                   {formatPhone(dataStore.brand.phones[0])}
                 </a>
@@ -451,6 +452,46 @@ export function ContentPage({
             </div>
           )}
         </div>
+  );
+
+  // 交通方式：標題正常、方式粗體、說明正常；下方嵌入 Google 地圖
+  const renderTransitGuide = () => (
+    <div className="mb-6 space-y-4 rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-5">
+      <h3 className="text-base font-bold text-[#28221B]">交通方式</h3>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {TRANSIT_GUIDE.map((t) => (
+          <div key={t.title} className="rounded-xl border border-[#28221B]/10 bg-[#FAF6EE] p-4 text-sm leading-6">
+            <p className="text-[#6B5F50]">{t.title}</p>
+            <p className="mt-1 font-bold text-[#28221B]">
+              {t.method}
+              {t.methodLink && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={() => onSelectPage(t.methodLink!.categoryId, t.methodLink!.subItemId)}
+                    className={`${telLinkCls} font-bold`}
+                  >
+                    {t.methodLink.label}
+                  </button>
+                </>
+              )}
+            </p>
+            <p className="mt-1 text-[#4F463B]">{t.note}</p>
+          </div>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-xl border border-[#28221B]/10">
+        <iframe
+          src={STORE_MAP_EMBED_URL}
+          title="鸚鵡客棧位置地圖"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          className="block h-[320px] w-full sm:h-[380px]"
+          allowFullScreen
+        />
+      </div>
+    </div>
   );
 
   const renderWarning = () => (
@@ -590,6 +631,7 @@ export function ContentPage({
       )}
 
       {block.specialWidget === 'business-contact' && renderBusinessContact()}
+      {block.specialWidget === 'business-contact' && renderTransitGuide()}
 
       {block.specialWidget === 'boarding-flow' && (
         <div className="mb-6 space-y-4">
