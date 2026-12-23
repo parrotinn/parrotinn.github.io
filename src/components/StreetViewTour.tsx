@@ -25,8 +25,8 @@ const SHOT_LIGHTS: Light[] = ['day', 'evening'];
 // 住宿空間依燈光；陽台依布簾配置
 const panoUrl = (node: TourNode, light: Light, curtain: Curtain) =>
   node.space === 'balcony'
-    ? `/tour/${node.id}_${curtain}.jpg`
-    : `/tour/${node.id}_${SHOT_LIGHTS.includes(light) ? light : 'day'}.jpg`;
+    ? `${import.meta.env.BASE_URL}tour/${node.id}_${curtain}.jpg`
+    : `${import.meta.env.BASE_URL}tour/${node.id}_${SHOT_LIGHTS.includes(light) ? light : 'day'}.jpg`;
 
 /** 某停留點的地面箭頭：每個相連的停留點一個；方向太接近時左右分開，才點得到 */
 // 實景照片中實際可走的缺口方向（度）：依照片裡層架、推車、樹枝、側門的位置校正，覆蓋平面圖推算值
