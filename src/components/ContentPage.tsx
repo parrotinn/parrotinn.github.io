@@ -835,7 +835,7 @@ export function ContentPage({
       )}
 
       {block.afterMediaSections && (
-        <EquipmentCards sections={block.afterMediaSections} renderText={renderRichText} />
+        <EquipmentCards sections={block.afterMediaSections} renderText={(t) => t.replace(/\*\*/g, '')} />
       )}
 
       {block.warning && !warningBesideImage && <div className="mb-6">{renderWarning()}</div>}
