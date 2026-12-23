@@ -73,6 +73,8 @@ export interface ContentBlock {
   mediaIds?: string[];
   /** 顯示在圖片下方的文字（支援 **粗體**） */
   afterMediaText?: string;
+  /** 顯示在圖片下方、每段一組左右滑動卡片的介紹（例如園區導覽的設備介紹） */
+  afterMediaSections?: EquipmentSection[];
   callout?: {
     tone: 'info' | 'warm' | 'warning';
     title: string;
@@ -320,4 +322,30 @@ export interface InnDataStore {
   media: MediaAsset[];
   contentBlocks: ContentBlock[];
   boardingNotices: BoardingNoticeItem[];
+}
+
+export interface EquipmentSection {
+  heading: string;
+  items: {
+    id: string;
+    /** 卡片短標題 */
+    label: string;
+    icon:
+      | 'parking'
+      | 'shuttle'
+      | 'schedule'
+      | 'window'
+      | 'palette'
+      | 'sun'
+      | 'smart'
+      | 'fan'
+      | 'toys'
+      | 'bird'
+      | 'water'
+      | 'clean';
+    /** 卡片底色 RGB */
+    tint: string;
+    /** 說明文字（支援 **粗體**） */
+    text: string;
+  }[];
 }

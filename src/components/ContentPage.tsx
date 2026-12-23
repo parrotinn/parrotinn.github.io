@@ -31,6 +31,7 @@ import type {
 import { classifySwipeGesture } from '../utils/pricing';
 import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
+import { EquipmentCards } from './EquipmentCards';
 import { Promotions } from './Promotions';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS } from '../data/promotions';
@@ -831,6 +832,10 @@ export function ContentPage({
             );
           })}
         </div>
+      )}
+
+      {block.afterMediaSections && (
+        <EquipmentCards sections={block.afterMediaSections} renderText={renderRichText} />
       )}
 
       {block.warning && !warningBesideImage && <div className="mb-6">{renderWarning()}</div>}

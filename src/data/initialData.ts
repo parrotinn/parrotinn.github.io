@@ -1,4 +1,5 @@
 import type {
+  EquipmentSection,
   InnDataStore,
   InteractiveObjectConfig,
 } from '../types/inn';
@@ -141,8 +142,43 @@ export { NAV_CATEGORIES } from './navCategories';
  * 「我們提供的設備」介紹（常見問題與「環境設備 > 園區導覽」共用同一份）。
  * **文字** 會以粗體顯示（設備相關的部分）。
  */
-export const EQUIPMENT_INTRO =
-  '【我們的服務】\n• 提供**合作停車場「鎮江停車場」**，來店顧客可索取折抵單據，享有一小時免費停車的優惠。\n• 提供收費**專車接送鳥寶**服務，方便顧客，並減少路途上的不便與壓力。\n• 為鳥寶準備**每日行程表**，確保牠們的作息與飲食規律，讓飼主更安心。\n\n【硬裝設計特色】\n• **高效氣密門窗**，降低外部噪音約15分貝，提供寧靜的居住環境。\n• 採用**暖色系裝潢**，增加顧客及鳥寶親和力，減少壓迫及恐慌。\n• 屋頂及門窗採用**大面玻璃設計**，增加採光，減少鳥寶抑鬱狀況。\n• 配備**智慧家居系統**，能提供照明、音樂娛樂及空調服務，提升居住體驗。\n• 利用**溫濕度調節通風扇與冷氣**的開啟時間，節能減碳。\n\n【軟裝設計特色】\n• 提供**多種站棍與玩具**，增加鳥寶探索能力及活動範圍。\n• 備有**棲木放風區和藤編放風區**，滿足鳥寶放風活動需求。\n• 定期更換飼料廠牌，並使用**德國BRITA X9濾水器**過濾飲用水，加強飲食健康防護。\n• 定期**檢測空氣品質**及深度清理環境，使用**清潔工具**清理羽、絨毛及毛屑，降低病菌感染風險。';
+export const EQUIPMENT_SECTIONS: EquipmentSection[] = [
+  {
+    heading: '我們的服務',
+    items: [
+      { id: 'eq-parking', label: '合作停車場', icon: 'parking', tint: '96, 150, 200', text: '提供**合作停車場「鎮江停車場」**，來店顧客可索取折抵單據，享有一小時免費停車的優惠。' },
+      { id: 'eq-shuttle', label: '專車接送', icon: 'shuttle', tint: '242, 160, 70', text: '提供收費**專車接送鳥寶**服務，方便顧客，並減少路途上的不便與壓力。' },
+      { id: 'eq-schedule', label: '每日行程表', icon: 'schedule', tint: '111, 168, 98', text: '為鳥寶準備**每日行程表**，確保牠們的作息與飲食規律，讓飼主更安心。' },
+    ],
+  },
+  {
+    heading: '硬裝設計特色',
+    items: [
+      { id: 'eq-window', label: '氣密門窗', icon: 'window', tint: '128, 130, 134', text: '**高效氣密門窗**，降低外部噪音約15分貝，提供寧靜的居住環境。' },
+      { id: 'eq-warm', label: '暖色系裝潢', icon: 'palette', tint: '230, 140, 90', text: '採用**暖色系裝潢**，增加顧客及鳥寶親和力，減少壓迫及恐慌。' },
+      { id: 'eq-glass', label: '大面玻璃', icon: 'sun', tint: '240, 200, 90', text: '屋頂及門窗採用**大面玻璃設計**，增加採光，減少鳥寶抑鬱狀況。' },
+      { id: 'eq-smart', label: '智慧家居', icon: 'smart', tint: '170, 140, 210', text: '配備**智慧家居系統**，能提供照明、音樂娛樂及空調服務，提升居住體驗。' },
+      { id: 'eq-fan', label: '節能通風', icon: 'fan', tint: '96, 180, 170', text: '利用**溫濕度調節通風扇與冷氣**的開啟時間，節能減碳。' },
+    ],
+  },
+  {
+    heading: '軟裝設計特色',
+    items: [
+      { id: 'eq-toys', label: '站棍與玩具', icon: 'toys', tint: '230, 140, 90', text: '提供**多種站棍與玩具**，增加鳥寶探索能力及活動範圍。' },
+      { id: 'eq-freeflight', label: '放風區', icon: 'bird', tint: '111, 168, 98', text: '備有**棲木放風區和藤編放風區**，滿足鳥寶放風活動需求。' },
+      { id: 'eq-water', label: '飲食與濾水', icon: 'water', tint: '108, 172, 210', text: '定期更換飼料廠牌，並使用**德國BRITA X9濾水器**過濾飲用水，加強飲食健康防護。' },
+      { id: 'eq-clean', label: '空氣與清潔', icon: 'clean', tint: '150, 140, 175', text: '定期**檢測空氣品質**及深度清理環境，使用**清潔工具**清理羽、絨毛及毛屑，降低病菌感染風險。' },
+    ],
+  },
+];
+
+/**
+ * 「我們提供的設備」介紹文字版（常見問題用；「環境設備 > 園區導覽」用上面的 EQUIPMENT_SECTIONS 顯示成左右滑動卡片）。
+ * **文字** 會以粗體顯示（設備相關的部分）。
+ */
+export const EQUIPMENT_INTRO = EQUIPMENT_SECTIONS.map(
+  (sec) => `【${sec.heading}】\n` + sec.items.map((it) => `• ${it.text}`).join('\n'),
+).join('\n\n');
 
 export const INITIAL_DATA_STORE: InnDataStore = {
   brand: {
@@ -1875,8 +1911,8 @@ export const INITIAL_DATA_STORE: InnDataStore = {
         'tour-pano-room',
         'tour-day-balcony',
       ],
-      // 圖片下方同步一份「我們提供的設備」介紹
-      afterMediaText: EQUIPMENT_INTRO,
+      // 圖片下方的「我們提供的設備」介紹，用左右滑動卡片顯示
+      afterMediaSections: EQUIPMENT_SECTIONS,
     },
     {
       id: 'cb-env-3d-tour',

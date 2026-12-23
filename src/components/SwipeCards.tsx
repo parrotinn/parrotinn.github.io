@@ -1,0 +1,199 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+export interface SwipeCardItem {
+  id: string;
+  /** 上方快速切換按鈕與卡片左上角的大字（例如時間、短標題） */
+  label: string;
+  /** 卡片內的小標題（可省略） */
+  title?: string;
+  description: ReactNode;
+  /** 依是否為目前卡片回傳圖示 */
+  icon: (active: boolean) => ReactNode;
+  /** 卡片淺色底的 RGB，例如 '111, 168, 98' */
+  tint?: string;
+}
+
+const tintOf = (rgb: string | undefined, alpha: number) => `rgba(${rgb ?? '200, 180, 150'}, ${alpha})`;
+
+/** 左右滑動的介紹卡片（每日行程表、環境設備介紹共用） */
+export function SwipeCards({ items, prevLabel = '上一張', nextLabel = '下一張' }: {
+  items: SwipeCardItem[];
+  prevLabel?: string;
+  nextLabel?: string;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const programmaticScrollRef = useRef(false);
+  const scrollTimerRef = useRef<number | null>(null);
+
+  const scrollToItem = (idx: number) => {
+    const clamped = Math.max(0, Math.min(items.length - 1, idx));
+    setActiveIndex(clamped);
+    const container = scrollerRef.current;
+    const card = cardRefs.current[clamped];
+    if (!container || !card) return;
+
+    programmaticScrollRef.current = true;
+    if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+
+    // 用卡片相對於捲動容器的實際位置計算，讓選到的卡片正好置中
+    const cRect = container.getBoundingClientRect();
+    const kRect = card.getBoundingClientRect();
+    const targetLeft =
+      container.scrollLeft + (kRect.left - cRect.left) - (cRect.width - kRect.width) / 2;
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      programmaticScrollRef.current = false;
+    }, 700);
+  };
+
+  const handleScroll = () => {
+    if (programmaticScrollRef.current) return;
+    const container = scrollerRef.current;
+    if (!container) return;
+    const cRect = container.getBoundingClientRect();
+    const center = cRect.left + cRect.width / 2;
+    let closestIdx = activeIndex;
+    let bestDist = Infinity;
+    cardRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const dist = Math.abs(r.left + r.width / 2 - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closestIdx = idx;
+      }
+    });
+    if (closestIdx !== activeIndex) setActiveIndex(closestIdx);
+  };
+
+  if (items.length === 0) return null;
+
+  return (
+    <div className="space-y-6">
+      {/* 快速切換按鈕 */}
+      <div className="flex flex-wrap items-center gap-2">
+        {items.map((item, idx) => {
+          const isActive = idx === activeIndex;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => scrollToItem(idx)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
+                isActive
+                  ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
+                  : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 左右滑動的卡片列，前後各放一張隱形卡片，讓第一張和最後一張也能置中 */}
+      <div className="relative">
+        <div
+          ref={scrollerRef}
+          onScroll={handleScroll}
+          className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto py-6"
+          style={{ scrollbarWidth: 'thin' }}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]"
+          />
+
+          {items.map((item, idx) => {
+            const isActive = idx === activeIndex;
+            const tint = tintOf(item.tint, isActive ? 0.16 : 0.12);
+            return (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
+                }}
+                type="button"
+                onClick={() => scrollToItem(idx)}
+                className={`snap-center shrink-0 rounded-2xl border p-5 text-left transition-all duration-300 ease-out ${
+                  isActive
+                    ? 'w-64 scale-105 border-[#3D2B1F] shadow-lg sm:w-72'
+                    : 'w-64 scale-90 border-[#28221B]/12 opacity-75 hover:opacity-95 sm:w-72'
+                }`}
+                style={{
+                  // 白底上疊一層淡淡的主題色
+                  backgroundImage: `linear-gradient(${tint}, ${tint})`,
+                  backgroundColor: '#ffffff',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`font-bold tracking-tight transition-all duration-300 ${
+                      isActive ? 'text-2xl text-[#3D2B1F]' : 'text-lg text-[#6A5F50]'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                  <div
+                    className={`flex shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
+                      isActive
+                        ? 'h-12 w-12 bg-[#EFE6DA] text-[#3D2B1F]'
+                        : 'h-9 w-9 bg-[#EFE7D8] text-[#7D7161]'
+                    }`}
+                  >
+                    {item.icon(isActive)}
+                  </div>
+                </div>
+
+                {item.title && (
+                  <h4
+                    className={`mt-3 font-semibold transition-all duration-300 ${
+                      isActive ? 'text-lg text-[#28221B]' : 'text-sm text-[#544A3E]'
+                    }`}
+                  >
+                    {item.title}
+                  </h4>
+                )}
+                <p
+                  className={`mt-1.5 leading-relaxed transition-all duration-300 ${
+                    isActive ? 'text-sm text-[#574D40]' : 'line-clamp-2 text-xs text-[#7D7161]'
+                  }`}
+                >
+                  {item.description}
+                </p>
+              </button>
+            );
+          })}
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]"
+          />
+        </div>
+
+        {/* 左右切換：放在目前卡片外側（置中卡片寬 w-64／w-72 再放大 1.05 倍），不擋到卡片內文；底色 75% 透明 */}
+        {[
+          { dir: -1, label: prevLabel, pos: 'left-[max(0px,calc(50%-134px-46px))] sm:left-[calc(50%-151px-52px)]', Icon: ChevronLeft, hidden: activeIndex === 0 },
+          { dir: 1, label: nextLabel, pos: 'right-[max(0px,calc(50%-134px-46px))] sm:right-[calc(50%-151px-52px)]', Icon: ChevronRight, hidden: activeIndex === items.length - 1 },
+        ].map(({ dir, label, pos, Icon, hidden }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => scrollToItem(activeIndex + dir)}
+            aria-label={label}
+            tabIndex={hidden ? -1 : 0}
+            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#3D2B1F]/20 bg-white/25 text-[#3D2B1F] shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
+              hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
+            }`}
+          >
+            <Icon className="h-5 w-5" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
