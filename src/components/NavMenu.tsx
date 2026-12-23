@@ -14,6 +14,8 @@ interface NavMenuProps {
     faqCategoryId?: FaqCategoryId | null,
   ) => void;
   onGoHome: () => void;
+  /** 「資訊工具」與「優惠活動介紹」旁顯示🎁（官網預約優惠提醒） */
+  promoBadge?: boolean;
 }
 
 export function NavMenu({
@@ -22,6 +24,7 @@ export function NavMenu({
   activeFaqCategoryId,
   onSelectPage,
   onGoHome,
+  promoBadge = false,
 }: NavMenuProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -155,7 +158,12 @@ export function NavMenu({
                             : 'text-[#3D2B1F] hover:bg-[#F6EFE6]'
                         }`}
                       >
-                        <span>{category.label}</span>
+                        <span>
+                          {category.label}
+                          {promoBadge && category.id === 'tools' && (
+                            <span aria-hidden="true" className="promo-badge-icon ml-1.5">🎁</span>
+                          )}
+                        </span>
                         <ChevronRight
                           className={`h-4 w-4 text-[#7D6654] transition-transform duration-150 ${
                             isExpanded ? 'rotate-90 text-[#4E3829]' : ''
@@ -253,7 +261,12 @@ export function NavMenu({
                                         : 'font-medium text-[#4A382B] hover:bg-white hover:text-[#2D1F16]'
                                   }`}
                                 >
-                                  <span>{sub.label}</span>
+                                  <span>
+                                    {sub.label}
+                                    {promoBadge && sub.id === 'promotions' && (
+                                      <span aria-hidden="true" className="promo-badge-icon ml-1.5">🎁</span>
+                                    )}
+                                  </span>
                                   {sub.disabled && (
                                     <span className="text-xs text-[#9B8D80]">
                                       {sub.disabledNote ?? '規劃中'}

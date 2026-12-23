@@ -112,3 +112,18 @@ html {
   scrollbar-width: none;
 }
 
+
+/* 「資訊工具」旁的🎁：每隔幾秒輕輕搖一下（減少動態效果的裝置不搖） */
+@keyframes promo-badge-wiggle {
+  0%, 82%, 100% { transform: rotate(0); }
+  86% { transform: rotate(-14deg); }
+  90% { transform: rotate(12deg); }
+  94% { transform: rotate(-8deg); }
+}
+.promo-badge-icon {
+  display: inline-block;
+  animation: promo-badge-wiggle 4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-badge-icon { animation: none; }
+}

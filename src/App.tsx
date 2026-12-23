@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
-import { PromoToast } from './components/PromoToast';
+import { markPromoBadgeShown, shouldShowPromoBadge } from './utils/promoBadge';
 import {
   INITIAL_DATA_STORE,
   INTERACTIVE_OBJECTS,
@@ -15,7 +15,7 @@ import type {
 } from './types/inn';
 import { getCircularObjectIndex } from './utils/pricing';
 import { pathToRoute, routeTitle, routeToPath, type PageRoute } from './utils/routes';
-import { trackPageView } from './analytics';
+import { trackEvent, trackPageView } from './analytics';
 
 // 3D 場景（含 three.js）另外拆檔，晚一步載入：Logo、選單、私訊預約按鈕先出現
 const SceneViewport = lazy(() =>
@@ -43,6 +43,11 @@ export default function App() {
   const [selectedObjectId, setSelectedObjectId] =
     useState<InteractiveObjectId | null>(initialObjectId);
   const [sceneReady, setSceneReady] = useState(false);
+  // 🎁 官網預約優惠提醒：這台裝置第一次打開官網才顯示（顯示後記下來，下次不再出現）
+  const [showPromoBadge] = useState(shouldShowPromoBadge);
+  useEffect(() => {
+    if (sceneReady && showPromoBadge) markPromoBadgeShown();
+  }, [sceneReady, showPromoBadge]);
 
   // 頁面 → 網址：切換內頁時更新網址列（可以上一頁／下一頁）、分頁標題，並記一次頁面瀏覽
   useEffect(() => {
@@ -204,6 +209,7 @@ export default function App() {
             activeFaqCategoryId={activeRoute?.faqCategoryId ?? null}
             onSelectPage={handleSelectPage}
             onGoHome={handleGoHome}
+            promoBadge={showPromoBadge}
           />
         </div>
       </header>
@@ -224,6 +230,11 @@ export default function App() {
             onSceneReady={() => setSceneReady(true)}
             resetViewSignal={resetViewSignal}
             showcase={showcase && !isViewingPage}
+            promoBadge={showPromoBadge}
+            onOpenPromo={() => {
+              trackEvent('promo_badge_click');
+              handleSelectPage('tools', 'promotions');
+            }}
           />
         </Suspense>
         )}
@@ -245,12 +256,6 @@ export default function App() {
           </div>
         )}
       </main>
-
-      {/* 首頁右下角：首次預約 9 折小卡 */}
-      <PromoToast
-        visible={sceneReady && !isViewingPage && !showcase}
-        onOpen={() => handleSelectPage('tools', 'promotions')}
-      />
 
       {/* Independent PRD V3.0 Content Page */}
       {activeRoute && (

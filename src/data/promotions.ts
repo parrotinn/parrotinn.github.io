@@ -16,6 +16,8 @@ export interface Promotion {
   body: string;
   /** 活動辦法（條列） */
   terms?: string[];
+  /** 卡片底部顯示「📸 截圖這張卡片，預約時傳給我們」提示 */
+  screenshot?: boolean;
   link?: { url: string; label: string };
   /** 改成「私訊粉專」按鈕（沒有固定貼文連結時使用） */
   messengerCta?: string;
@@ -40,8 +42,9 @@ export const PROMOTIONS: Promotion[] = [
       '適用 2026/12/01 – 2027/03/31 入住，且住宿一個月（31 晚）以內的訂單。',
       '只折住宿費，客製化服務、接送等其他費用不打折。',
       '可以和條件優惠、任務優惠並用，所有優惠合計最低 75 折。',
-      '春節期間（2027/2/5 – 2/9 晚）及特殊活動期間不適用。',
+      '春節期間（2027/2/5 – 2/9）及特殊活動期間不適用。',
     ],
+    screenshot: true,
     messengerCta: '私訊預約',
   },
   {
