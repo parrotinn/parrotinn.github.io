@@ -49,7 +49,7 @@ export const PROMOTIONS: Promotion[] = [
     title: '淡季當日免費體驗',
     period: '不定期推出',
     status: 'ended',
-    body: '曾在淡季推出當日 10:00–22:00 免費住宿體驗，目前不在活動期間。想排下一次的候補，可以先私訊粉專詢問。',
-    messengerCta: '私訊詢問候補',
+    body: '曾在淡季推出當日 10:00–22:00 免費住宿體驗，目前不在活動期間。想了解更多相關資訊，可以先私訊粉專詢問。',
+    messengerCta: '私訊粉專詢問',
   },
 ];

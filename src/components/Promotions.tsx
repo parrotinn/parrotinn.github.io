@@ -136,9 +136,12 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
   const ended = promo.status === 'ended';
   return (
     <article
-      className={`min-w-0 rounded-2xl border bg-white p-5 sm:p-6 ${
+      className={`min-w-0 rounded-2xl border p-5 sm:p-6 ${
         promo.images?.length ? 'sm:col-span-2' : ''
-      } ${ended ? 'border-[#28221B]/10' : 'border-[#28221B]/15 shadow-sm'}`}
+      } ${
+        // 卡片底色：進行中＝淡杏色，已結束＝淡灰米色（說明文字那張維持白色）
+        ended ? 'border-[#28221B]/10 bg-[#EFEBE4]' : 'border-[#C9773A]/25 bg-[#FCEFE2] shadow-sm'
+      }`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
@@ -168,7 +171,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={promo.link.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-white/80 px-3.5 py-2 text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#F1E8DA]"
           >
             <ExternalLink className="h-4 w-4" />
             {promo.link.label}

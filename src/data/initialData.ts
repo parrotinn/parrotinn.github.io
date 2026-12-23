@@ -1936,7 +1936,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       categoryId: 'tools',
       subItemId: 'promotions',
       title: '優惠活動介紹',
-      paragraphs: ['目前與過去的住宿優惠活動。各項優惠的適用條件以粉專公告為準，預約時請與小編確認。'],
+      paragraphs: ['顯示目前與過去的住宿優惠活動。各項優惠的適用條件以粉專公告為準，預約時請與小編確認。'],
       specialWidget: 'promotions',
     },
     {
