@@ -246,7 +246,7 @@ test('cross-month stay splits formula by month with 該月天數+1', () => {
   assert.equal(r.final, 12470);
 });
 
-test('28+ nights: computed with normal rules plus a 長住 75 折 note (not auto-applied)', () => {
+test('28+ nights: computed with normal rules, no 長住 75 折 note', () => {
   const r = ok({
     checkin: '2026-11-01',
     checkout: '2026-12-05',
@@ -257,10 +257,8 @@ test('28+ nights: computed with normal rules plus a 長住 75 折 note (not auto
       { name: '和尚', price: 350, cage: 'A' },
     ],
   });
-  assert.equal(r.longStayEligible, true);
-  assert.equal(r.longStay75, false);
   assert.equal(r.final, 29330);
-  assert.ok(r.notes.some((n) => n.includes('長住 75 折')));
+  assert.ok(!r.notes.some((n) => n.includes('長住')));
 });
 
 test('species list covers 300/350/450/550 tiers incl. 鳳頭 split', () => {

@@ -1312,6 +1312,11 @@ export interface HeroEnvironment {
   skyTexture: THREE.CanvasTexture;
   /** 每幀呼叫：天空跟著鏡頭方位與俯仰角 */
   update: (camera: THREE.PerspectiveCamera, dt: number) => void;
+  /**
+   * 分批建造的步驟（由內往外：地面 → 河流河岸 → 近景樹木草叢 → 遠景樹林 → 遠山城市剪影 → 清晰天空）。
+   * 模型先顯示，之後每一格畫面執行一步，手機不用等全部建好才看到 3D。
+   */
+  stages: (() => void)[];
   dispose: () => void;
 }
 
@@ -1324,8 +1329,10 @@ export function createHeroEnvironment(
   group.name = 'hero-environment';
   const disposables: { dispose: () => void }[] = [];
 
-  // 天空
-  const skyTexture = new THREE.CanvasTexture(paintSky(2048, 768, skyPalette));
+  const stages: (() => void)[] = [];
+
+  // 天空：先用低解析度的版本（很快），最後一步再換成清晰版
+  const skyTexture = new THREE.CanvasTexture(paintSky(256, 96, skyPalette));
   skyTexture.colorSpace = THREE.SRGBColorSpace;
   skyTexture.wrapS = THREE.RepeatWrapping;
   skyTexture.wrapT = THREE.ClampToEdgeWrapping;
@@ -1333,29 +1340,27 @@ export function createHeroEnvironment(
   skyTexture.minFilter = THREE.LinearFilter;
   disposables.push(skyTexture);
 
-  // 遠景環形分層
-  for (const layer of buildLayers(isMobile)) {
-    layer.mesh.position.y -= HILL_HEIGHT;
-    group.add(layer.mesh);
-    disposables.push(layer.tex, layer.mat, layer.mesh.geometry);
-  }
+  // ---------- 第 1 步：地面 ----------
+  stages.push(() => {
+    const ground = buildGround(isMobile);
+    group.add(ground.mesh);
+    disposables.push(ground.tex, ground.mat, ground.mesh.geometry);
+  });
 
-  // 地面
-  const ground = buildGround(isMobile);
-  group.add(ground.mesh);
-  disposables.push(ground.tex, ground.mat, ground.mesh.geometry);
-
-  // ---------- 河流：從 8 點鐘方向流入，經模型左側，往 11 點鐘方向流出 ----------
+  // ---------- 第 2 步：河流（從 8 點鐘方向流入，經模型左側，往 11 點鐘方向流出）與河岸 ----------
   const riverPath = createRiverPath(initialCamera);
-  const river = buildRiver(isMobile, riverPath);
-  group.add(river.bank, river.water);
-  disposables.push(...river.disposables);
-  // 河岸造景：鵝卵石、甜根子草、蘆葦（遠岸成叢、近岸稀疏，保留一半以上的河道可見）
-  const riverside = buildRiverside(isMobile, riverPath);
-  group.add(riverside.group);
-  disposables.push(...riverside.disposables);
+  let river: ReturnType<typeof buildRiver> | null = null;
+  stages.push(() => {
+    river = buildRiver(isMobile, riverPath);
+    group.add(river.bank, river.water);
+    disposables.push(...river.disposables);
+    // 河岸造景：鵝卵石、甜根子草、蘆葦（遠岸成叢、近岸稀疏，保留一半以上的河道可見）
+    const riverside = buildRiverside(isMobile, riverPath);
+    group.add(riverside.group);
+    disposables.push(...riverside.disposables);
+  });
 
-  // ---------- 植栽（Blender 製作的 GLB，InstancedMesh 重複使用） ----------
+  // ---------- 植栽（Blender 製作的 GLB，InstancedMesh 重複使用；第 3–5 步分批建） ----------
   // 山坡上是草叢與小灌木；山腳以外所有有樹的地方都混植（圓形闊葉樹＋椰子樹為主，穿插五種造景樹）。
   const rand = mulberry32(99);
   const camXZ = new THREE.Vector2(initialCamera.position[0], initialCamera.position[2]);
@@ -1418,36 +1423,6 @@ export function createHeroEnvironment(
       for (const sk of STY_KINDS) scatter(opts.far ? `${sk}Far` : sk, 1, minD, maxD, opts.scale, 1.8, 3, opts.spacing);
     }
   };
-  // 種植密度為上一版的 1.5 倍
-  // 森林（80 m 外，越遠越密）：80–104 m 用細緻版；100–138 m 用簡化版，接上森林剪影層
-  mixScatter(Math.round(26 * k), 80, 104, { scale: () => 0.85 + rand() * 0.45, spacing: 0.75 });
-  mixScatter(Math.round(67 * k), 100, 138, { far: true, scale: () => 1.0 + rand() * 0.6, spacing: 0.55 });
-  // 近景低矮植物（模型周圍 15 m 內保持淨空）
-  scatter('ShrubA', Math.round(110 * k), 7, 82, () => 0.7 + rand() * 0.7, 0.7, 0.4);
-  scatter('ShrubB', Math.round(140 * k), 7, 82, () => 0.6 + rand() * 0.8, 0.5, 0.4);
-  scatter('Grass', Math.round(680 * k), 6, 82, () => 0.18 + rand() * 0.16, 0, 0.1, 0);
-  // 山坡下（山腳 ≈ 44–58 m 到森林 80 m 之間）：椰子樹與扁平化造景樹混合擺放，逐輪交錯放置避免同種成片
-  mixScatter(Math.round(13 * k), 50, 80, { scale: () => 0.8 + rand() * 0.45, spacing: 0.85 });
-  // 山坡上（平台邊緣 10 m 到山腳）：加密的小型灌木與草（上一版的 3 倍）
-  scatter('ShrubA', Math.round(210 * k), 10, 48, () => 0.4 + rand() * 0.35, 0.45, 0.4);
-  scatter('ShrubB', Math.round(270 * k), 10, 48, () => 0.35 + rand() * 0.4, 0.35, 0.4);
-  scatter('Grass', Math.round(1560 * k), 9, 48, () => 0.16 + rand() * 0.14, 0, 0.1, 0);
-  // 蘆葦：沿兩岸泥灘邊緣成叢
-  const banks = riverPath.samples.filter((sm) => sm.p.distanceTo(SITE_CENTER) < 95);
-  let reeds = 0;
-  let reedGuard = 0;
-  while (reeds < Math.round(170 * k) && reedGuard++ < 4000) {
-    const sm = banks[Math.floor(rand() * banks.length)];
-    const left = rand() > 0.5;
-    const off = (left ? sm.wl : sm.wr) + 0.15 + rand() * ((left ? sm.bl : sm.br) + 0.4);
-    const x = sm.p.x + sm.n.x * off * (left ? 1 : -1);
-    const z = sm.p.y + sm.n.y * off * (left ? 1 : -1);
-    if (Math.hypot(x - SITE_CENTER.x, z - SITE_CENTER.y) < MODEL_CLEAR_RADIUS) continue;
-    if (Math.hypot(x - camXZ.x, z - camXZ.y) < 12) continue;
-    placed.Reeds.push({ x, z, s: 0.7 + rand() * 0.6, yaw: rand() * Math.PI * 2, tint: rand() });
-    reeds++;
-  }
-
   const vegetation = new THREE.Group();
   vegetation.name = 'vegetation';
   group.add(vegetation);
@@ -1460,14 +1435,14 @@ export function createHeroEnvironment(
   // 頂點色只帶 ±8% 的上下層明度差，主色由每棵樹的 instance 色決定
   const styMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true });
   disposables.push(styMat);
-  {
+  const buildStylizedTrees = (onlyLod: 0 | 1) => {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const sV = new THREE.Vector3();
     const pV = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const c = new THREE.Color();
-    for (const [kind, lod] of STY_KINDS.flatMap((sk) => [[sk, 0], [sk, 1]] as [StyKind, 0 | 1][])) {
+    for (const [kind, lod] of STY_KINDS.map((sk) => [sk, onlyLod] as [StyKind, 0 | 1])) {
       const key = lod ? `${kind}Far` : kind;
       const list = placed[key];
       if (list.length === 0) continue;
@@ -1497,10 +1472,10 @@ export function createHeroEnvironment(
       vegetation.add(trunkIm, crownIm);
       disposables.push(geo.trunk, geo.crown, { dispose: () => { trunkIm.dispose(); crownIm.dispose(); } });
     }
-  }
+  };
 
   let disposed = false;
-  new GLTFLoader().load(SCENERY_MODEL_URL, (gltf) => {
+  const loadScenery = () => new GLTFLoader().load(SCENERY_MODEL_URL, (gltf) => {
     if (disposed) return;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -1549,6 +1524,57 @@ export function createHeroEnvironment(
   });
   disposables.push({ dispose: () => { disposed = true; } });
 
+  // 第 3 步：決定所有植栽的位置（擺放順序和以前一樣，樹的位置不變），開始下載樹木草叢模型；
+  // 下載完成後近景灌木、草、蘆葦、圓形樹一起出現
+  stages.push(() => {
+    // 種植密度為上一版的 1.5 倍
+    // 森林（80 m 外，越遠越密）：80–104 m 用細緻版；100–138 m 用簡化版，接上森林剪影層
+    mixScatter(Math.round(26 * k), 80, 104, { scale: () => 0.85 + rand() * 0.45, spacing: 0.75 });
+    mixScatter(Math.round(67 * k), 100, 138, { far: true, scale: () => 1.0 + rand() * 0.6, spacing: 0.55 });
+    // 近景低矮植物（模型周圍 15 m 內保持淨空）
+    scatter('ShrubA', Math.round(110 * k), 7, 82, () => 0.7 + rand() * 0.7, 0.7, 0.4);
+    scatter('ShrubB', Math.round(140 * k), 7, 82, () => 0.6 + rand() * 0.8, 0.5, 0.4);
+    scatter('Grass', Math.round(680 * k), 6, 82, () => 0.18 + rand() * 0.16, 0, 0.1, 0);
+    // 山坡下（山腳 ≈ 44–58 m 到森林 80 m 之間）：椰子樹與扁平化造景樹混合擺放，逐輪交錯放置避免同種成片
+    mixScatter(Math.round(13 * k), 50, 80, { scale: () => 0.8 + rand() * 0.45, spacing: 0.85 });
+    // 山坡上（平台邊緣 10 m 到山腳）：加密的小型灌木與草（上一版的 3 倍）
+    scatter('ShrubA', Math.round(210 * k), 10, 48, () => 0.4 + rand() * 0.35, 0.45, 0.4);
+    scatter('ShrubB', Math.round(270 * k), 10, 48, () => 0.35 + rand() * 0.4, 0.35, 0.4);
+    scatter('Grass', Math.round(1560 * k), 9, 48, () => 0.16 + rand() * 0.14, 0, 0.1, 0);
+    // 蘆葦：沿兩岸泥灘邊緣成叢
+    const banks = riverPath.samples.filter((sm) => sm.p.distanceTo(SITE_CENTER) < 95);
+    let reeds = 0;
+    let reedGuard = 0;
+    while (reeds < Math.round(170 * k) && reedGuard++ < 4000) {
+      const sm = banks[Math.floor(rand() * banks.length)];
+      const left = rand() > 0.5;
+      const off = (left ? sm.wl : sm.wr) + 0.15 + rand() * ((left ? sm.bl : sm.br) + 0.4);
+      const x = sm.p.x + sm.n.x * off * (left ? 1 : -1);
+      const z = sm.p.y + sm.n.y * off * (left ? 1 : -1);
+      if (Math.hypot(x - SITE_CENTER.x, z - SITE_CENTER.y) < MODEL_CLEAR_RADIUS) continue;
+      if (Math.hypot(x - camXZ.x, z - camXZ.y) < 12) continue;
+      placed.Reeds.push({ x, z, s: 0.7 + rand() * 0.6, yaw: rand() * Math.PI * 2, tint: rand() });
+      reeds++;
+    }
+    loadScenery();
+  });
+  // 第 4 步：近景造景樹；第 5 步：遠景造景樹
+  stages.push(() => buildStylizedTrees(0));
+  stages.push(() => buildStylizedTrees(1));
+  // 第 6 步：遠山、城市、森林剪影環
+  stages.push(() => {
+    for (const layer of buildLayers(isMobile)) {
+      layer.mesh.position.y -= HILL_HEIGHT;
+      group.add(layer.mesh);
+      disposables.push(layer.tex, layer.mat, layer.mesh.geometry);
+    }
+  });
+  // 第 7 步：換成清晰的天空
+  stages.push(() => {
+    skyTexture.image = paintSky(2048, 768, skyPalette);
+    skyTexture.needsUpdate = true;
+  });
+
   // ---------- 每幀更新 ----------
   const dir = new THREE.Vector3();
   const far = new THREE.Vector3();
@@ -1567,7 +1593,7 @@ export function createHeroEnvironment(
       .project(camera);
     skyTexture.repeat.set(repX, repY);
     skyTexture.offset.set((bearing - hFovDeg / 2) / 360, skyHorizonV - ((far.y + 1) / 2) * repY);
-    river.flow(_dt);
+    river?.flow(_dt);
 
 
   };
@@ -1576,6 +1602,7 @@ export function createHeroEnvironment(
     group,
     skyTexture,
     update,
+    stages,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },

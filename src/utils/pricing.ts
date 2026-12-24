@@ -59,11 +59,9 @@ export interface QuoteInput {
   /** 其他優惠（自訂名稱、單價、數量、次數），從總金額扣除 */
   discounts?: QuoteService[];
   manualReception?: ManualReception[];
-  /** 28 晚以上是否給予全單 75 折；官網不自動給予，預設 false */
-  longStay75?: boolean;
 }
 
-export type BirdRoleKind = 'solo' | 'pair-half' | 'pair-full' | 'pair-equal' | 'odd' | 'flat75';
+export type BirdRoleKind = 'solo' | 'pair-half' | 'pair-full' | 'pair-equal' | 'odd';
 
 export interface BirdRole {
   index: number;
@@ -109,9 +107,6 @@ export interface QuoteSuccess {
   /** 官網預約優惠是否有算進去（有勾但不符資格時為 false，原因寫在 notes） */
   webPromoApplied: boolean;
   cnyFactorPct: number;
-  longStay75: boolean;
-  /** 28 晚以上（可洽詢長住 75 折） */
-  longStayEligible: boolean;
   roles: BirdRole[];
   terms: QuoteTerm[];
   /** 住宿晚數依月份拆開的算式，例如 (32-25)+(5-1) */
@@ -300,8 +295,6 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     }
   }
 
-  const longStayEligible = nights >= 28;
-  const flat75 = longStayEligible && Boolean(input.longStay75);
 
   const early = touches && covers && earlyPaid ? 5 : 0;
   const stay = stayTierPct(nights, touches);
@@ -391,16 +384,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     });
   }
 
-  let cnyFactor = 100 - Math.min(MAX_DISCOUNT, early + stay);
-
-  if (flat75) {
-    cnyFactor = 75;
-    for (let i = 0; i < birds.length; i++) {
-      normalFactor[i] = 75;
-      Object.assign(roles[i], { kind: 'flat75', discountPct: 25, label: '長住28晚以上，全單75折' });
-    }
-    notes.push('長住 75 折：所有鳥寶每晚一律 75 折（過年中為加價後 75 折），客製化服務不打折。');
-  }
+  const cnyFactor = 100 - Math.min(MAX_DISCOUNT, early + stay);
 
   const rateFactor = (i: number, n: string): [number, number] => {
     const base = birds[i].price;
@@ -532,9 +516,6 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
       notes.push('自備鳥籠且未涵蓋整個過年期間，不適用早鳥優惠。');
     }
   }
-  if (longStayEligible && !flat75) {
-    notes.push('住宿 28 晚以上可洽詢我們長住 75 折優惠（此處依一般規則試算）。');
-  }
 
   return {
     ok: true,
@@ -548,8 +529,6 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     taskPct,
     webPromoApplied,
     cnyFactorPct: cnyFactor,
-    longStay75: flat75,
-    longStayEligible,
     roles,
     terms: outTerms,
     nightsExpr,
@@ -643,9 +622,7 @@ export function describeDiscounts(r: QuoteSuccess): { conditions: string[]; summ
   const conditions: string[] = [];
   const zhe = (pct: number) => pctToZhe(pct);
 
-  if (r.longStay75) {
-    conditions.push('長住28晚以上全單75折');
-  } else if (r.includesCny) {
+  if (r.includesCny) {
     if (r.earlyBirdPct) conditions.push('過年早鳥95折');
     if (r.stayTierPct) conditions.push(`過年住宿滿${r.stayTierPct === 5 ? 8 : r.stayTierPct === 10 ? 14 : 28}天${zhe(r.stayTierPct)}`);
     conditions.push(`過年中（2/5-2/9）每晚加價${CNY_SURCHARGE}元`);
@@ -656,30 +633,28 @@ export function describeDiscounts(r: QuoteSuccess): { conditions: string[]; summ
   const pairDescs: string[] = [];
   const summaryParts: string[] = [];
   const seenPair = new Set<number>();
-  if (!r.longStay75) {
-    for (const role of r.roles) {
-      if (role.partner == null || seenPair.has(role.index)) continue;
-      const other = r.roles[role.partner];
-      seenPair.add(role.index);
-      seenPair.add(other.index);
-      if (role.kind === 'pair-equal') {
-        pairDescs.push(`${role.name}第二隻半價`);
-        summaryParts.push(
-          role.name === other.name ? `兩隻${role.name}合併75折` : `${role.name}與${other.name}合併75折`,
-        );
-      } else {
-        const half = role.kind === 'pair-half' ? role : other;
-        const full = role.kind === 'pair-half' ? other : role;
-        pairDescs.push(`${half.name}半價`);
-        summaryParts.push(`${full.name}與${half.name}同籠（${half.name}半價）`);
-      }
+  for (const role of r.roles) {
+    if (role.partner == null || seenPair.has(role.index)) continue;
+    const other = r.roles[role.partner];
+    seenPair.add(role.index);
+    seenPair.add(other.index);
+    if (role.kind === 'pair-equal') {
+      pairDescs.push(`${role.name}第二隻半價`);
+      summaryParts.push(
+        role.name === other.name ? `兩隻${role.name}合併75折` : `${role.name}與${other.name}合併75折`,
+      );
+    } else {
+      const half = role.kind === 'pair-half' ? role : other;
+      const full = role.kind === 'pair-half' ? other : role;
+      pairDescs.push(`${half.name}半價`);
+      summaryParts.push(`${full.name}與${half.name}同籠（${half.name}半價）`);
     }
-    if (pairDescs.length) conditions.push(`同籠第二隻半價（${pairDescs.join('、')}）`);
-    const multiBirds = r.roles.filter((x) => x.kind === 'solo' && x.multi);
-    if (multiBirds.length) conditions.push(`非同籠多鳥95折（${multiBirds.map((x) => x.name).join('、')}）`);
-    const odds = r.roles.filter((x) => x.kind === 'odd');
-    if (odds.length) summaryParts.push(`同籠單數的${odds.map((x) => x.name).join('、')}原價計算`);
   }
+  if (pairDescs.length) conditions.push(`同籠第二隻半價（${pairDescs.join('、')}）`);
+  const multiBirds = r.roles.filter((x) => x.kind === 'solo' && x.multi);
+  if (multiBirds.length) conditions.push(`非同籠多鳥95折（${multiBirds.map((x) => x.name).join('、')}）`);
+  const odds = r.roles.filter((x) => x.kind === 'odd');
+  if (odds.length) summaryParts.push(`同籠單數的${odds.map((x) => x.name).join('、')}原價計算`);
 
   // 分籠的鳥依折扣分組
   const solos = r.roles.filter((x) => x.kind === 'solo');
@@ -697,14 +672,12 @@ export function describeDiscounts(r: QuoteSuccess): { conditions: string[]; summ
     });
 
   let summary: string;
-  if (r.longStay75) {
-    summary = '所有鳥寶每晚一律75折（過年中為加價後75折），客製化服務不打折';
-  } else if (summaryParts.length && soloParts.length) {
+  if (summaryParts.length && soloParts.length) {
     summary = `除${summaryParts.join('、')}外，${soloParts.join('、')}`;
   } else {
     summary = [...summaryParts, ...soloParts].join('、');
   }
-  if (r.includesCny && !r.longStay75) {
+  if (r.includesCny) {
     summary += `；過年中（2/5-2/9晚）所有鳥寶每晚加價${CNY_SURCHARGE}元後${
       r.cnyFactorPct < 100 ? `享${zhe(100 - r.cnyFactorPct)}（早鳥＋過年天數優惠）` : '原價計算'
     }，不適用同籠、多鳥及任務優惠`;

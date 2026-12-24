@@ -426,11 +426,18 @@ export function ContentPage({
         </div>
   );
 
-  // 交通方式：標題正常、方式粗體、說明正常；下方嵌入 Google 地圖
+  // 交通方式：標題正常、方式粗體、說明正常；下方嵌入 Google 地圖。標題右邊有展開／收合按鈕，預設展開
   const renderTransitGuide = () => (
     // 外框與卡片樣式比照「住宿價格」：外層米咖啡底、內層白色卡片
-    <section className="mb-6 space-y-5 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6">
-      <h2 className="text-xl font-bold text-[#28221B]">交通方式</h2>
+    <details
+      open
+      className="group mb-6 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <h2 className="text-xl font-bold text-[#28221B]">交通方式</h2>
+        <ChevronDown className="h-5 w-5 shrink-0 text-[#3D2B1F] transition-transform duration-300 group-open:rotate-180" />
+      </summary>
+      <div className="mt-5 space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {TRANSIT_GUIDE.map((t) => {
           const expandAsset = t.expandMedia ? mediaMap.get(t.expandMedia.mediaId) : undefined;
@@ -459,7 +466,7 @@ export function ContentPage({
                 </>
               )}
             </p>
-            <p className="mt-1 text-[#4F463B]">{t.note}</p>
+            {t.note && <p className="mt-1 text-[#4F463B]">{t.note}</p>}
             {t.expandMedia && expandAsset?.url && (
               <>
                 <button
@@ -494,7 +501,8 @@ export function ContentPage({
           allowFullScreen
         />
       </div>
-    </section>
+      </div>
+    </details>
   );
 
   const renderWarning = () => (
@@ -886,16 +894,8 @@ export function ContentPage({
               ))}
             </div>
 
-            {/* 試算每晚價格：預設展開，點標題可以收合 */}
-            <details open className="group rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-5 [&::-webkit-details-marker]:hidden">
-                <span className="text-base font-bold text-[#3D2B1F]">試算每晚價格</span>
-                <ChevronDown className="h-5 w-5 shrink-0 text-[#3D2B1F] transition-transform duration-300 group-open:rotate-180" />
-              </summary>
-              <div className="px-3 pb-5 sm:px-5">
-                <PriceCards tiers={dataStore.priceTiers} />
-              </div>
-            </details>
+            {/* 試算每晚價格：預設收合，只顯示價格列預覽；點標題或價格列展開 */}
+            <PriceCards tiers={dataStore.priceTiers} title="試算每晚價格" />
 
 
             <div className="grid items-center gap-4 sm:grid-cols-12">

@@ -219,6 +219,9 @@ export default function App() {
             : 'h-full'
         }`}
       >
+        {/* 首頁主標題：畫面上看不到，給搜尋引擎與螢幕閱讀器用（內頁各自有自己的 h1） */}
+        {!isViewingPage && <h1 className="sr-only">鸚鵡客棧｜桃園蘆竹鸚鵡住宿</h1>}
+
         {!IS_PRERENDER && (
         <Suspense fallback={null}>
           <SceneViewport

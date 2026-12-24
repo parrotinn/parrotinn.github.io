@@ -4,6 +4,7 @@ export interface TransitItem {
   method: string;
   /** method 結尾接一個站內連結（例如「專車接送」頁） */
   methodLink?: { label: string; categoryId: 'transport'; subItemId: string };
+  /** 說明；空字串就不顯示 */
   note: string;
   /** 卡片下方可展開的圖片（例如行車路線圖），mediaId 對應 initialData 的 media */
   expandMedia?: { label: string; mediaId: string };
@@ -13,23 +14,23 @@ export const TRANSIT_GUIDE: TransitItem[] = [
   {
     title: '開車',
     method: '國道 1 號南崁交流道下約 5 分鐘',
-    note: '往南崁方向沿中正路直行，右轉南華一街後再右轉圳佳路，即可抵達鸚鵡客棧',
+    note: '',
     expandMedia: { label: '查看行車路線', mediaId: 'map-interchange' },
+  },
+  {
+    title: '搭公車（台北）',
+    method: '可轉乘 952／1356／1841／1961／5250 公車',
+    note: '車程約 30–60 分鐘（依上車地點而定），於「長榮」站下車，步行約 5 分鐘',
   },
   {
     title: '搭台鐵＋公車',
     method: '台鐵桃園站轉 5014／5015／5022／5059 公車',
-    note: '「長榮」或「頂南崁」站下車，步行約 5–8 分鐘；或桃園站前搭計程車約 15 分鐘',
-  },
-  {
-    title: '搭公車',
-    method: '可轉乘 952／1356／1841／1961／5250',
-    note: '車程約 30–60 分鐘（依上車地點而定），於「長榮」站下車，步行約 5–8 分鐘',
+    note: '「長榮」或「頂南崁」站下車，步行約 2–5 分鐘；或桃園站前搭計程車約 15 分鐘',
   },
   {
     title: '搭高鐵',
-    method: '高鐵桃園站轉機場捷運，到「山鼻站」',
-    note: '轉 5014A 公車到「蘆竹區公所」站下車，步行約 5–8 分鐘；或搭計程車約 10 分鐘',
+    method: '高鐵桃園站開車約 15 分鐘',
+    note: '',
   },
   {
     title: '預約接送',

@@ -446,6 +446,9 @@ export function SceneViewport({
     // Animation loop with hardened software-WebGL afterDraw() pacing
     let disposed = false;
     let rafId = 0;
+    // 3D 畫面捲出視窗就暫停繪圖（offscreen），捲回來再接著畫；loopIdle 代表迴圈已經停下來等待重新啟動
+    let offscreen = false;
+    let loopIdle = false;
     let timerId = 0;
     let lastTime = performance.now();
     const lastHotspotPos = new Map<InteractiveObjectId, { x: number; y: number; visible: boolean }>();
@@ -665,6 +668,10 @@ export function SceneViewport({
 
     function tick() {
       if (disposed) return;
+      if (offscreen) {
+        loopIdle = true;
+        return;
+      }
 
       const now = performance.now();
       // 手機鎖 30fps：離上一格還不到 1/30 秒（扣掉半個螢幕更新間隔的誤差）就等下一次
@@ -1030,6 +1037,10 @@ export function SceneViewport({
       const ch = container?.clientHeight || initH;
       updateHotspots(cw, ch);
 
+      // 由內往外分批建外圍環境：模型已經先畫出來了，之後每畫一格再補上一批（地面 → 河流 → 樹木草叢 → 遠山 → 清晰天空）
+      const nextStage = backdrop.stages.shift();
+      if (nextStage) nextStage();
+
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
@@ -1055,8 +1066,23 @@ export function SceneViewport({
       rafId = requestAnimationFrame(probe);
     }
 
+    // 看不到 3D 畫面（捲到下面看內容）時暫停繪圖，手機捲動才不會卡；上下各多留 100px，快捲回來時先開始畫
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        offscreen = !entry.isIntersecting;
+        if (!offscreen && loopIdle && !disposed) {
+          loopIdle = false;
+          lastTime = performance.now(); // 從暫停的地方接著動，不會一次跳一大段
+          rafId = requestAnimationFrame(tick);
+        }
+      },
+      { rootMargin: '100px 0px' },
+    );
+    visibilityObserver.observe(container);
+
     return () => {
       disposed = true;
+      visibilityObserver.disconnect();
       cancelAnimationFrame(rafId);
       clearTimeout(timerId);
       resizeObserver.disconnect();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { BirdPriceTier } from '../types/inn';
 import {
   MAX_DISCOUNT,
@@ -219,8 +219,12 @@ function ScrollRow({
   );
 }
 
-/** 住宿價格：分頁選價位、選住宿天數、選優惠，算出一隻鳥每晚的價格；說明小字統一放最下面 */
-export function PriceCards({ tiers }: { tiers: BirdPriceTier[] }) {
+/**
+ * 住宿價格試算：分頁選價位、選住宿天數、選優惠，算出一隻鳥每晚的價格；說明小字統一放最下面。
+ * 預設收合：只顯示標題和價格列（預覽），點標題或價格列展開完整的試算。
+ */
+export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: string }) {
+  const [open, setOpen] = useState(false);
   // 預設：中小型鳥、28 天以上、官網活動
   const [tierId, setTierId] = useState(tiers.find((t) => t.id === 'tier-350')?.id ?? tiers[0]?.id);
   const [stayId, setStayId] = useState('28+');
@@ -264,154 +268,180 @@ export function PriceCards({ tiers }: { tiers: BirdPriceTier[] }) {
   };
 
   return (
-    <div className="space-y-4">
-      {/* 第一層：鳥的價位（分頁標籤直接寫原價） */}
-      <div
-        role="tablist"
-        aria-label="鳥的大小"
-        className="grid grid-cols-4 border-b border-[#28221B]/12 sm:flex sm:gap-6"
+    <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left sm:px-5"
       >
-        {tiers.map((t) => {
-          const active = t.id === tier.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTierId(t.id)}
-              className={`-mb-px flex flex-col items-center whitespace-nowrap border-b-2 px-1 pb-2 pt-1 text-[14px] font-bold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:text-sm ${
-                active
-                  ? 'border-[#3D2B1F] text-[#28221B]'
-                  : 'border-transparent text-[#8A7E6E] hover:text-[#4A4136]'
-              }`}
+        <span className="text-base font-bold text-[#3D2B1F]">{title}</span>
+        <ChevronDown
+          className={`h-5 w-5 shrink-0 text-[#3D2B1F] transition-transform duration-300 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+      <div className="space-y-4 px-3 pb-5 sm:px-5">
+        {open && (
+          <>
+            {/* 第一層：鳥的價位（分頁標籤直接寫原價） */}
+            <div
+              role="tablist"
+              aria-label="鳥的大小"
+              className="grid grid-cols-4 border-b border-[#28221B]/12 sm:flex sm:gap-6"
             >
-              {tierName(t)}
-              <span
-                className={`text-[14px] font-semibold ${active ? 'text-[color:var(--color-accent)]' : ''}`}
-              >
-                {t.nightlyRate}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              {tiers.map((t) => {
+                const active = t.id === tier.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTierId(t.id)}
+                    className={`-mb-px flex flex-col items-center whitespace-nowrap border-b-2 px-1 pb-2 pt-1 text-[14px] font-bold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:text-sm ${
+                      active
+                        ? 'border-[#3D2B1F] text-[#28221B]'
+                        : 'border-transparent text-[#8A7E6E] hover:text-[#4A4136]'
+                    }`}
+                  >
+                    {tierName(t)}
+                    <span
+                      className={`text-[14px] font-semibold ${active ? 'text-[color:var(--color-accent)]' : ''}`}
+                    >
+                      {t.nightlyRate}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-      {/* 第二層：住宿天數（和其他優惠一樣：手機左右滑動、電腦換行；一打開捲到選中的天數） */}
-      <ScrollRow label="天數優惠" scrollToSelected>
-        {STAY_OPTIONS.map((s) => {
-          const active = s.id === stay.id;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setStayId(s.id)}
-              className={chipClass(active)}
-            >
-              {s.label}
-            </button>
-          );
-        })}
-      </ScrollRow>
+            {/* 第二層：住宿天數（和其他優惠一樣：手機左右滑動、電腦換行；一打開捲到選中的天數） */}
+            <ScrollRow label="天數優惠" scrollToSelected>
+              {STAY_OPTIONS.map((s) => {
+                const active = s.id === stay.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStayId(s.id)}
+                    className={chipClass(active)}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
+            </ScrollRow>
 
-      {/* 第三層：其他優惠（手機左右滑動、電腦換行；每種優惠之間用直線分開） */}
-      <ScrollRow label="其他優惠">
-        {PROMO_GROUPS.map((group, gi) => (
-          <div key={group.label} className="flex shrink-0 items-center gap-2">
-            {gi > 0 && (
-              <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-[#28221B]/20" />
-            )}
-            {group.options.map((opt) => {
-              const active = promos.includes(opt.id);
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  title={opt.detail}
-                  onClick={() => togglePromo(opt)}
-                  className={chipClass(active)}
-                >
-                  {active && <Check className="h-3.5 w-3.5" />}
-                  {opt.title}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </ScrollRow>
-
-      {/* 價格列：原價（斜線，和省多少錢同樣大小）→ 合計折數小卡 → 省多少錢 ……… （最低只要）折扣後金額 */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#3D2B1F]/80 bg-white px-4 py-3.5 shadow-sm sm:px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          {hasDiscount ? (
-            <span className="relative inline-block whitespace-nowrap text-lg font-bold leading-none text-[#A79C8C]">
-              NT${rate}
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-[-2px] top-1/2 h-[2px] transition-colors duration-500"
-                style={{ transform: 'translateY(-50%) rotate(-8deg)', backgroundColor: tone }}
-              />
-            </span>
-          ) : (
-            <span className="text-xs font-semibold text-[#9A8E7E]">原價</span>
-          )}
-          {hasDiscount && (
-            <span
-              className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold transition-colors duration-500"
-              style={{ color: tone, backgroundColor: toneBg }}
-            >
-              {zhe(pct)}
-            </span>
-          )}
-          {hasDiscount && (
-            <span
-              className="whitespace-nowrap text-xs font-bold transition-colors duration-500"
-              style={{ color: tone }}
-            >
-              省 {rate - price} 元
-            </span>
-          )}
-        </div>
-        <p
-          className="shrink-0 whitespace-nowrap text-3xl font-extrabold leading-none transition-colors duration-500"
-          style={{ color: tone }}
-        >
-          {atMax && (
-            <span className="best-price-pop mb-1 origin-right text-xs font-bold max-sm:!block max-sm:text-right sm:mb-0 sm:mr-1">
-              最低只要
-            </span>
-          )}
-          <span className="mr-0.5 text-sm font-bold">NT$</span>
-          <RollingNumber value={price} />
-        </p>
-      </div>
-
-      {/* 說明小字：全部集中在最下面 */}
-      <ul className="space-y-1 text-xs leading-relaxed text-[#756859]">
-        {selected.map((o) => (
-          <li key={o.id}>
-            <span className="font-semibold text-[#5B5043]">{o.noteTitle ?? o.title}：</span>
-            {o.detail}
-          </li>
-        ))}
-        {nextStay && nextPct > pct && (
-          <li>
-            <button
-              type="button"
-              onClick={() => setStayId(nextStay.id)}
-              className="font-semibold text-[#8A6A2E] underline decoration-dotted underline-offset-2 hover:text-[#6B4F1E]"
-            >
-              住滿 {nextStay.nights} 天，每晚只要 NT${priceAt(rate, nextPct)} →
-            </button>
-          </li>
+            {/* 第三層：其他優惠（手機左右滑動、電腦換行；每種優惠之間用直線分開） */}
+            <ScrollRow label="其他優惠">
+              {PROMO_GROUPS.map((group, gi) => (
+                <div key={group.label} className="flex shrink-0 items-center gap-2">
+                  {gi > 0 && (
+                    <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-[#28221B]/20" />
+                  )}
+                  {group.options.map((opt) => {
+                    const active = promos.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        title={opt.detail}
+                        onClick={() => togglePromo(opt)}
+                        className={chipClass(active)}
+                      >
+                        {active && <Check className="h-3.5 w-3.5" />}
+                        {opt.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </ScrollRow>
+          </>
         )}
-        <li>
-          一隻鳥每晚價格，折扣可相加，最多 {zhe(MAX_DISCOUNT)}
-          （四捨五入到十位數、過年另計），以實際報價為準。
-        </li>
-      </ul>
+
+        {/* 價格列（收合時就是預覽，點一下展開）：原價（斜線，和省多少錢同樣大小）→ 合計折數小卡 → 省多少錢 ……… （最低只要）折扣後金額 */}
+        <div
+          onClick={open ? undefined : () => setOpen(true)}
+          className={`flex items-center justify-between gap-3 rounded-2xl border border-[#3D2B1F]/80 bg-white px-4 py-3.5 shadow-sm sm:px-5 ${
+            open ? '' : 'cursor-pointer'
+          }`}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            {hasDiscount ? (
+              <span className="relative inline-block whitespace-nowrap text-lg font-bold leading-none text-[#A79C8C]">
+                NT${rate}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-[-2px] top-1/2 h-[2px] transition-colors duration-500"
+                  style={{ transform: 'translateY(-50%) rotate(-8deg)', backgroundColor: tone }}
+                />
+              </span>
+            ) : (
+              <span className="text-xs font-semibold text-[#9A8E7E]">原價</span>
+            )}
+            {hasDiscount && (
+              <span
+                className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold transition-colors duration-500"
+                style={{ color: tone, backgroundColor: toneBg }}
+              >
+                {zhe(pct)}
+              </span>
+            )}
+            {hasDiscount && (
+              <span
+                className="whitespace-nowrap text-xs font-bold transition-colors duration-500"
+                style={{ color: tone }}
+              >
+                省 {rate - price} 元
+              </span>
+            )}
+          </div>
+          <p
+            className="shrink-0 whitespace-nowrap text-3xl font-extrabold leading-none transition-colors duration-500"
+            style={{ color: tone }}
+          >
+            {atMax && (
+              <span className="best-price-pop mb-1 origin-right text-xs font-bold max-sm:!block max-sm:text-right sm:mb-0 sm:mr-1">
+                最低只要
+              </span>
+            )}
+            <span className="mr-0.5 text-sm font-bold">NT$</span>
+            <RollingNumber value={price} />
+          </p>
+        </div>
+
+        {/* 說明小字：全部集中在最下面（展開時才顯示） */}
+        {open && (
+          <ul className="space-y-1 text-xs leading-relaxed text-[#756859]">
+            {selected.map((o) => (
+              <li key={o.id}>
+                <span className="font-semibold text-[#5B5043]">{o.noteTitle ?? o.title}：</span>
+                {o.detail}
+              </li>
+            ))}
+            {nextStay && nextPct > pct && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setStayId(nextStay.id)}
+                  className="font-semibold text-[#8A6A2E] underline decoration-dotted underline-offset-2 hover:text-[#6B4F1E]"
+                >
+                  住滿 {nextStay.nights} 天，每晚只要 NT${priceAt(rate, nextPct)} →
+                </button>
+              </li>
+            )}
+            <li>
+              一隻鳥每晚價格，折扣可相加，最多 {zhe(MAX_DISCOUNT)}
+              （四捨五入到十位數、過年另計），以實際報價為準。
+            </li>
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
