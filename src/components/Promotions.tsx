@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
 import type { Promotion, PromotionImage } from '../data/promotions';
+import { promoStatus } from '../data/promotions';
 
 /**
  * 圖片輪播：沿用每日行程表的設計——上方快速切換按鈕、可左右滑動、目前那張置中放大、外側左右箭頭。
@@ -133,7 +134,9 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
 }
 
 function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl: string }) {
-  const ended = promo.status === 'ended';
+  const status = promoStatus(promo);
+  const ended = status === 'ended';
+  const upcoming = status === 'upcoming';
   return (
     <article
       id={promo.id}
@@ -143,17 +146,21 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            ended ? 'bg-[#EAE6DF] text-[#6F665A]' : 'bg-[color:var(--color-accent)] text-white'
+            ended
+              ? 'bg-[#EAE6DF] text-[#6F665A]'
+              : upcoming
+                ? 'bg-[#EAE6DF] text-[#6F665A]'
+                : 'bg-[color:var(--color-accent)] text-white'
           }`}
         >
-          {ended ? '已結束・不定期' : '進行中'}
+          {ended ? (promo.start || promo.end ? '已結束' : '已結束・不定期') : upcoming ? '尚未開始' : '進行中'}
         </span>
         <span className="inline-flex items-center gap-1 text-xs text-[#6A5F50]">
           <CalendarDays className="h-3.5 w-3.5" />
           {promo.period}
         </span>
       </div>
-      <h3 className={`mt-3 text-lg font-bold ${ended ? 'text-[#5B5145]' : 'text-[#28221B]'}`}>{promo.title}</h3>
+      <h3 className={`mt-3 text-lg font-bold ${ended || upcoming ? 'text-[#5B5145]' : 'text-[#28221B]'}`}>{promo.title}</h3>
       <p className="mt-2 text-sm leading-7 text-[#4F463B]">{promo.body}</p>
       {promo.terms && (
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-7 text-[#4F463B] marker:text-[#4F463B]">
@@ -259,14 +266,21 @@ export function Promotions({ promotions, messengerUrl }: { promotions: Promotion
   return (
     <div className="grid grid-cols-1 gap-4">
       <PromotionGroup
-        promos={promotions.filter((p) => p.status === 'active')}
+        promos={promotions.filter((p) => promoStatus(p) === 'active')}
         messengerUrl={messengerUrl}
         lineCls="bg-[color:var(--color-accent)]"
         label="進行中"
         labelCls="text-[color:var(--color-accent)]"
       />
       <PromotionGroup
-        promos={promotions.filter((p) => p.status === 'ended')}
+        promos={promotions.filter((p) => promoStatus(p) === 'upcoming')}
+        messengerUrl={messengerUrl}
+        lineCls="bg-[#CFC6B8]"
+        label="尚未開始"
+        labelCls="text-[#8A7F72]"
+      />
+      <PromotionGroup
+        promos={promotions.filter((p) => promoStatus(p) === 'ended')}
         messengerUrl={messengerUrl}
         lineCls="bg-[#CFC6B8]"
         label="已結束"

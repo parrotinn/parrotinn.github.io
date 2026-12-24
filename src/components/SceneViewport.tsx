@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { upgradeToImpostors } from '../scene/impostors';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FLOOR_DIMS, INTERACTIVE_OBJECTS, OVERVIEW_CAMERA } from '../data/initialData';
@@ -533,38 +534,132 @@ export function SceneViewport({
     let showcaseAngle = 0;
     let wasShowcase = false;
 
-    // 動態解析度：畫面跟不上螢幕更新率（例如 120Hz）時，只降低解析度倍率、不讓更新率掉下來。
-    // 只往下調、不會自己往上試（往上試會先掉幀，旋轉時看得出一頓一頓）；視窗大小改變時才重新從最高倍率開始。
-    // 螢幕更新間隔 refreshMs 在開始渲染前用幾個空白影格量出來，之後再以看到的最短間隔修正。
+    // 動態解析度：畫面跟不上螢幕更新率時降低解析度倍率，讓更新率不掉下來。
+    // - 剛開始渲染的前 4 秒（載入貼圖、編譯著色器，本來就會頓）不判斷，避免一開場就被降到最低。
+    // - 螢幕更新間隔 refreshMs 只用開始前量到的中位數，不再用「看過的最短間隔」修正
+    //   （iPhone 影格間隔會抖動，偶爾一格很短就會讓程式誤以為一直跟不上，順順的也被降畫質）。
+    // - 降下來後若連續 3 秒都很順，會往上加回一階；加回去又變卡，就以那一階為上限，不再反覆試。
+    // 視窗大小改變時重新從最高倍率開始。網址加 ?debug=1 會在左下角顯示目前倍率。
     const maxPixelRatio = renderer.getPixelRatio();
     const minPixelRatio = Math.min(1, maxPixelRatio);
     let pixelRatio = maxPixelRatio;
+    let ceilingRatio = maxPixelRatio;
     let lastRatioChange = 0;
+    let lastRaise = -Infinity;
+    let smoothSince = 0;
+    let renderStart = 0;
     let refreshMs = 1000 / 60;
     let frameSum = 0;
     let frameCount = 0;
+    const dbgQ = new URLSearchParams(window.location.search);
+    const useImpostors = !isSoftwareGl && (dbgQ.get('impostor') === '1' || (isMobileDevice && dbgQ.get('impostor') !== '0'));
+    let impostorTick = 0;
+    const debugEl = dbgQ.has('debug')
+      ? Object.assign(document.createElement('div'), {
+          style: 'position:absolute;left:8px;bottom:8px;z-index:50;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font:12px monospace;pointer-events:none',
+        })
+      : null;
+    if (debugEl) {
+      container.appendChild(debugEl);
+      renderer.info.autoReset = false; // 一整格（含後製每一道）的 draw call 合計
+      Object.assign(window, { __scene: scene, __camera: camera }); // 除錯用：在主控台檢查場景
+    }
+    const applyRatio = (r: number, now: number) => {
+      pixelRatio = r;
+      lastRatioChange = now;
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(lastW, lastH);
+      pipeline?.setSize(lastW, lastH);
+    };
+    let dbgFrames = 0;
+    let dbgSince = 0;
+    // 手機：靜止時用最高倍率（2 倍）；手指拖動或鏡頭移動時鎖 30fps，
+    // 2 倍跑不到 30fps 就改用 1.5 倍（之後轉動都用 1.5 倍）。停下來約 0.4 秒後回到 2 倍。
+    const mobileMode = isMobileDevice && !isSoftwareGl;
+    const MOBILE_FPS = 30;
+    const mobileFloor = Math.min(1.5, maxPixelRatio);
+    let movingRatio = maxPixelRatio;
+    let lastMoveAt = -Infinity;
+    let moveSum = 0;
+    let moveCount = 0;
+    const lastCam = new THREE.Matrix4();
+    const adaptMobile = (now: number, intervalMs: number) => {
+      camera.updateMatrixWorld();
+      // 鏡頭阻尼會無限趨近停止，所以變化小於 0.0005（約半公釐）就算停了
+      const e1 = camera.matrixWorld.elements;
+      const e0 = lastCam.elements;
+      let diff = 0;
+      for (let i = 0; i < 16; i++) diff = Math.max(diff, Math.abs(e1[i] - e0[i]));
+      if (touchPts.size > 0 || diff > 5e-4) lastMoveAt = now;
+      lastCam.copy(camera.matrixWorld);
+      const moving = now - lastMoveAt < 400;
+      const want = moving ? movingRatio : maxPixelRatio;
+      if (want !== pixelRatio) {
+        applyRatio(want, now);
+        moveSum = 0;
+        moveCount = 0;
+        return;
+      }
+      // 轉動中量 2 倍時的實際更新率（切換後的前 3 格不算）
+      if (!moving || movingRatio <= mobileFloor || intervalMs <= 0 || intervalMs > 200) return;
+      if (now - lastRatioChange < 150) return;
+      moveSum += intervalMs;
+      moveCount++;
+      if (moveCount >= 15) {
+        if (moveSum / moveCount > (1000 / MOBILE_FPS) * 1.15) {
+          movingRatio = mobileFloor;
+          applyRatio(movingRatio, now);
+        }
+        moveSum = 0;
+        moveCount = 0;
+      }
+    };
     const adaptResolution = (now: number, intervalMs: number) => {
+      if (debugEl) {
+        const frameCalls = renderer.info.render.calls;
+        const frameTris = renderer.info.render.triangles;
+        renderer.info.reset();
+        dbgFrames++;
+        if (!dbgSince) dbgSince = now;
+        if (now - dbgSince > 1000) {
+          debugEl.textContent = `倍率 ${pixelRatio.toFixed(2)}／${mobileMode ? `轉動 ${movingRatio.toFixed(1)}・${now - lastMoveAt < 400 ? '轉動中' : '靜止'}` : `上限 ${ceilingRatio.toFixed(2)}`}｜${Math.round((dbgFrames * 1000) / (now - dbgSince))} fps（螢幕 ${(1000 / refreshMs).toFixed(0)}）｜draw ${frameCalls}｜三角形 ${Math.round(frameTris / 1000)}k`;
+          dbgFrames = 0;
+          dbgSince = now;
+        }
+      }
+      if (mobileMode) return adaptMobile(now, intervalMs);
       if (isSoftwareGl || intervalMs <= 0 || intervalMs > 100) return; // 分頁切走、卡頓的影格不算
-      if (intervalMs > 4) refreshMs = Math.min(refreshMs, intervalMs);
+      if (!renderStart) renderStart = now;
+      if (now - renderStart < 4000) return;
       frameSum += intervalMs;
       frameCount++;
-      if (frameCount < 12 || now - lastRatioChange < 500) return;
+      if (frameCount < 30 || now - lastRatioChange < 1000) return;
       const avg = frameSum / frameCount;
       frameSum = 0;
       frameCount = 0;
-      if (avg > refreshMs * 1.2 && pixelRatio > minPixelRatio) {
-        pixelRatio = Math.max(minPixelRatio, pixelRatio - 0.25);
-        lastRatioChange = now;
-        renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(lastW, lastH);
-        pipeline?.setSize(lastW, lastH);
+      if (avg > refreshMs * 1.25 && pixelRatio > minPixelRatio) {
+        if (now - lastRaise < 3000) ceilingRatio = pixelRatio - 0.25; // 剛加回去就變卡：這階太高
+        smoothSince = 0;
+        applyRatio(Math.max(minPixelRatio, pixelRatio - 0.25), now);
+      } else if (avg < refreshMs * 1.08 && pixelRatio < ceilingRatio) {
+        if (!smoothSince) smoothSince = now;
+        if (now - smoothSince > 3000) {
+          smoothSince = 0;
+          lastRaise = now;
+          applyRatio(Math.min(ceilingRatio, pixelRatio + 0.25), now);
+        }
+      } else {
+        smoothSince = 0;
       }
     };
     resetPixelRatioRef.current = () => {
+      movingRatio = maxPixelRatio;
       pixelRatio = maxPixelRatio;
+      ceilingRatio = maxPixelRatio;
       renderer.setPixelRatio(pixelRatio);
       frameSum = 0;
       frameCount = 0;
+      smoothSince = 0;
       lastRatioChange = performance.now();
     };
 
@@ -572,6 +667,11 @@ export function SceneViewport({
       if (disposed) return;
 
       const now = performance.now();
+      // 手機鎖 30fps：離上一格還不到 1/30 秒（扣掉半個螢幕更新間隔的誤差）就等下一次
+      if (mobileMode && now - lastTime < 1000 / MOBILE_FPS - refreshMs / 2) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       adaptResolution(now, now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.08);
       lastTime = now;
@@ -907,7 +1007,17 @@ export function SceneViewport({
       }
       built.update(dt, elapsedSec, camera.quaternion);
       backdrop.update(camera, dt);
-      if (pipeline) {
+      // 手機：樹木、河岸草叢換成照片替身（植物是陸續載入的，每 30 格檢查一次）；網址 ?impostor=0 關閉、=1 在電腦上也開
+      if (useImpostors && ++impostorTick % 30 === 0) upgradeToImpostors(renderer, scene);
+      if (debugEl) {
+        // 除錯開關（只在 ?debug=1 時有效）：&noveg 隱藏樹、&noriver 隱藏河岸草叢、&noshadow 關影子、&nofx 關後製
+        const veg = scene.getObjectByName('vegetation');
+        if (veg && dbgQ.has('noveg')) veg.visible = false;
+        const rs = scene.getObjectByName('riverside');
+        if (rs && dbgQ.has('noriver')) rs.visible = false;
+        if (dbgQ.has('noshadow')) renderer.shadowMap.enabled = false;
+      }
+      if (pipeline && !(debugEl && dbgQ.has('nofx'))) {
         if (selectedIdRef.current !== outlinedId) {
           outlinedId = selectedIdRef.current;
           pipeline.setSelected(collectInteractiveMeshes(built.root, outlinedId));
@@ -950,6 +1060,7 @@ export function SceneViewport({
       cancelAnimationFrame(rafId);
       clearTimeout(timerId);
       resizeObserver.disconnect();
+      debugEl?.remove();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointercancel', handlePointerCancel);

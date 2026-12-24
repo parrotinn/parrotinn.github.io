@@ -12,7 +12,11 @@ export interface Promotion {
   id: string;
   title: string;
   period: string;
-  status: 'active' | 'ended';
+  /** 活動開始、結束日（YYYY-MM-DD，台灣時間，含當天）。有填就依今天日期自動判斷尚未開始／進行中／已結束 */
+  start?: string;
+  end?: string;
+  /** 沒有填 start/end 的活動（例如不定期活動）才用這個手動狀態 */
+  status: 'upcoming' | 'active' | 'ended';
   body: string;
   /** 活動辦法（條列） */
   terms?: string[];
@@ -35,6 +39,8 @@ export const PROMOTIONS: Promotion[] = [
     id: WEB_PROMO_ID,
     title: '🎁 官網預約優惠',
     period: '2026/12/01 – 2027/03/31',
+    start: '2026-12-01',
+    end: WEB_PROMO_UNTIL,
     status: 'active',
     body: '第一次住宿的顧客，預約時私訊出示這則活動訊息的截圖，當次住宿享 9 折優惠。',
     terms: [
@@ -49,8 +55,10 @@ export const PROMOTIONS: Promotion[] = [
   },
   {
     id: 'cny-2027-early-bird',
-    title: '2027 預約過年早鳥優惠',
-    period: '2026/12/01 – 2027/01/04',
+    title: '2027 過年優惠',
+    period: '2026/12/01 – 2027/02/10',
+    start: '2026-12-01',
+    end: '2027-02-10',
     status: 'active',
     body: '過年住宿早鳥預約，優惠可疊加，最高享 75 折。自備鳥籠、過年營運調整與注意事項，請一併參考下方圖片或粉專的「鸚鵡客棧 2027 年春節住宿資訊」公告。',
     link: { url: 'https://www.facebook.com/share/p/1K8skmEsNX/', label: '查看粉專公告' },
@@ -66,6 +74,8 @@ export const PROMOTIONS: Promotion[] = [
     id: 'promo-2026-conditions-missions',
     title: '三項條件優惠及五項任務優惠',
     period: '2027/01/01 – 2027/12/31',
+    start: '2027-01-01',
+    end: '2027-12-31',
     status: 'active',
     body: '全年適用的三項條件優惠及五項任務優惠。實際適用項目請依粉專公告，並在預約時與小編核對。',
     link: { url: 'https://www.facebook.com/share/p/1CXdgx4zwE/', label: '查看粉專公告' },
@@ -88,3 +98,16 @@ export const PROMOTIONS: Promotion[] = [
     messengerCta: '私訊粉專詢問',
   },
 ];
+
+/** 今天（台灣時間）的 YYYY-MM-DD */
+function todayTaipei(): string {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** 依活動的開始／結束日自動判斷狀態；沒填日期的活動用手動的 status */
+export function promoStatus(p: Promotion, today = todayTaipei()): Promotion['status'] {
+  if (p.start && today < p.start) return 'upcoming';
+  if (p.end && today > p.end) return 'ended';
+  if (p.start || p.end) return 'active';
+  return p.status;
+}

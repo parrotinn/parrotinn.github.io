@@ -1196,7 +1196,9 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
   group.name = 'riverside';
   const disposables: { dispose: () => void }[] = [];
   const near = path.samples.filter((sm) => sm.p.distanceTo(SITE_CENTER) < 115);
+  // 草叢數量手機與電腦相同（手機會換成照片替身，見 impostors.ts）；鵝卵石仍是立體模型，手機只放 1/4
   const density = 1;
+  const pebbleDensity = isMobile ? 0.25 : 1;
 
   type P = { x: number; z: number; s: number; yaw: number; tint: number };
   const sacc: P[][] = [[], [], []];
@@ -1250,7 +1252,7 @@ function buildRiverside(isMobile: boolean, path: RiverPath) {
   }
 
   // 鵝卵石：兩岸泥灘上、靠水邊較密，少數落在淺水邊
-  const pebbleCount = Math.round(near.length * 2 * 4.8 * density);
+  const pebbleCount = Math.round(near.length * 2 * 4.8 * pebbleDensity);
   for (let n = 0; n < pebbleCount; n++) {
     const i = Math.floor(rand() * near.length);
     const inner = rand() < 0.5;
@@ -1394,7 +1396,7 @@ export function createHeroEnvironment(
       n++;
     }
   };
-  const k = isMobile ? 0.55 : 1;
+  const k = 1; // 手機樹木數量與電腦相同（手機會換成照片替身，見 impostors.ts）
   /**
    * 所有有樹的地方都混植：以圓形樹冠的闊葉樹（GLB TreeA／TreeB）和椰子樹為主，
    * 再穿插青楓、小葉欖仁、落羽松、橄欖、松樹各一棵。逐輪交錯放置，避免同種成片。
@@ -1476,7 +1478,7 @@ export function createHeroEnvironment(
       const crownIm = new THREE.InstancedMesh(geo.crown, styMat, list.length);
       trunkIm.name = `veg-${key}-trunk`;
       crownIm.name = `veg-${key}-crown`;
-      crownIm.castShadow = trunkIm.castShadow = !lod;
+      crownIm.castShadow = trunkIm.castShadow = !lod && !isMobile; // 手機不畫樹影，省掉一整輪陰影繪製
       crownIm.receiveShadow = trunkIm.receiveShadow = true;
       list.forEach((t, i) => {
         q.setFromAxisAngle(up, t.yaw);
@@ -1514,7 +1516,7 @@ export function createHeroEnvironment(
       const thin = kind === 'Palm' || kind === 'Reeds' || kind === 'Grass';
       const im = new THREE.InstancedMesh(geo, thin ? vegMatDouble : vegMat, list.length);
       im.name = `veg-${kind}`;
-      im.castShadow = kind !== 'Grass';
+      im.castShadow = kind !== 'Grass' && !isMobile;
       im.receiveShadow = true;
       list.forEach((t, i) => {
         q.setFromAxisAngle(up, t.yaw);

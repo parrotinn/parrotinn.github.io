@@ -632,7 +632,9 @@ export function createSkinBPipeline(opts: {
   const initialPixelRatio = renderer.getPixelRatio();
   const fxaa = new FXAAPass();
   const updateFxaa = () => {
-    fxaa.enabled = isMobile || renderer.getPixelRatio() < initialPixelRatio;
+    // 手機在 2 倍以上解析度時不加 FXAA（FXAA 會讓畫面略糊），降下來才補上
+    const ratio = renderer.getPixelRatio();
+    fxaa.enabled = ratio < initialPixelRatio || (isMobile && ratio < 2);
   };
   updateFxaa();
   composer.addPass(fxaa);
