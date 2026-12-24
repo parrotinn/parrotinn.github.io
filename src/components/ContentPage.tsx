@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -28,10 +28,10 @@ import type {
   NavCategoryId,
   ProductCategory,
 } from '../types/inn';
-import { classifySwipeGesture } from '../utils/pricing';
 import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
 import { EquipmentCards } from './EquipmentCards';
+import { PriceCards } from './PriceCards';
 import { Promotions } from './Promotions';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS } from '../data/promotions';
@@ -239,7 +239,6 @@ export function ContentPage({
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
   const [showRegistration, setShowRegistration] = useState(false);
   const [expandedTransit, setExpandedTransit] = useState<string | null>(null);
-  const swipeRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
 
   const toggleFaqItem = (id: string) => {
     setOpenFaqIds((prev) =>
@@ -262,27 +261,6 @@ export function ContentPage({
     .filter((m): m is MediaAsset & { url: string } => Boolean(m && m.url));
   const registrationMedia = mediaMap.get('placeholder-registration');
   const activeShopCategory = SHOP_SUB_TO_CATEGORY[subItemId] ?? '玩具小舖';
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
-    const target = e.target as HTMLElement | null;
-    const ignored = Boolean(
-      target?.closest('.snap-x, input, textarea, select, table, button, [data-no-swipe]'),
-    );
-    const t = e.touches[0];
-    if (!t) return;
-    swipeRef.current = { x: t.clientX, y: t.clientY, ignored };
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
-    const start = swipeRef.current;
-    swipeRef.current = null;
-    if (!start || start.ignored) return;
-    const t = e.changedTouches[0];
-    if (!t) return;
-    const dir = classifySwipeGesture(t.clientX - start.x, t.clientY - start.y);
-    if (dir === 'next') onNextCategory();
-    else if (dir === 'prev') onPrevCategory();
-  };
 
   const renderParagraphList = (paragraphs: string[], fill = false) => (
     <div
@@ -538,8 +516,6 @@ export function ContentPage({
 
   return (
     <section
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
       className="mx-auto w-full max-w-5xl px-4 pb-20 pt-6 sm:px-6 md:px-8"
     >
       {/* Breadcrumb */}
@@ -910,27 +886,17 @@ export function ContentPage({
               ))}
             </div>
 
-            <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3] p-5">
-              <h3 className="text-base font-bold text-[#3D2B1F]">住宿加價購</h3>
-              <ul className="mt-3 divide-y divide-[#28221B]/10 text-sm text-[#3F372E]">
-                <li className="flex items-center justify-between py-2.5">
-                  <span>過年期間</span>
-                  <span className="font-bold text-[color:var(--color-accent)]">加 50 元</span>
-                </li>
-                <li className="flex items-center justify-between py-2.5">
-                  <span>使用保溫箱</span>
-                  <span className="font-bold text-[color:var(--color-accent)]">加 100 元</span>
-                </li>
-                <li className="flex items-center justify-between py-2.5">
-                  <span>簡易餵食服務</span>
-                  <span className="font-bold text-[color:var(--color-accent)]">加 100 元起</span>
-                </li>
-                <li className="flex items-center justify-between py-2.5">
-                  <span>繁瑣餵食服務</span>
-                  <span className="font-bold text-[color:var(--color-accent)]">加 150 元起</span>
-                </li>
-              </ul>
-            </div>
+            {/* 試算每晚價格：預設展開，點標題可以收合 */}
+            <details open className="group rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-5 [&::-webkit-details-marker]:hidden">
+                <span className="text-base font-bold text-[#3D2B1F]">試算每晚價格</span>
+                <ChevronDown className="h-5 w-5 shrink-0 text-[#3D2B1F] transition-transform duration-300 group-open:rotate-180" />
+              </summary>
+              <div className="px-3 pb-5 sm:px-5">
+                <PriceCards tiers={dataStore.priceTiers} />
+              </div>
+            </details>
+
 
             <div className="grid items-center gap-4 sm:grid-cols-12">
               {['pricing-poster', 'payment-qr']

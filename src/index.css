@@ -127,3 +127,19 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .promo-badge-icon { animation: none; }
 }
+
+/* 試算價格：「最低只要」出現時彈跳放大 */
+@keyframes best-price-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  55% { transform: scale(1.35); opacity: 1; }
+  75% { transform: scale(0.92); }
+  90% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.best-price-pop {
+  display: inline-block;
+  animation: best-price-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .best-price-pop { animation: none; }
+}
