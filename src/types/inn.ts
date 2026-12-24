@@ -209,6 +209,8 @@ export interface DonationRecord {
   amount: number;
   note: string;
   mediaId?: string;
+  /** 同一筆捐款有多張佐證圖時使用（依序上下排列） */
+  mediaIds?: string[];
 }
 
 export interface GoogleReviewItem {

@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -626,6 +627,16 @@ export function createSkinBPipeline(opts: {
 
   composer.addPass(new OutputPass());
 
+  // 抗鋸齒補強：動態降畫質（解析度倍率往下調）或手機沒有 MSAA 時，加一道 FXAA 把邊緣鋸齒抹平；
+  // 放在顆粒雜訊之前，避免把顆粒也抹糊。最高畫質時關閉，不多花效能。
+  const initialPixelRatio = renderer.getPixelRatio();
+  const fxaa = new FXAAPass();
+  const updateFxaa = () => {
+    fxaa.enabled = isMobile || renderer.getPixelRatio() < initialPixelRatio;
+  };
+  updateFxaa();
+  composer.addPass(fxaa);
+
   const grade = new ShaderPass(GradeShader);
   grade.uniforms.uGrain.value = isMobile ? 0 : 0.022;
   grade.uniforms.uResolution.value.copy(size);
@@ -645,6 +656,7 @@ export function createSkinBPipeline(opts: {
     setSize(w, h) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
+      updateFxaa();
       size.set(w, h);
       grade.uniforms.uResolution.value.set(w, h);
     },
@@ -656,6 +668,7 @@ export function createSkinBPipeline(opts: {
       composer.dispose();
       outline.dispose();
       bloom.dispose();
+      fxaa.dispose();
       rt.dispose();
     },
   };

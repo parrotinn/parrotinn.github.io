@@ -1284,7 +1284,7 @@ export function ContentPage({
           <div className="rounded-2xl border border-[#C97B55]/35 bg-[#FCF3EC] p-5">
             <h3 className="text-base font-bold text-[#28221B]">加價服務備註與預約提醒</h3>
             <p className="mt-2 text-sm leading-7 text-[#4F463B]">
-              第三至第六點部分需要自備備品。以下列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與我們確認您的住宿需求，以提供更符合您需求的服務項目。
+              第三至第六點部分需要自備備品。以上列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與我們確認您的住宿需求，以提供更符合您需求的服務項目。
             </p>
           </div>
 
@@ -1586,8 +1586,13 @@ export function ContentPage({
                           )}
                         </div>
                         {/* 每張卡片固定順序：介紹 → 尺寸 → 金額 → 販售方式 → 數量 */}
-                        <p className="text-sm leading-6 text-[#4F463B]">介紹：{product.description}</p>
+                        {product.category !== '飼料小舖' && (
+                          <p className="whitespace-pre-line text-sm leading-6 text-[#4F463B]">介紹：{product.description}</p>
+                        )}
                         <div className="space-y-2.5 text-sm text-[#3F372E]">
+                          {/* 飼料：介紹每行（適合鸚鵡、成分）和販售方式等欄位用同樣的行距 */}
+                          {product.category === '飼料小舖' &&
+                            product.description?.split('\n').filter(Boolean).map((line) => <p key={line}>{line}</p>)}
                           {product.dimensions && <p>尺寸：{product.dimensions}</p>}
                           {product.salesMethod && <p>販售方式：{product.salesMethod}</p>}
                           <p>數量：{product.availability}</p>
@@ -1714,22 +1719,35 @@ export function ContentPage({
       {block.specialWidget === 'donations' && (
         <div className="space-y-4">
           {dataStore.donations.map((don) => {
-            const proof = don.mediaId ? mediaMap.get(don.mediaId) : undefined;
+            const proofs = (don.mediaIds ?? (don.mediaId ? [don.mediaId] : []))
+              .map((id) => mediaMap.get(id))
+              .filter((m): m is MediaAsset => !!m?.url);
+            const proof = proofs[0];
+            const proofHasText = proofs.some((m) => m.hasText);
+            const multi = proofs.length > 1;
             return (
               <div
                 key={don.id}
                 className={`rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-5 ${
-                  proof?.url ? 'grid items-center gap-5 sm:grid-cols-12' : ''
+                  proof?.url ? `grid items-center gap-5 ${multi ? '' : 'sm:grid-cols-12'}` : ''
                 }`}
               >
                 {proof?.url && (
-                  <div className={proof.hasText ? 'sm:col-span-7' : 'sm:col-span-5'}>
-                    <MediaCard asset={proof} />
+                  <div
+                    className={
+                      multi
+                        ? 'grid items-start gap-3 sm:grid-cols-2' // 多張佐證圖：電腦左右並排，手機上下排列
+                        : proofHasText ? 'sm:col-span-7' : 'sm:col-span-5'
+                    }
+                  >
+                    {proofs.map((m) => (
+                      <MediaCard key={m.id} asset={m} />
+                    ))}
                   </div>
                 )}
                 <div
                   className={`flex flex-col justify-center ${
-                    proof?.url ? (proof.hasText ? 'sm:col-span-5' : 'sm:col-span-7') : ''
+                    proof?.url && !multi ? (proofHasText ? 'sm:col-span-5' : 'sm:col-span-7') : ''
                   }`}
                 >
                   <h3 className="text-base font-bold text-[#28221B]">

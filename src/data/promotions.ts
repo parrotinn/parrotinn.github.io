@@ -64,8 +64,8 @@ export const PROMOTIONS: Promotion[] = [
   },
   {
     id: 'promo-2026-conditions-missions',
-    title: '2026 三項條件優惠及五項任務優惠',
-    period: '2026/01/01 – 2026/12/31',
+    title: '三項條件優惠及五項任務優惠',
+    period: '2027/01/01 – 2027/12/31',
     status: 'active',
     body: '全年適用的三項條件優惠及五項任務優惠。實際適用項目請依粉專公告，並在預約時與小編核對。',
     link: { url: 'https://www.facebook.com/share/p/1CXdgx4zwE/', label: '查看粉專公告' },

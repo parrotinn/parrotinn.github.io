@@ -984,7 +984,7 @@ export function SceneViewport({
             referrerPolicy="no-referrer"
           />
           <p className="text-sm text-[#574E42]">
-            目前裝置無法啟動 3D 畫面，請直接透過下方物件導覽探索鸚鵡客棧八大空間與服務。
+            目前裝置無法啟動 3D 畫面，請直接透過右上角導覽選單探索鸚鵡客棧八大空間與服務。
           </p>
         </div>
       </div>

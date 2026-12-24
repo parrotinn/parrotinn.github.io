@@ -169,11 +169,21 @@ function copyTextSync(text: string): boolean {
   return true;
 }
 
+/** 依使用者當地時間，回傳「今天加 offsetDays 天」的 YYYY-MM-DD（不用 toISOString，避免台灣早上 8 點前變成前一天） */
+function localDateString(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
 export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const messengerUrl = (dataStore ?? INITIAL_DATA_STORE).brand.messengerUrl;
   const [customer, setCustomer] = useState({ name: '', phone: '', area: '', reason: '' });
-  const [checkin, setCheckin] = useState('2026-12-24');
-  const [checkout, setCheckout] = useState('2026-12-31');
+  // 預設入住日＝今天，退房日＝5 天後（住 5 晚），每天打開都會跟著日期變
+  const [checkin, setCheckin] = useState(() => localDateString(0));
+  const [checkout, setCheckout] = useState(() => localDateString(5));
   const stayDays = useMemo(() => {
     const a = Date.parse(checkin);
     const b = Date.parse(checkout);
@@ -438,7 +448,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             <span className="min-w-0">
               <span className={`block ${sectionTitle}`}>過年早鳥優惠</span>
               <span className="mt-0.5 block text-xs text-[#6E6253]">
-                1/4 前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。
+                含1/4以前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。
               </span>
             </span>
           </label>
