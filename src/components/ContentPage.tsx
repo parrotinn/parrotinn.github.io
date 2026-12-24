@@ -1736,7 +1736,7 @@ export function ContentPage({
                   <div
                     className={
                       multi
-                        ? 'grid items-start gap-3 sm:grid-cols-2' // 多張佐證圖：電腦左右並排，手機上下排列
+                        ? `grid items-start gap-3 ${proofs.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}` // 多張佐證圖：電腦左右並排，手機上下排列
                         : proofHasText ? 'sm:col-span-7' : 'sm:col-span-5'
                     }
                   >

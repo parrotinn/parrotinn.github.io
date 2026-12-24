@@ -123,7 +123,7 @@ export function SceneViewport({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareGl();
-    // 手機／平板（觸控為主）：降低解析度倍率與陰影貼圖大小，畫面更順
+    // 手機／平板（觸控為主）：陰影貼圖縮小，畫面更順
     const isMobileDevice = window.matchMedia('(pointer: coarse)').matches;
     let renderer: THREE.WebGLRenderer;
 
@@ -142,7 +142,7 @@ export function SceneViewport({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.97;
     renderer.setPixelRatio(
-      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2),
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2), // 手機也用 2 倍；變卡時下方的自動降畫質會往下調
     );
     renderer.shadowMap.enabled = !isSoftwareGl;
     // PCFSoftShadowMap 在新版 three.js 已移除（會自動退回 PCF），直接用 PCF 避免每次啟動的警告
@@ -978,9 +978,9 @@ export function SceneViewport({
       <div className="relative flex h-full w-full items-center justify-center bg-[#EFE8DA] p-6">
         <div className="max-w-lg text-center">
           <img
-            src={import.meta.env.BASE_URL + "assets/parrot-inn/floorplan_exact.png"}
-            alt="鸚鵡客棧單層樓平面圖"
-            className="mx-auto mb-4 max-h-64 rounded-lg border border-[#28221B]/15 object-contain bg-white p-2"
+            src={import.meta.env.BASE_URL + "assets/photos/brand_room_day.jpg"}
+            alt="鸚鵡客棧住宿空間白天實景"
+            className="mx-auto mb-4 max-h-64 rounded-lg border border-[#28221B]/15 object-cover"
             referrerPolicy="no-referrer"
           />
           <p className="text-sm text-[#574E42]">
