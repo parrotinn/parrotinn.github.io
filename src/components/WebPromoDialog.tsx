@@ -41,8 +41,8 @@ export function WebPromoDialog({
     <dialog
       ref={ref}
       tabIndex={-1}
-      // 最外圍的橘色框：固定顯示（設計，不是瀏覽器的焦點框）
-      style={{ outline: '2px solid var(--color-accent)', outlineOffset: 2 }}
+      // 橘色外框直接貼在卡片邊緣；outline 關掉，才不會再多一圈瀏覽器的焦點框
+      style={{ border: '2px solid var(--color-accent)', outline: 'none' }}
       aria-labelledby="web-promo-title"
       data-testid="web-promo-dialog"
       onClose={onClose}

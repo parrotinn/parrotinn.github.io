@@ -1,24 +1,18 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
-  CalendarCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Globe,
   Clock,
-  DoorOpen,
-  House,
   MapPin,
   MessageCircle,
   Phone,
   SquareParking,
   Star,
-  Store,
-  Video,
-  Wallet,
 } from 'lucide-react';
 import { NAV_CATEGORIES } from '../data/initialData';
 import type {
@@ -37,6 +31,14 @@ import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS, promoStatus, WEB_PROMO_ID } from '../data/promotions';
 import { WebPromoDialog } from './WebPromoDialog';
 import { RefundTimeline } from './RefundTimeline';
+import { Lightbox, type LightboxState } from './Lightbox';
+import { FlowTimeline } from './FlowTimeline';
+import { ReceptionCompare } from './ReceptionCompare';
+import { useReveal } from '../utils/useReveal';
+import { isPrerender } from '../utils/motion';
+
+/** 點照片放大：MediaCard 用這個把照片交給頁面上的 Lightbox */
+const LightboxContext = createContext<(img: HTMLImageElement) => void>(() => {});
 
 // 3D導覽（含 three.js）點進去才載入
 const Tour3D = lazy(() => import('./Tour3D').then((m) => ({ default: m.Tour3D })));
@@ -94,12 +96,12 @@ const TEAM_MEMBERS = [
 
 // 住宿流程步驟
 const BOARDING_FLOW_STEPS = [
-  { icon: Store, title: '預約參觀環境', optional: true, desc: '想先看看環境，可以私訊約時間來店參觀。' },
-  { icon: CalendarCheck, title: '預約住宿', desc: '私訊提供聯絡資料、鳥寶品種與住宿日期，我們確認籠位。' },
-  { icon: DoorOpen, title: '接待鳥寶入住', desc: '依約定時間來店，我們協助鳥寶安頓。' },
-  { icon: Video, title: '影音傳訊，住宿安心', desc: '住宿期間透過粉專傳送鳥寶的照片與影片。' },
-  { icon: Wallet, title: '結帳付款', desc: '可使用現金或銀行轉帳付款。' },
-  { icon: House, title: '鳥寶安心返家', desc: '依約定時間接回鳥寶。' },
+  { title: '預約參觀環境', optional: true, desc: '想先看看環境，可以私訊約時間來店參觀。' },
+  { title: '預約住宿', desc: '私訊提供聯絡資料、鳥寶品種與住宿日期，我們確認籠位。' },
+  { title: '接待鳥寶入住', desc: '依約定時間來店，我們協助鳥寶安頓。' },
+  { title: '影音傳訊，住宿安心', desc: '住宿期間透過粉專傳送鳥寶的照片與影片。' },
+  { title: '結帳付款', desc: '可使用現金或銀行轉帳付款。' },
+  { title: '鳥寶安心返家', desc: '依約定時間接回鳥寶。' },
 ];
 
 // 電話顯示為 0955-199-588，連結用 tel:
@@ -207,19 +209,29 @@ function MediaCard({
   className?: string;
   imgClassName?: string;
 }) {
+  const openLightbox = useContext(LightboxContext);
+  const imgRef = useRef<HTMLImageElement>(null);
   if (!asset.url) return null;
   return (
     <figure
-      className={`overflow-hidden rounded-2xl border border-ink/10 bg-white ${className}`}
+      className={`fx-zoom relative overflow-hidden rounded-2xl border border-ink/10 bg-white ${className}`}
     >
       {/* 照片已事先依版面比例裁切，這裡等比例縮放填滿卡片；
           有文字的圖不限高度，讓字盡量放大好閱讀 */}
       <img
+        ref={imgRef}
         src={asset.url}
         alt={asset.alt}
         loading="lazy"
         className={`block h-auto w-full object-contain ${asset.hasText ? '' : imgClassName}`}
         referrerPolicy="no-referrer"
+        data-lb=""
+      />
+      <button
+        type="button"
+        aria-label={`放大照片：${asset.alt}`}
+        onClick={() => imgRef.current && openLightbox(imgRef.current)}
+        className="absolute inset-0 cursor-zoom-in rounded-2xl focus-visible:-outline-offset-4"
       />
     </figure>
   );
@@ -240,12 +252,24 @@ export function ContentPage({
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
   const [showRegistration, setShowRegistration] = useState(false);
   const [expandedTransit, setExpandedTransit] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const routeKey = `${categoryId}/${subItemId}/${faqCategoryId ?? ''}`;
+  useReveal(sectionRef, routeKey);
+  // 照片開著時按瀏覽器上一頁：換頁後照片要跟著關
+  useEffect(() => setLightbox(null), [routeKey]);
+  const openLightbox = (img: HTMLImageElement) => {
+    // 收合中的常見問題照片不列入左右切換
+    const imgs = [...(sectionRef.current?.querySelectorAll<HTMLImageElement>('img[data-lb]') ?? [])].filter(
+      (n) => !n.closest('[inert]'),
+    );
+    setLightbox({ items: imgs.map((n) => ({ src: n.src, alt: n.alt })), index: Math.max(0, imgs.indexOf(img)) });
+  };
 
   // 🎁 打開「住宿服務」頁時跳出官網新客見面禮；活動期間外不跳，打包預先產生頁面時也不跳（不然會被存進網頁檔）
   const webPromo = PROMOTIONS.find((p) => p.id === WEB_PROMO_ID);
   const [promoOpen, setPromoOpen] = useState(false);
   useEffect(() => {
-    const isPrerender = Boolean((window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__);
     setPromoOpen(
       subItemId === 'boarding-service' && !isPrerender && webPromo !== undefined && promoStatus(webPromo) === 'active',
     );
@@ -422,7 +446,7 @@ export function ContentPage({
                 href={dataStore.brand.messengerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-deep"
+                className="btn-p inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-deep"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 私訊預約
@@ -534,9 +558,12 @@ export function ContentPage({
   const useWideImage = block.id === 'cb-shuttle';
 
   return (
+    <LightboxContext value={openLightbox}>
     <section
-      className="mx-auto w-full max-w-5xl px-4 pb-20 pt-6 sm:px-6 md:px-8"
+      ref={sectionRef}
+      className="fx-page mx-auto w-full max-w-5xl px-4 pb-20 pt-6 sm:px-6 md:px-8"
     >
+      {lightbox && <Lightbox state={lightbox} onClose={() => setLightbox(null)} />}
       {promoOpen && webPromo && (
         <WebPromoDialog
           promo={webPromo}
@@ -666,29 +693,31 @@ export function ContentPage({
 
       {block.specialWidget === 'boarding-flow' && (
         <div className="mb-6 space-y-4">
-          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {BOARDING_FLOW_STEPS.map((step, idx) => {
-              const Icon = step.icon;
-              return (
-                <li
-                  key={step.title}
-                  className="flex gap-3.5 rounded-2xl border border-ink/10 bg-white p-4"
-                >
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink-muted">
-                      步驟 {idx + 1}
-                      {step.optional ? '・可選' : ''}
-                    </p>
-                    <h3 className="mt-0.5 text-base font-bold text-ink">{step.title}</h3>
-                    <p className="mt-1 text-sm leading-6 text-ink-body">{step.desc}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <FlowTimeline
+            steps={BOARDING_FLOW_STEPS}
+            photo={
+              // 手機：橫幅裁切在鳥寶；電腦：填滿左半邊
+              <figure className="fx-zoom relative aspect-[4/3] overflow-hidden md:aspect-auto">
+                <img
+                  src={import.meta.env.BASE_URL + 'assets/photos/boarding_flow.webp'}
+                  alt="兩隻和尚鸚鵡在住宿籠內的食碗邊用餐"
+                  width={1100}
+                  height={1467}
+                  data-lb=""
+                  className="absolute inset-0 h-full w-full object-cover object-[50%_66%]"
+                />
+                <button
+                  type="button"
+                  aria-label="放大照片：兩隻和尚鸚鵡在住宿籠內的食碗邊用餐"
+                  onClick={(e) => {
+                    const img = e.currentTarget.parentElement?.querySelector('img');
+                    if (img) openLightbox(img);
+                  }}
+                  className="absolute inset-0 cursor-zoom-in focus-visible:-outline-offset-4"
+                />
+              </figure>
+            }
+          />
         </div>
       )}
 
@@ -1074,7 +1103,7 @@ export function ContentPage({
                         setOpenFaqIds([]);
                         onSelectPage('tools', 'boarding-faq', cat.id);
                       }}
-                      className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-brown hover:bg-[#FCF9F3]"
+                      className="fx-link flex flex-col justify-between rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-brown hover:bg-[#FCF9F3]"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
@@ -1195,13 +1224,10 @@ export function ContentPage({
                               Q：{faq.question}
                             </h3>
                           </div>
-                          {isOpen ? (
-                            <ChevronDown className="h-4 w-4 shrink-0 text-brown" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" />
-                          )}
+                          <ChevronDown className={`h-5 w-5 shrink-0 text-brown transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
                         </button>
-                        {isOpen && (
+                        <div className="fx-acc" data-open={isOpen} inert={!isOpen}>
+                          <div>
                           <div className="border-t border-ink/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
                             <p className="whitespace-pre-line text-sm leading-7 text-ink-body">
                               {renderFaqAnswer(faq.answer)}
@@ -1220,7 +1246,8 @@ export function ContentPage({
                               </div>
                             )}
                           </div>
-                        )}
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
@@ -1273,6 +1300,7 @@ export function ContentPage({
 
       {block.specialWidget === 'overtime-reception' && (
         <div className="space-y-6">
+          <ReceptionCompare />
           {/* （免費）自助接待服務 */}
           <div className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
             <div className="border-b border-ink/10 pb-4">
@@ -1620,7 +1648,7 @@ export function ContentPage({
                   href={BIRD_LIFE_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-[#FBF1EC] px-3.5 py-2 text-xs font-semibold text-accent hover:border-accent"
+                  className="btn-s inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-[#FBF1EC] px-3.5 py-2 text-xs font-semibold text-accent hover:border-accent"
                 >
                   欣賞鳥寶生活
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1629,7 +1657,7 @@ export function ContentPage({
                   href={GOOGLE_WRITE_REVIEW_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brown px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4E3829]"
+                  className="btn-s inline-flex items-center gap-1.5 rounded-lg bg-brown px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4E3829]"
                 >
                   留下您的評論
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1638,7 +1666,7 @@ export function ContentPage({
                   href={GOOGLE_READ_REVIEWS_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-brown/20 bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:border-brown"
+                  className="btn-s inline-flex items-center gap-1.5 rounded-lg border border-brown/20 bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:border-brown"
                 >
                   觀看其他評論
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1744,6 +1772,7 @@ export function ContentPage({
         </Suspense>
       )}
     </section>
+    </LightboxContext>
   );
 }
 

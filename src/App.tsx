@@ -202,7 +202,7 @@ export default function App() {
             rel="noreferrer"
             data-testid="header-booking-btn"
             onClick={() => setShowcase(false)}
-            className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-accent-deep"
+            className="btn-p pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-accent-deep"
           >
             <MessageCircle className="h-4 w-4" />
             私訊預約

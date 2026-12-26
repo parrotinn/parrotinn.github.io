@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { reducedMotion } from '../utils/motion';
 
 export interface SwipeCardItem {
   id: string;
@@ -51,7 +52,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
     const kRect = card.getBoundingClientRect();
     const targetLeft =
       container.scrollLeft + (kRect.left - cRect.left) - (cRect.width - kRect.width) / 2;
-    container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: reducedMotion() ? 'auto' : 'smooth' });
 
     scrollTimerRef.current = window.setTimeout(() => {
       programmaticScrollRef.current = false;
@@ -139,8 +140,15 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const next = Math.max(0, Math.min(items.length - 1, activeIndex + (e.key === 'ArrowRight' ? 1 : -1)));
+            scrollToItem(next);
+            cardRefs.current[next]?.focus({ preventScroll: true });
+          }}
           className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto py-6"
-          style={{ scrollbarWidth: 'thin' }}
+          style={{ scrollbarWidth: 'none' }}
         >
           <div
             aria-hidden="true"
@@ -232,6 +240,12 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
             <Icon className="h-5 w-5" />
           </button>
         ))}
+      </div>
+      <div className="mx-auto flex max-w-xs items-center gap-3">
+        <div className="fx-progress flex-1" aria-hidden="true">
+          <i style={{ transform: `scaleX(${(activeIndex + 1) / items.length})` }} />
+        </div>
+        <span className="text-xs tabular-nums text-ink-muted">{activeIndex + 1} / {items.length}</span>
       </div>
     </div>
   );

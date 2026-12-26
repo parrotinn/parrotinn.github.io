@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronRight, Home, Menu, X } from 'lucide-react';
 import { NAV_CATEGORIES } from '../data/initialData';
 import type { FaqCategoryId, NavCategoryId } from '../types/inn';
+import { reducedMotion } from '../utils/motion';
 
 interface NavMenuProps {
   activeCategoryId: NavCategoryId | null;
@@ -26,7 +27,18 @@ export function NavMenu({
   onGoHome,
   promoBadge = false,
 }: NavMenuProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenRaw] = useState(false);
+  const [closing, setClosing] = useState(false);
+  // 關閉時先留在畫面上播完滑出（180ms）再移除
+  const setOpen = (v: boolean) => {
+    if (!v && open && !reducedMotion()) setClosing(true);
+    setOpenRaw(v);
+  };
+  useEffect(() => {
+    if (!closing) return;
+    const id = window.setTimeout(() => setClosing(false), 180);
+    return () => window.clearTimeout(id);
+  }, [closing]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -34,7 +46,8 @@ export function NavMenu({
   // Move focus into the drawer on open; return it to the trigger on close.
   useEffect(() => {
     if (open) {
-      closeRef.current?.focus();
+      // preventScroll：選單還在畫面外滑入，不讓瀏覽器為了對焦把它直接捲進來
+      closeRef.current?.focus({ preventScroll: true });
     } else if (wasOpen.current) {
       triggerRef.current?.focus({ preventScroll: true });
     }
@@ -81,10 +94,11 @@ export function NavMenu({
     setOpen(false);
   };
 
-  const drawer = open
+  const drawer = open || closing
     ? createPortal(
         <div
-          className="pointer-events-auto fixed inset-0 z-[100] flex justify-end bg-[#1D1610]/55"
+          data-closing={!open}
+          className="fx-drawer pointer-events-auto fixed inset-0 z-[100] flex justify-end overflow-hidden bg-[#1D1610]/55"
           onClick={() => setOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
