@@ -105,7 +105,7 @@ const BOARDING_FLOW_STEPS = [
 // 電話顯示為 0955-199-588，連結用 tel:
 const formatPhone = (p: string) => p.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3');
 const telLinkCls =
-  'font-semibold text-[color:var(--color-accent)] underline decoration-[color:var(--color-accent)]/35 underline-offset-4 hover:decoration-[color:var(--color-accent)]';
+  'font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent';
 
 const SHOP_SUB_TO_CATEGORY: Record<string, ProductCategory> = {
   'shop-toys': '玩具小舖',
@@ -176,7 +176,7 @@ const CAGE_SHOP_ZONES = [
 function renderRichText(text: string) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') ? (
-      <strong key={i} className="font-bold text-[#28221B]">
+      <strong key={i} className="font-bold text-ink">
         {part.slice(2, -2)}
       </strong>
     ) : (
@@ -210,7 +210,7 @@ function MediaCard({
   if (!asset.url) return null;
   return (
     <figure
-      className={`overflow-hidden rounded-2xl border border-[#28221B]/10 bg-white ${className}`}
+      className={`overflow-hidden rounded-2xl border border-ink/10 bg-white ${className}`}
     >
       {/* 照片已事先依版面比例裁切，這裡等比例縮放填滿卡片；
           有文字的圖不限高度，讓字盡量放大好閱讀 */}
@@ -275,14 +275,14 @@ export function ContentPage({
 
   const renderParagraphList = (paragraphs: string[], fill = false) => (
     <div
-      className={`space-y-2.5 rounded-2xl border border-[#28221B]/10 bg-white p-4 sm:p-5 ${
+      className={`space-y-2.5 rounded-2xl border border-ink/10 bg-white p-4 sm:p-5 ${
         fill ? 'flex h-full flex-col justify-center' : ''
       }`}
     >
       {paragraphs.map((p, idx) => (
         <p
           key={idx}
-          className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base"
+          className="whitespace-pre-line text-sm leading-7 text-ink-body sm:text-base"
         >
           {p}
         </p>
@@ -297,11 +297,11 @@ export function ContentPage({
         {block.cards.map((card) => (
           <article
             key={card.title}
-            className="rounded-2xl border border-[#28221B]/12 bg-white p-5"
+            className="rounded-2xl border border-line bg-white p-5"
           >
-            <h3 className="text-base font-bold text-[#28221B]">{card.title}</h3>
+            <h3 className="text-base font-bold text-ink">{card.title}</h3>
             {card.body && (
-              <p className="mt-2 whitespace-pre-line text-sm leading-7 text-[#4F463B]">
+              <p className="mt-2 whitespace-pre-line text-sm leading-7 text-ink-body">
                 {card.body}
               </p>
             )}
@@ -311,10 +311,10 @@ export function ContentPage({
     ) : null;
 
   const renderBusinessContact = () => (
-        <div className="mb-6 grid items-stretch gap-4 rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:grid-cols-2 sm:p-5">
-          <div className="space-y-3 rounded-xl border border-[#28221B]/10 p-4 text-sm leading-6 text-[#3F372E] sm:p-5">
+        <div className="mb-6 grid items-stretch gap-4 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 sm:p-5">
+          <div className="space-y-3 rounded-xl border border-ink/10 p-4 text-sm leading-6 text-ink-body sm:p-5">
             <p className="flex items-start gap-2">
-              <MapPin className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <MapPin className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <span>
                 <strong>交通位置：</strong>
                 {dataStore.brand.addressMapUrl ? (
@@ -327,7 +327,7 @@ export function ContentPage({
               </span>
             </p>
             <p className="flex items-start gap-2">
-              <Phone className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <Phone className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <span>
                 <strong>聯絡電話：</strong>
                 <a href={`tel:${dataStore.brand.phones[0]}`} className={telLinkCls}>
@@ -341,7 +341,7 @@ export function ContentPage({
               </span>
             </p>
             <p className="flex items-start gap-2">
-              <Globe className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <Globe className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <span>
                 <strong>網路社群：</strong>
                 <a href={dataStore.brand.facebookUrl} target="_blank" rel="noreferrer" className={telLinkCls}>
@@ -354,7 +354,7 @@ export function ContentPage({
               </span>
             </p>
             <p className="flex items-start gap-2">
-              <SquareParking className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <SquareParking className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <span>
                 <strong>合作停車場：</strong>
                 {dataStore.brand.parkingMapUrl ? (
@@ -367,14 +367,14 @@ export function ContentPage({
               </span>
             </p>
             <p className="flex items-start gap-2">
-              <Clock className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <Clock className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <span>
                 <strong>服務時間：</strong>
                 {dataStore.brand.businessHours}
               </span>
             </p>
             <div className="flex items-start gap-2">
-              <BadgeCheck className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <BadgeCheck className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <div className="min-w-0">
                 <strong>統一編號：</strong>
                 {dataStore.brand.registrationNumber}
@@ -384,7 +384,7 @@ export function ContentPage({
                     onClick={() => setShowRegistration((v) => !v)}
                     aria-expanded={showRegistration}
                     aria-controls="registration-proof"
-                    className="mt-1 flex items-center gap-1 text-sm font-semibold text-[color:var(--color-accent)] hover:text-[color:var(--color-accent-deep)]"
+                    className="mt-1 flex items-center gap-1 text-sm font-semibold text-accent hover:text-accent-deep"
                   >
                     {showRegistration ? '收起登記資料' : '查看登記資料'}
                     <ChevronDown
@@ -395,11 +395,11 @@ export function ContentPage({
               </div>
             </div>
           </div>
-          <div className="flex flex-col justify-between gap-4 rounded-xl bg-[#FAF6EE] p-4 sm:p-5">
-            <div className="space-y-3 text-sm leading-6 text-[#3F372E]">
+          <div className="flex flex-col justify-between gap-4 rounded-xl bg-surface-soft p-4 sm:p-5">
+            <div className="space-y-3 text-sm leading-6 text-ink-body">
               <div>
-                <p className="font-bold text-[#3D2B1F]">如需住宿，請於粉專私訊提供：</p>
-                <ol className="mt-1.5 space-y-0.5 text-[#4F463B]">
+                <p className="font-bold text-brown">如需住宿，請於粉專私訊提供：</p>
+                <ol className="mt-1.5 space-y-0.5 text-ink-body">
                   <li>1. 聯絡電話及名稱</li>
                   <li>2. 居住地區</li>
                   <li>3. 鳥寶的品種、名字和鳥籠需求</li>
@@ -408,10 +408,10 @@ export function ContentPage({
                 </ol>
               </div>
               <div>
-                <p className="font-bold text-[#3D2B1F]">
+                <p className="font-bold text-brown">
                   如需住宿幼鳥，請攜帶湯匙或針筒、奶粉，並於粉專私訊提供：
                 </p>
-                <ul className="mt-1.5 space-y-0.5 text-[#4F463B]">
+                <ul className="mt-1.5 space-y-0.5 text-ink-body">
                   <li>• 鳥寶年齡</li>
                   <li>• 餵奶方式（包含奶水比例、餵奶技巧、餵奶時間）</li>
                 </ul>
@@ -422,7 +422,7 @@ export function ContentPage({
                 href={dataStore.brand.messengerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[color:var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[color:var(--color-accent-deep)]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-deep"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 私訊預約
@@ -442,11 +442,11 @@ export function ContentPage({
     // 外框與卡片樣式比照「住宿價格」：外層米咖啡底、內層白色卡片
     <details
       open
-      className="group mb-6 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6"
+      className="group mb-6 rounded-2xl border border-ink/10 bg-white/75 p-5 sm:p-6"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-        <h2 className="text-xl font-bold text-[#28221B]">交通方式</h2>
-        <ChevronDown className="h-5 w-5 shrink-0 text-[#3D2B1F] transition-transform duration-300 group-open:rotate-180" />
+        <h2 className="text-xl font-bold text-ink">交通方式</h2>
+        <ChevronDown className="h-5 w-5 shrink-0 text-brown transition-transform duration-300 group-open:rotate-180" />
       </summary>
       <div className="mt-5 space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -457,12 +457,12 @@ export function ContentPage({
           // 展開路線圖時，這張卡片佔滿整排，圖才看得清楚
           <div
             key={t.title}
-            className={`rounded-2xl border border-[#28221B]/12 bg-white p-5 text-sm leading-6 ${
+            className={`rounded-2xl border border-line bg-white p-5 text-sm leading-6 ${
               isOpen ? 'sm:col-span-2 lg:col-span-3' : ''
             }`}
           >
-            <p className="text-[#6B5F50]">{t.title}</p>
-            <p className="mt-1 font-bold text-[#28221B]">
+            <p className="text-ink-muted">{t.title}</p>
+            <p className="mt-1 font-bold text-ink">
               {t.method}
               {t.methodLink && (
                 <>
@@ -477,14 +477,14 @@ export function ContentPage({
                 </>
               )}
             </p>
-            {t.note && <p className="mt-1 text-[#4F463B]">{t.note}</p>}
+            {t.note && <p className="mt-1 text-ink-body">{t.note}</p>}
             {t.expandMedia && expandAsset?.url && (
               <>
                 <button
                   type="button"
                   onClick={() => setExpandedTransit(isOpen ? null : t.title)}
                   aria-expanded={isOpen}
-                  className="mt-2 flex items-center gap-1 text-sm font-semibold text-[color:var(--color-accent)] hover:text-[color:var(--color-accent-deep)]"
+                  className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:text-accent-deep"
                 >
                   {isOpen ? '收起行車路線' : t.expandMedia.label}
                   <ChevronDown
@@ -502,7 +502,7 @@ export function ContentPage({
           );
         })}
       </div>
-      <div className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white">
         <iframe
           src={STORE_MAP_EMBED_URL}
           title="鸚鵡客棧位置地圖"
@@ -517,8 +517,8 @@ export function ContentPage({
   );
 
   const renderWarning = () => (
-    <div className="rounded-2xl border border-[#D2553F]/30 bg-[#FDF1EE] p-5">
-      <p className="text-sm font-semibold leading-7 text-[#B3261E]">{block.warning}</p>
+    <div className="rounded-2xl border border-accent/30 bg-notice p-5">
+      <p className="text-sm font-semibold leading-7 text-ink-body">{block.warning}</p>
     </div>
   );
   const featureMedia = block.featureCard ? mediaMap.get(block.featureCard.mediaId) : undefined;
@@ -550,11 +550,11 @@ export function ContentPage({
       )}
       {/* Breadcrumb */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#736657]">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
           <button
             type="button"
             onClick={onGoHome}
-            className="inline-flex items-center gap-1 font-medium text-[#4F463B] hover:text-[#3D2B1F]"
+            className="inline-flex items-center gap-1 font-medium text-ink-body hover:text-brown"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             模型首頁
@@ -562,12 +562,12 @@ export function ContentPage({
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
           <span>{category.label}</span>
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-          <span className="font-semibold text-[#3D2B1F]">{block.title}</span>
+          <span className="font-semibold text-brown">{block.title}</span>
         </div>
       </div>
 
       {/* Sibling Sub-category Tabs */}
-      <div className="mb-5 flex flex-wrap gap-2 border-b border-[#28221B]/10 pb-3">
+      <div className="mb-5 flex flex-wrap gap-2 border-b border-ink/10 pb-3">
         {category.subItems.map((sub) => {
           const isActive = sub.id === subItemId;
           return (
@@ -578,10 +578,10 @@ export function ContentPage({
               onClick={() => onSelectPage(category.id, sub.id)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                 sub.disabled
-                  ? 'cursor-not-allowed bg-[#EFECE5] text-[#9A9083]'
+                  ? 'cursor-not-allowed bg-[#EFECE5] text-ink-muted/60'
                   : isActive
-                    ? 'bg-[#3D2B1F] text-[#FAF5EE] shadow-sm'
-                    : 'bg-white text-[#4A4136] border border-[#28221B]/12 hover:border-[#3D2B1F] hover:text-[#3D2B1F]'
+                    ? 'bg-brown text-white shadow-sm'
+                    : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
               }`}
             >
               {sub.label}
@@ -594,7 +594,7 @@ export function ContentPage({
       {/* Page Heading with Left/Right Object Navigation Arrows */}
       <header className="relative mb-5 space-y-2 rounded-2xl border border-transparent">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold tracking-tight text-[#28221B] sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             {block.title}
           </h1>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -603,7 +603,7 @@ export function ContentPage({
               onClick={onPrevCategory}
               aria-label="上一個物件介紹"
               data-testid="prev-object-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#28221B]/15 bg-white text-[#28221B] shadow-sm transition-colors hover:border-[#3D2B1F] hover:bg-[#3D2B1F] hover:text-[#FAF5EE]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-ink/15 bg-white text-ink shadow-sm transition-colors hover:border-brown hover:bg-brown hover:text-white"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -612,14 +612,14 @@ export function ContentPage({
               onClick={onNextCategory}
               aria-label="下一個物件介紹"
               data-testid="next-object-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#28221B]/15 bg-white text-[#28221B] shadow-sm transition-colors hover:border-[#3D2B1F] hover:bg-[#3D2B1F] hover:text-[#FAF5EE]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-ink/15 bg-white text-ink shadow-sm transition-colors hover:border-brown hover:bg-brown hover:text-white"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
         </div>
         {block.subtitle && (
-          <p className="text-sm leading-relaxed text-[#625648] sm:text-base">
+          <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
             {block.subtitle}
           </p>
         )}
@@ -631,12 +631,12 @@ export function ContentPage({
           data-testid="important-notice-top"
           className={`mb-6 rounded-2xl border p-5 ${
             block.callout.tone === 'warm'
-              ? 'border-[#C97B55]/35 bg-[#FCF3EC]'
-              : 'border-[#28221B]/12 bg-[#F5F1E8]'
+              ? 'border-accent/30 bg-notice'
+              : 'border-line bg-[#F5F1E8]'
           }`}
         >
-          <h3 className="text-base font-bold text-[#3D2B1F]">{block.callout.title}</h3>
-          <ul className="mt-2.5 space-y-1.5 text-sm leading-6 text-[#4F463B]">
+          <h3 className="text-base font-bold text-brown">{block.callout.title}</h3>
+          <ul className="mt-2.5 space-y-1.5 text-sm leading-6 text-ink-body">
             {block.callout.items.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}
@@ -652,10 +652,10 @@ export function ContentPage({
           {block.highlights.map((h, idx) => (
             <div
               key={idx}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl border border-[#28221B]/10 bg-[#FCF9F3] px-5 py-4"
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl border border-ink/10 bg-[#FCF9F3] px-5 py-4"
             >
-              <p className="text-base font-medium text-[#7A6D5E]">{h.label}</p>
-              <p className="text-base font-bold text-[#28221B]">{h.value}</p>
+              <p className="text-base font-medium text-ink-muted">{h.label}</p>
+              <p className="text-base font-bold text-ink">{h.value}</p>
             </div>
           ))}
         </div>
@@ -672,37 +672,23 @@ export function ContentPage({
               return (
                 <li
                   key={step.title}
-                  className="flex gap-3.5 rounded-2xl border border-[#28221B]/10 bg-white p-4"
+                  className="flex gap-3.5 rounded-2xl border border-ink/10 bg-white p-4"
                 >
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F3E9DA] text-[color:var(--color-accent)]">
+                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#8A7B6A]">
+                    <p className="text-xs font-semibold text-ink-muted">
                       步驟 {idx + 1}
                       {step.optional ? '・可選' : ''}
                     </p>
-                    <h3 className="mt-0.5 text-base font-bold text-[#28221B]">{step.title}</h3>
-                    <p className="mt-1 text-sm leading-6 text-[#4F463B]">{step.desc}</p>
+                    <h3 className="mt-0.5 text-base font-bold text-ink">{step.title}</h3>
+                    <p className="mt-1 text-sm leading-6 text-ink-body">{step.desc}</p>
                   </div>
                 </li>
               );
             })}
           </ol>
-          <div className="flex flex-col items-start gap-3 rounded-2xl border border-[color:var(--color-accent)]/25 bg-[#FCF4EE] p-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-semibold leading-6 text-[#3D2B1F]">
-              私訊告訴我們鳥寶的品種與住宿日期，我們會盡快回覆。
-            </p>
-            <a
-              href={dataStore.brand.messengerUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[color:var(--color-accent-deep)]"
-            >
-              <MessageCircle className="h-4 w-4" />
-              私訊預約
-            </a>
-          </div>
         </div>
       )}
 
@@ -720,7 +706,7 @@ export function ContentPage({
                   }
                 >
                   {useWideImage ? (
-                    <figure className="relative overflow-hidden rounded-2xl border border-[#28221B]/10 bg-white md:h-full">
+                    <figure className="relative overflow-hidden rounded-2xl border border-ink/10 bg-white md:h-full">
                       <img
                         src={blockMedia[0].url}
                         alt={blockMedia[0].alt}
@@ -795,8 +781,8 @@ export function ContentPage({
                           <MediaCard asset={item} />
                           {member && (
                             <div>
-                              <p className="text-lg font-bold text-[#28221B]">{member.name}</p>
-                              <p className="mt-0.5 text-sm text-[#5E5346]">{member.roles}</p>
+                              <p className="text-lg font-bold text-ink">{member.name}</p>
+                              <p className="mt-0.5 text-sm text-ink-body">{member.roles}</p>
                             </div>
                           )}
                         </div>
@@ -828,10 +814,10 @@ export function ContentPage({
             return (
               <div
                 key={i}
-                className="rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6"
+                className="rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6"
               >
-                {heading && <h3 className="mb-4 text-base font-bold text-[#28221B]">{heading}</h3>}
-                <p className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base">
+                {heading && <h3 className="mb-4 text-base font-bold text-ink">{heading}</h3>}
+                <p className="whitespace-pre-line text-sm leading-7 text-ink-body sm:text-base">
                   {renderRichText(body)}
                 </p>
               </div>
@@ -848,11 +834,11 @@ export function ContentPage({
 
       {/* 圖片＋文字介紹卡片（例如捐款對象） */}
       {featureMedia?.url && block.featureCard && (
-        <div className="mb-6 grid items-center gap-5 rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:grid-cols-12 sm:p-5">
+        <div className="mb-6 grid items-center gap-5 rounded-2xl border border-line bg-white p-4 sm:grid-cols-12 sm:p-5">
           <div className="sm:col-span-7">
             <MediaCard asset={featureMedia} />
           </div>
-          <p className="text-base font-bold leading-7 text-[#28221B] sm:col-span-5">
+          <p className="text-base font-bold leading-7 text-ink sm:col-span-5">
             {block.featureCard.text}
           </p>
         </div>
@@ -865,12 +851,12 @@ export function ContentPage({
         <div
           className={`mb-6 rounded-2xl border p-5 ${
             block.callout.tone === 'warm'
-              ? 'border-[#C97B55]/30 bg-[#FCF3EC]'
-              : 'border-[#28221B]/12 bg-[#F5F1E8]'
+              ? 'border-accent/30 bg-notice'
+              : 'border-line bg-[#F5F1E8]'
           }`}
         >
-          <h3 className="text-sm font-bold text-[#28221B]">{block.callout.title}</h3>
-          <ul className="mt-2 space-y-1.5 text-sm text-[#4F463B]">
+          <h3 className="text-sm font-bold text-ink">{block.callout.title}</h3>
+          <ul className="mt-2 space-y-1.5 text-sm text-ink-body">
             {block.callout.items.map((item, idx) => (
               <li key={idx}>• {item}</li>
             ))}
@@ -882,16 +868,16 @@ export function ContentPage({
       {block.specialWidget === 'boarding-service-unified' && (
         <div className="space-y-8">
           {/* Merged Daily Schedule */}
-          <section className="space-y-4 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6">
-            <h2 className="text-xl font-bold text-[#28221B]">每日住宿日程表</h2>
+          <section className="space-y-4 rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6">
+            <h2 className="text-xl font-bold text-ink">每日住宿日程表</h2>
             <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
           </section>
 
           {/* Merged Boarding Pricing */}
-          <section className="space-y-5 rounded-2xl border border-[#28221B]/10 bg-white/75 p-5 sm:p-6">
+          <section className="space-y-5 rounded-2xl border border-ink/10 bg-white/75 p-5 sm:p-6">
             <div className="space-y-2">
-              <h2 className="text-xl font-bold text-[#28221B]">住宿價格</h2>
-              <p className="text-sm leading-7 text-[#4F463B]">
+              <h2 className="text-xl font-bold text-ink">住宿價格</h2>
+              <p className="text-sm leading-7 text-ink-body">
                 我們接受現金或銀行轉帳付款，收款帳號：國泰世華 013 帳號 2187 0009 3935，匯款成功後，請幫我們上傳匯款明細到鸚鵡客棧的粉專私訊，以核對付款資料，謝謝您的配合！
               </p>
             </div>
@@ -900,17 +886,17 @@ export function ContentPage({
               {dataStore.priceTiers.map((tier) => (
                 <div
                   key={tier.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#28221B]/12 bg-white p-5"
+                  className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5"
                 >
                   <div>
-                    <h3 className="text-base font-bold text-[#28221B]">{tier.label}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#5B5043]">
+                    <h3 className="text-base font-bold text-ink">{tier.label}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-body">
                       {tier.description}
                     </p>
                   </div>
-                  <p className="mt-4 text-2xl font-extrabold text-[color:var(--color-accent)]">
+                  <p className="mt-4 text-2xl font-extrabold text-accent">
                     NT$ {tier.nightlyRate}
-                    <span className="ml-1 text-xs font-medium text-[#756859]">／隻／晚</span>
+                    <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
                   </p>
                 </div>
               ))}
@@ -952,38 +938,38 @@ export function ContentPage({
             {dataStore.priceTiers.map((tier) => (
               <div
                 key={tier.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#28221B]/12 bg-white p-5"
+                className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5"
               >
                 <div>
-                  <h3 className="text-base font-bold text-[#28221B]">{tier.label}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#5B5043]">{tier.description}</p>
+                  <h3 className="text-base font-bold text-ink">{tier.label}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-body">{tier.description}</p>
                 </div>
-                <p className="mt-4 text-2xl font-extrabold text-[color:var(--color-accent)]">
+                <p className="mt-4 text-2xl font-extrabold text-accent">
                   NT$ {tier.nightlyRate}
-                  <span className="ml-1 text-xs font-medium text-[#756859]">／隻／晚</span>
+                  <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
                 </p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3] p-5">
-            <h3 className="text-base font-bold text-[#3D2B1F]">住宿加價購</h3>
-            <ul className="mt-3 divide-y divide-[#28221B]/10 text-sm text-[#3F372E]">
+          <div className="rounded-2xl border border-brown/18 bg-[#FCF9F3] p-5">
+            <h3 className="text-base font-bold text-brown">住宿加價購</h3>
+            <ul className="mt-3 divide-y divide-ink/10 text-sm text-ink-body">
               <li className="flex items-center justify-between py-2.5">
                 <span>過年期間</span>
-                <span className="font-bold text-[color:var(--color-accent)]">加 50 元</span>
+                <span className="font-bold text-accent">加 50 元</span>
               </li>
               <li className="flex items-center justify-between py-2.5">
                 <span>使用保溫箱</span>
-                <span className="font-bold text-[color:var(--color-accent)]">加 100 元</span>
+                <span className="font-bold text-accent">加 100 元</span>
               </li>
               <li className="flex items-center justify-between py-2.5">
                 <span>簡易餵食服務</span>
-                <span className="font-bold text-[color:var(--color-accent)]">加 100 元起</span>
+                <span className="font-bold text-accent">加 100 元起</span>
               </li>
               <li className="flex items-center justify-between py-2.5">
                 <span>繁瑣餵食服務</span>
-                <span className="font-bold text-[color:var(--color-accent)]">加 150 元起</span>
+                <span className="font-bold text-accent">加 150 元起</span>
               </li>
             </ul>
           </div>
@@ -997,22 +983,22 @@ export function ContentPage({
             return (
               <article
                 key={cage.id}
-                className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
+                className="overflow-hidden rounded-2xl border border-line bg-white"
               >
                 {media?.url && (
                   <MediaCard
                     asset={media}
-                    className="rounded-none border-0 border-b border-[#28221B]/10"
+                    className="rounded-none border-0 border-b border-ink/10"
                   />
                 )}
                 <div className="space-y-2 p-4">
-                  <p className="text-xs font-semibold text-[color:var(--color-accent)]">{cage.dimensions}</p>
-                  <h3 className="text-base font-bold text-[#28221B]">{cage.name}</h3>
-                  <p className="text-xs text-[#5E5346]">{cage.material}</p>
-                  <p className="text-xs leading-relaxed text-[#4F463B]">
+                  <p className="text-xs font-semibold text-accent">{cage.dimensions}</p>
+                  <h3 className="text-base font-bold text-ink">{cage.name}</h3>
+                  <p className="text-xs text-ink-body">{cage.material}</p>
+                  <p className="text-xs leading-relaxed text-ink-body">
                     {cage.recommendedNote}
                   </p>
-                  <ul className="space-y-1 border-t border-[#28221B]/10 pt-2 text-xs text-[#6A5E4F]">
+                  <ul className="space-y-1 border-t border-ink/10 pt-2 text-xs text-ink-muted">
                     {cage.includedItems.map((it, idx) => (
                       <li key={idx}>• {it}</li>
                     ))}
@@ -1046,14 +1032,14 @@ export function ContentPage({
           ].map((section) => (
             <section
               key={section.title}
-              className="space-y-3 rounded-2xl border border-[#28221B]/10 bg-white p-4 sm:p-5"
+              className="space-y-3 rounded-2xl border border-ink/10 bg-white p-4 sm:p-5"
             >
-              <h2 className="text-xl font-bold text-[#28221B]">{section.title}</h2>
+              <h2 className="text-xl font-bold text-ink">{section.title}</h2>
               <div className="space-y-2.5">
                 {section.items.map((item) => (
                   <p
                     key={item.id}
-                    className="whitespace-pre-line text-sm leading-7 text-[#3F372E] sm:text-base"
+                    className="whitespace-pre-line text-sm leading-7 text-ink-body sm:text-base"
                   >
                     {item.text}
                   </p>
@@ -1068,11 +1054,11 @@ export function ContentPage({
         <div className="space-y-5">
           {!faqCategoryId ? (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-[#3D2B1F]/15 bg-[#FCF9F3] p-4">
-                <p className="text-sm font-bold text-[#3D2B1F]">
+              <div className="rounded-2xl border border-brown/15 bg-[#FCF9F3] p-4">
+                <p className="text-sm font-bold text-brown">
                   鸚鵡客棧 Parrot Inn 常見問題｜請選擇問題分類瀏覽
                 </p>
-                <p className="mt-1 text-xs text-[#6B5F50]">
+                <p className="mt-1 text-xs text-ink-muted">
                   點選下方各分類卡片後，即可進入查看完整 Q&A 說明與注意事項。
                 </p>
               </div>
@@ -1088,21 +1074,21 @@ export function ContentPage({
                         setOpenFaqIds([]);
                         onSelectPage('tools', 'boarding-faq', cat.id);
                       }}
-                      className="flex flex-col justify-between rounded-2xl border border-[#28221B]/12 bg-white p-5 text-left transition-colors hover:border-[#3D2B1F] hover:bg-[#FCF9F3]"
+                      className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-brown hover:bg-[#FCF9F3]"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-6 items-center rounded-md bg-[#EFE6DA] px-2 text-xs font-bold text-[#3D2B1F]">
+                          <span className="inline-flex h-6 items-center rounded-md bg-[#EFE6DA] px-2 text-xs font-bold text-brown">
                             0{idx + 1}
                           </span>
-                          <span className="text-xs font-medium text-[#7D7161]">
+                          <span className="text-xs font-medium text-ink-muted">
                             {count} 則說明
                           </span>
                         </div>
-                        <h3 className="mt-3 text-base font-bold text-[#28221B]">{cat.label}</h3>
-                        <p className="mt-1.5 text-xs leading-6 text-[#5E5346]">{cat.summary}</p>
+                        <h3 className="mt-3 text-base font-bold text-ink">{cat.label}</h3>
+                        <p className="mt-1.5 text-xs leading-6 text-ink-body">{cat.summary}</p>
                       </div>
-                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--color-accent)]">
+                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent">
                         進入查看 Q&A
                         <ChevronRight className="h-3.5 w-3.5" />
                       </span>
@@ -1120,12 +1106,12 @@ export function ContentPage({
                     setOpenFaqIds([]);
                     onSelectPage('tools', 'boarding-faq', null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#3D2B1F] hover:bg-[#F2EAE0]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:bg-[#F2EAE0]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   返回常見問題分類
                 </button>
-                <span className="text-xs font-semibold text-[#6B5F50]">
+                <span className="text-xs font-semibold text-ink-muted">
                   目前分類：{FAQ_CATEGORIES.find((c) => c.id === faqCategoryId)?.label}
                 </span>
               </div>
@@ -1143,8 +1129,8 @@ export function ContentPage({
                     }}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                       faqCategoryId === cat.id
-                        ? 'bg-[#3D2B1F] text-[#FAF5EE]'
-                        : 'border border-[#28221B]/12 bg-white text-[#5B5043] hover:border-[#3D2B1F]'
+                        ? 'bg-brown text-white'
+                        : 'border border-line bg-white text-ink-body hover:border-brown'
                     }`}
                   >
                     {cat.label}
@@ -1165,8 +1151,8 @@ export function ContentPage({
                       }}
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         careSubTopic === topic
-                          ? 'bg-[color:var(--color-accent)] text-white'
-                          : 'bg-white text-[#4A4136] hover:bg-[#FAF6EE]'
+                          ? 'bg-accent text-white'
+                          : 'bg-white text-ink-body hover:bg-surface-soft'
                       }`}
                     >
                       {topic}
@@ -1175,7 +1161,7 @@ export function ContentPage({
                 </div>
               )}
 
-              <p className="text-xs font-medium text-[#756859]">
+              <p className="text-xs font-medium text-ink-muted">
                 點擊下方問題即可展開詳細內容說明。
               </p>
 
@@ -1196,7 +1182,7 @@ export function ContentPage({
                     return (
                       <div
                         key={faq.id}
-                        className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
+                        className="overflow-hidden rounded-2xl border border-line bg-white"
                       >
                         <button
                           type="button"
@@ -1205,19 +1191,19 @@ export function ContentPage({
                           className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors hover:bg-[#FCF9F3]"
                         >
                           <div>
-                            <h3 className="text-sm font-bold text-[#28221B]">
+                            <h3 className="text-sm font-bold text-ink">
                               Q：{faq.question}
                             </h3>
                           </div>
                           {isOpen ? (
-                            <ChevronDown className="h-4 w-4 shrink-0 text-[#3D2B1F]" />
+                            <ChevronDown className="h-4 w-4 shrink-0 text-brown" />
                           ) : (
-                            <ChevronRight className="h-4 w-4 shrink-0 text-[#7D7161]" />
+                            <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" />
                           )}
                         </button>
                         {isOpen && (
-                          <div className="border-t border-[#28221B]/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
-                            <p className="whitespace-pre-line text-sm leading-7 text-[#4F463B]">
+                          <div className="border-t border-ink/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
+                            <p className="whitespace-pre-line text-sm leading-7 text-ink-body">
                               {renderFaqAnswer(faq.answer)}
                             </p>
                             {faqMedia.some((m) => m.url) && (
@@ -1252,16 +1238,16 @@ export function ContentPage({
               .map((svc) => (
                 <article
                   key={svc.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-[#28221B]/12 bg-white p-5"
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-line bg-white p-5"
                 >
                   <div>
-                    <h3 className="text-base font-bold text-[#28221B]">{svc.name}</h3>
-                    <p className="mt-2 text-sm leading-6 text-[#4F463B]">
+                    <h3 className="text-base font-bold text-ink">{svc.name}</h3>
+                    <p className="mt-2 text-sm leading-6 text-ink-body">
                       {svc.description}
                     </p>
                   </div>
-                  <div className="border-t border-[#28221B]/10 pt-3">
-                    <p className="text-sm font-bold text-[color:var(--color-accent)]">
+                  <div className="border-t border-ink/10 pt-3">
+                    <p className="text-sm font-bold text-accent">
                       {svc.unitLabel}加收 {svc.price} 元
                     </p>
                   </div>
@@ -1269,16 +1255,16 @@ export function ContentPage({
               ))}
           </div>
 
-          <div className="rounded-2xl border border-[#C97B55]/35 bg-[#FCF3EC] p-5">
-            <h3 className="text-base font-bold text-[#28221B]">加價服務備註與預約提醒</h3>
-            <p className="mt-2 text-sm leading-7 text-[#4F463B]">
+          <div className="rounded-2xl border border-accent/30 bg-notice p-5">
+            <h3 className="text-base font-bold text-ink">加價服務備註與預約提醒</h3>
+            <p className="mt-2 text-sm leading-7 text-ink-body">
               第三至第六點部分需要自備備品。以上列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與我們確認您的住宿需求，以提供更符合您需求的服務項目。
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3] p-5">
-            <h3 className="text-base font-bold text-[#28221B]">合作醫院服務：鸚鵡指甲修剪</h3>
-            <p className="mt-2 text-sm leading-7 text-[#4F463B]">
+          <div className="rounded-2xl border border-brown/18 bg-[#FCF9F3] p-5">
+            <h3 className="text-base font-bold text-ink">合作醫院服務：鸚鵡指甲修剪</h3>
+            <p className="mt-2 text-sm leading-7 text-ink-body">
               與逗號寵物醫院合作，提供鸚鵡指甲修剪服務，費用約為 350 元（每次掛號費 0 至 100 元＋診療費 100 元＋每隻診察費 100 至 150 元＋代為服務費 100 元）。
             </p>
           </div>
@@ -1288,27 +1274,27 @@ export function ContentPage({
       {block.specialWidget === 'overtime-reception' && (
         <div className="space-y-6">
           {/* （免費）自助接待服務 */}
-          <div className="space-y-5 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6">
-            <div className="border-b border-[#28221B]/10 pb-4">
+          <div className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <div className="border-b border-ink/10 pb-4">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-lg font-bold text-[#28221B]">（免費）自助接待服務</h2>
-                <span className="inline-block rounded-md bg-[#EFE6DA] px-2.5 py-0.5 text-xs font-bold text-[#3D2B1F]">
+                <h2 className="text-lg font-bold text-ink">（免費）自助接待服務</h2>
+                <span className="inline-block rounded-md bg-[#EFE6DA] px-2.5 py-0.5 text-xs font-bold text-brown">
                   免費服務
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-7 text-[#5C5144]">
+              <p className="mt-2 text-sm leading-7 text-ink-body">
                 如果您需要在非營業時間內接送鳥寶，請使用我們的自助接待系統，具體操作如下：
               </p>
             </div>
 
             <section className="space-y-2">
-              <h3 className="text-base font-bold text-[#3D2B1F]">一、影片介紹</h3>
-              <p className="text-sm leading-7 text-[#4F463B]">暫時不提供影片介紹。</p>
+              <h3 className="text-base font-bold text-brown">一、影片介紹</h3>
+              <p className="text-sm leading-7 text-ink-body">暫時不提供影片介紹。</p>
             </section>
 
             <section className="space-y-2.5">
-              <h3 className="text-base font-bold text-[#3D2B1F]">二、操作須知</h3>
-              <ol className="space-y-3 text-sm leading-7 text-[#4F463B]">
+              <h3 className="text-base font-bold text-brown">二、操作須知</h3>
+              <ol className="space-y-3 text-sm leading-7 text-ink-body">
                 <li>
                   <p>1. 我們會在一天前與您確認，外出籠樣式、攜帶物品及付款資訊。</p>
                   <p className="mt-0.5 pl-4">
@@ -1353,8 +1339,8 @@ export function ContentPage({
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-base font-bold text-[#3D2B1F]">三、緊急聯絡方式</h3>
-              <p className="text-sm leading-7 text-[#4F463B]">
+              <h3 className="text-base font-bold text-brown">三、緊急聯絡方式</h3>
+              <p className="text-sm leading-7 text-ink-body">
                 如果有任何問題，請致電{' '}
                 <a href={`tel:${dataStore.brand.phones[0]}`} className={telLinkCls}>
                   {formatPhone(dataStore.brand.phones[0])}
@@ -1369,33 +1355,33 @@ export function ContentPage({
           </div>
 
           {/* （付費）人工接待服務 */}
-          <div className="space-y-4 rounded-2xl border border-[#28221B]/12 bg-white p-5 sm:p-6">
-            <div className="border-b border-[#28221B]/10 pb-4">
+          <div className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <div className="border-b border-ink/10 pb-4">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-lg font-bold text-[#28221B]">（付費）人工接待服務</h2>
-                <span className="inline-block rounded-md bg-[#FBF1EC] px-2.5 py-0.5 text-xs font-bold text-[color:var(--color-accent)]">
+                <h2 className="text-lg font-bold text-ink">（付費）人工接待服務</h2>
+                <span className="inline-block rounded-md bg-[#FBF1EC] px-2.5 py-0.5 text-xs font-bold text-accent">
                   付費服務
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-7 text-[#5C5144]">
+              <p className="mt-2 text-sm leading-7 text-ink-body">
                 適合希望鳥寶立即享有完整照顧者，由專人接待並直接入住正式住宿環境（含水與飼料提供）。
               </p>
             </div>
 
             <section className="space-y-3">
-              <h3 className="text-base font-bold text-[#3D2B1F]">費用計算</h3>
+              <h3 className="text-base font-bold text-brown">費用計算</h3>
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-[#28221B]/12 bg-[#FCF9F3] p-4">
-                  <p className="text-xs font-semibold text-[#7A6D5E]">2小時內</p>
-                  <p className="mt-1 text-sm font-bold text-[#28221B]">收取半日住宿費用。</p>
+                <div className="rounded-xl border border-line bg-[#FCF9F3] p-4">
+                  <p className="text-xs font-semibold text-ink-muted">2小時內</p>
+                  <p className="mt-1 text-sm font-bold text-ink">收取半日住宿費用。</p>
                 </div>
-                <div className="rounded-xl border border-[#28221B]/12 bg-[#FCF9F3] p-4">
-                  <p className="text-xs font-semibold text-[#7A6D5E]">2–4小時內</p>
-                  <p className="mt-1 text-sm font-bold text-[#28221B]">收取一日住宿費用。</p>
+                <div className="rounded-xl border border-line bg-[#FCF9F3] p-4">
+                  <p className="text-xs font-semibold text-ink-muted">2–4小時內</p>
+                  <p className="mt-1 text-sm font-bold text-ink">收取一日住宿費用。</p>
                 </div>
-                <div className="rounded-xl border border-[#28221B]/12 bg-[#F5F1E8] p-4">
-                  <p className="text-xs font-semibold text-[#7A6D5E]">超過4小時</p>
-                  <p className="mt-1 text-sm font-bold text-[#4A4136]">恕不提供接待服務。</p>
+                <div className="rounded-xl border border-line bg-[#F5F1E8] p-4">
+                  <p className="text-xs font-semibold text-ink-muted">超過4小時</p>
+                  <p className="mt-1 text-sm font-bold text-ink-body">恕不提供接待服務。</p>
                 </div>
               </div>
             </section>
@@ -1408,8 +1394,8 @@ export function ContentPage({
           {/* Table 2: Landmark rates */}
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-sm font-bold text-[#3D2B1F]">周邊地標距離金額參考</h3>
-              <span className="text-xs font-medium text-[#8A7B6A] sm:hidden">左右滑動看更多 →</span>
+              <h3 className="text-sm font-bold text-brown">周邊地標距離金額參考</h3>
+              <span className="text-xs font-medium text-ink-muted sm:hidden">左右滑動看更多 →</span>
             </div>
             <ScrollFadeX>
               <table className="w-full min-w-[600px] table-fixed text-left text-sm tabular-nums">
@@ -1422,7 +1408,7 @@ export function ContentPage({
                   <col className="w-[15%]" />
                 </colgroup>
 
-                <thead className="border-b border-[#28221B]/10 bg-[#3D2B1F] text-xs font-semibold text-[#FAF5EE]">
+                <thead className="border-b border-ink/10 bg-brown text-xs font-semibold text-white">
                   <tr>
                     <th className="px-4 py-3">地點</th>
                     <th className="px-4 py-3">距離</th>
@@ -1432,19 +1418,19 @@ export function ContentPage({
                     <th className="px-4 py-3">汽車雙趟</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#28221B]/8">
+                <tbody className="divide-y divide-ink/8">
                   {dataStore.shuttleRates
                     .filter((r) => r.tableType === 'landmark')
                     .map((row) => (
                       <tr key={row.id}>
-                        <td className="px-4 py-3 font-semibold text-[#28221B]">{row.label}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">
+                        <td className="px-4 py-3 font-semibold text-ink">{row.label}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">
                           {row.distance ?? '—'}
                         </td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoOneWay}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoRoundTrip}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.carOneWay}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.carRoundTrip}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.motoOneWay}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.motoRoundTrip}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.carOneWay}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.carRoundTrip}</td>
                       </tr>
                     ))}
                 </tbody>
@@ -1455,8 +1441,8 @@ export function ContentPage({
           {/* Table 1: Distance rates */}
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-sm font-bold text-[#3D2B1F]">單趟距離對照金額表</h3>
-              <span className="text-xs font-medium text-[#8A7B6A] sm:hidden">左右滑動看更多 →</span>
+              <h3 className="text-sm font-bold text-brown">單趟距離對照金額表</h3>
+              <span className="text-xs font-medium text-ink-muted sm:hidden">左右滑動看更多 →</span>
             </div>
             <ScrollFadeX>
               <table className="w-full min-w-[600px] table-fixed text-left text-sm tabular-nums">
@@ -1469,7 +1455,7 @@ export function ContentPage({
                   <col className="w-[15%]" />
                 </colgroup>
 
-                <thead className="border-b border-[#28221B]/10 bg-[#3D2B1F] text-xs font-semibold text-[#FAF5EE]">
+                <thead className="border-b border-ink/10 bg-brown text-xs font-semibold text-white">
                   <tr>
                     <th colSpan={2} className="px-4 py-3">單趟距離</th>
                     <th className="px-4 py-3">機車單趟</th>
@@ -1478,16 +1464,16 @@ export function ContentPage({
                     <th className="px-4 py-3">汽車雙趟</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#28221B]/8">
+                <tbody className="divide-y divide-ink/8">
                   {dataStore.shuttleRates
                     .filter((r) => r.tableType === 'distance')
                     .map((row) => (
                       <tr key={row.id}>
-                        <td colSpan={2} className="px-4 py-3 font-semibold text-[#28221B]">{row.label}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoOneWay}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.motoRoundTrip}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.carOneWay}</td>
-                        <td className="px-4 py-3 font-medium text-[#4F463B]">{row.carRoundTrip}</td>
+                        <td colSpan={2} className="px-4 py-3 font-semibold text-ink">{row.label}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.motoOneWay}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.motoRoundTrip}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.carOneWay}</td>
+                        <td className="px-4 py-3 font-medium text-ink-body">{row.carRoundTrip}</td>
                       </tr>
                     ))}
                 </tbody>
@@ -1500,8 +1486,8 @@ export function ContentPage({
       {block.specialWidget === 'shops' && (
         <div className="space-y-5">
           {activeShopCategory === '鳥籠小舖' && (
-            <div className="space-y-2.5 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-4">
-              <p className="text-xs font-bold text-[#3D2B1F]">
+            <div className="space-y-2.5 rounded-2xl border border-ink/10 bg-surface-soft/70 p-4">
+              <p className="text-xs font-bold text-brown">
                 請問要到哪個專區呢？（大籠 / 中籠 / 小籠專區、外出籠 / 站架）
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1512,8 +1498,8 @@ export function ContentPage({
                     onClick={() => setCageZoneFilter(zone)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
                       cageZoneFilter === zone
-                        ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
-                        : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
+                        ? 'scale-105 bg-brown text-white shadow-sm'
+                        : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
                     }`}
                   >
                     {zone}
@@ -1527,9 +1513,9 @@ export function ContentPage({
           cageZoneFilter !== '全部' &&
           !dataStore.products.some((p) => p.category === '鳥籠小舖' && p.cageZone === cageZoneFilter) ? (
             // 該專區目前沒有刊登品項
-            <div className="rounded-2xl border border-dashed border-[#28221B]/20 bg-[#F8F3E8] p-8 text-center">
-              <p className="text-sm font-semibold text-[#4A4136]">{cageZoneFilter}</p>
-              <p className="mt-1 text-xs text-[#6E6253]">
+            <div className="rounded-2xl border border-dashed border-line-strong bg-[#F8F3E8] p-8 text-center">
+              <p className="text-sm font-semibold text-ink-body">{cageZoneFilter}</p>
+              <p className="mt-1 text-xs text-ink-muted">
                 目前無線上刊登品項，歡迎來店現場挑選或私訊粉絲專頁洽詢。
               </p>
             </div>
@@ -1548,36 +1534,36 @@ export function ContentPage({
                   return (
                     <article
                       key={product.id}
-                      className="overflow-hidden rounded-2xl border border-[#28221B]/12 bg-white"
+                      className="overflow-hidden rounded-2xl border border-line bg-white"
                     >
                       {media?.url ? (
                         <MediaCard
                           asset={media}
-                          className="rounded-none border-0 border-b border-[#28221B]/10"
+                          className="rounded-none border-0 border-b border-ink/10"
                           imgClassName="max-h-80"
                         />
                       ) : (
                         product.category === '鳥籠小舖' && (
                           // 沒有照片的鳥籠保留同樣大小的格子
-                          <div className="flex aspect-[4/3] items-center justify-center border-b border-[#28221B]/10 bg-[#F8F3E8] px-6 text-center text-sm font-semibold leading-6 text-[#6E6253]">
+                          <div className="flex aspect-[4/3] items-center justify-center border-b border-ink/10 bg-[#F8F3E8] px-6 text-center text-sm font-semibold leading-6 text-ink-muted">
                             目前無圖片導覽，請至店面選購
                           </div>
                         )
                       )}
                       <div className="space-y-3 p-4">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-base font-bold text-[#28221B]">{product.name}</h3>
+                          <h3 className="text-base font-bold text-ink">{product.name}</h3>
                           {product.cageZone && (
-                            <span className="shrink-0 rounded-md bg-[#EFE6DA] px-2 py-0.5 text-xs font-semibold text-[#3D2B1F]">
+                            <span className="shrink-0 rounded-md bg-[#EFE6DA] px-2 py-0.5 text-xs font-semibold text-brown">
                               {product.cageZone}
                             </span>
                           )}
                         </div>
                         {/* 每張卡片固定順序：介紹 → 尺寸 → 金額 → 販售方式 → 數量 */}
                         {product.category !== '飼料小舖' && (
-                          <p className="whitespace-pre-line text-sm leading-6 text-[#4F463B]">介紹：{product.description}</p>
+                          <p className="whitespace-pre-line text-sm leading-6 text-ink-body">介紹：{product.description}</p>
                         )}
-                        <div className="space-y-2.5 text-sm text-[#3F372E]">
+                        <div className="space-y-2.5 text-sm text-ink-body">
                           {/* 飼料：介紹每行（適合鸚鵡、成分）和販售方式等欄位用同樣的行距 */}
                           {product.category === '飼料小舖' &&
                             product.description?.split('\n').filter(Boolean).map((line) => <p key={line}>{line}</p>)}
@@ -1586,7 +1572,7 @@ export function ContentPage({
                           <p>數量：{product.availability}</p>
                           <p>
                             金額：
-                            <span className="font-extrabold text-[color:var(--color-accent)]">
+                            <span className="font-extrabold text-accent">
                               {product.priceText ?? (
                                 <>
                                   NT$ {product.price.toLocaleString()}
@@ -1596,7 +1582,7 @@ export function ContentPage({
                               )}
                             </span>
                             {product.priceNote && (
-                              <span className="ml-1 text-[#7D7161]">（{product.priceNote}）</span>
+                              <span className="ml-1 text-ink-muted">（{product.priceNote}）</span>
                             )}
                           </p>
                         </div>
@@ -1611,19 +1597,19 @@ export function ContentPage({
 
       {block.specialWidget === 'google-reviews' && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#28221B]/12 bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5">
             <div>
-              <p className="text-xs text-[#6E6253]">{dataStore.googleReviews.source}</p>
+              <p className="text-xs text-ink-muted">{dataStore.googleReviews.source}</p>
               <div className="mt-1 flex items-center gap-2">
-                <span className="text-3xl font-extrabold text-[#28221B]">
+                <span className="text-3xl font-extrabold text-ink">
                   {dataStore.googleReviews.ratingAverage.toFixed(1)}
                 </span>
-                <div className="flex text-[#D48A29]">
+                <div className="flex text-star">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star key={i} className="h-4 w-4 fill-current" />
                   ))}
                 </div>
-                <span className="text-xs text-[#6E6253]">
+                <span className="text-xs text-ink-muted">
                   共 {dataStore.googleReviews.totalReviews} 則評價
                 </span>
               </div>
@@ -1634,7 +1620,7 @@ export function ContentPage({
                   href={BIRD_LIFE_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-accent)]/30 bg-[#FBF1EC] px-3.5 py-2 text-xs font-semibold text-[color:var(--color-accent)] hover:border-[color:var(--color-accent)]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-[#FBF1EC] px-3.5 py-2 text-xs font-semibold text-accent hover:border-accent"
                 >
                   欣賞鳥寶生活
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1643,7 +1629,7 @@ export function ContentPage({
                   href={GOOGLE_WRITE_REVIEW_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#3D2B1F] px-3.5 py-2 text-xs font-semibold text-[#FAF5EE] hover:bg-[#4E3829]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brown px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4E3829]"
                 >
                   留下您的評論
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1652,13 +1638,13 @@ export function ContentPage({
                   href={GOOGLE_READ_REVIEWS_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#3D2B1F]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#3D2B1F] hover:border-[#3D2B1F]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brown/20 bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:border-brown"
                 >
                   觀看其他評論
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
-              <p className="text-xs text-[#7D7161]">
+              <p className="text-xs text-ink-muted">
                 最後更新：{dataStore.googleReviews.lastUpdated}
               </p>
             </div>
@@ -1667,15 +1653,15 @@ export function ContentPage({
             {dataStore.googleReviews.reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="flex flex-col rounded-2xl border border-[#28221B]/10 bg-white p-5"
+                className="flex flex-col rounded-2xl border border-ink/10 bg-white p-5"
               >
                 {/* 第一行：人名 → 星等 → 最右邊重點小卡 */}
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-bold text-[#28221B]">
+                  <p className="truncate text-sm font-bold text-ink">
                     {maskName(rev.author)}
                   </p>
                   <div
-                    className="flex shrink-0 text-[#D48A29]"
+                    className="flex shrink-0 text-star"
                     aria-label={`${rev.rating} 顆星`}
                   >
                     {Array.from({ length: 5 }).map((_, i) => (
@@ -1686,19 +1672,19 @@ export function ContentPage({
                     ))}
                   </div>
                   {rev.highlight && (
-                    <span className="ml-auto shrink-0 rounded-full bg-[#F3E9DA] px-2.5 py-0.5 text-xs font-semibold text-[#8A5A22]">
+                    <span className="ml-auto shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-tag-ink">
                       {rev.highlight}
                     </span>
                   )}
                 </div>
                 {/* 第二行：評論內容 */}
-                <p className="mt-3 whitespace-pre-line border-t border-dashed border-[#28221B]/10 pt-3 text-sm leading-7 text-[#4F463B]">
+                <p className="mt-3 whitespace-pre-line border-t border-dashed border-ink/10 pt-3 text-sm leading-7 text-ink-body">
                   {rev.comment}
                 </p>
               </div>
             ))}
           </div>
-          <p className="text-center text-xs text-[#7D7161]">
+          <p className="text-center text-xs text-ink-muted">
             以上節錄自 Google 地圖公開評論原文，「…」表示省略部分內容；為保護隱私，評論者名稱已隱藏部分字元。
           </p>
         </div>
@@ -1716,7 +1702,7 @@ export function ContentPage({
             return (
               <div
                 key={don.id}
-                className={`rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-5 ${
+                className={`rounded-2xl border border-line bg-white p-4 sm:p-5 ${
                   proof?.url ? `grid items-center gap-5 ${multi ? '' : 'sm:grid-cols-12'}` : ''
                 }`}
               >
@@ -1738,13 +1724,13 @@ export function ContentPage({
                     proof?.url && !multi ? (proofHasText ? 'sm:col-span-5' : 'sm:col-span-7') : ''
                   }`}
                 >
-                  <h3 className="text-base font-bold text-[#28221B]">
+                  <h3 className="text-base font-bold text-ink">
                     {don.organization}
                   </h3>
-                  <p className="mt-1 text-xl font-extrabold text-[color:var(--color-accent)]">
+                  <p className="mt-1 text-xl font-extrabold text-accent">
                     NT$ {don.amount.toLocaleString()}
                   </p>
-                  <p className="mt-2 text-sm text-[#4F463B]">{don.note}</p>
+                  <p className="mt-2 text-sm text-ink-body">{don.note}</p>
                 </div>
               </div>
             );
@@ -1753,7 +1739,7 @@ export function ContentPage({
       )}
 
       {block.specialWidget === 'env-disabled-tour' && (
-        <Suspense fallback={<p className="text-sm text-[#5A5043]">正在載入 3D導覽...</p>}>
+        <Suspense fallback={<p className="text-sm text-ink-muted">正在載入 3D導覽...</p>}>
           <Tour3D />
         </Suspense>
       )}
@@ -1773,7 +1759,7 @@ function ScrollFadeX({ children }: { children: React.ReactNode }) {
       <div
         ref={update}
         onScroll={(e) => update(e.currentTarget)}
-        className="overflow-x-auto rounded-2xl border border-[#28221B]/12 bg-white"
+        className="overflow-x-auto rounded-2xl border border-line bg-white"
       >
         {children}
       </div>

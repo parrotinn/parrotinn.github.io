@@ -359,7 +359,7 @@ export function StreetViewTour() {
   return (
     <div
       data-no-swipe
-      className="relative h-[70vh] min-h-[420px] w-full overflow-hidden rounded-2xl border border-[#28221B]/12 bg-[#2a2622]"
+      className="relative h-[70vh] min-h-[420px] w-full overflow-hidden rounded-2xl border border-line bg-[#2a2622]"
     >
       <div ref={mountRef} className="absolute inset-0" />
 
@@ -377,7 +377,7 @@ export function StreetViewTour() {
                 type="button"
                 onClick={() => setCurtain(c.id)}
                 className={`min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
-                  curtain === c.id ? 'bg-white text-[#28221B] shadow' : 'bg-black/40 text-white hover:bg-black/55'
+                  curtain === c.id ? 'bg-white text-ink shadow' : 'bg-black/40 text-white hover:bg-black/55'
                 }`}
               >
                 {c.label}
@@ -389,7 +389,7 @@ export function StreetViewTour() {
                 type="button"
                 onClick={() => setLight(l.id)}
                 className={`min-h-9 rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
-                  light === l.id ? 'bg-white text-[#28221B] shadow' : 'bg-black/40 text-white hover:bg-black/55'
+                  light === l.id ? 'bg-white text-ink shadow' : 'bg-black/40 text-white hover:bg-black/55'
                 }`}
               >
                 {l.label}

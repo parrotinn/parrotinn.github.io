@@ -1123,10 +1123,10 @@ export function SceneViewport({
           <img
             src={import.meta.env.BASE_URL + "assets/photos/brand_room_day.jpg"}
             alt="鸚鵡客棧住宿空間白天實景"
-            className="mx-auto mb-4 max-h-64 rounded-lg border border-[#28221B]/15 object-cover"
+            className="mx-auto mb-4 max-h-64 rounded-lg border border-ink/15 object-cover"
             referrerPolicy="no-referrer"
           />
-          <p className="text-sm text-[#574E42]">
+          <p className="text-sm text-ink-body">
             目前裝置無法啟動 3D 畫面，請直接透過右上角導覽選單探索鸚鵡客棧八大空間與服務。
           </p>
         </div>
@@ -1167,12 +1167,12 @@ export function SceneViewport({
               aria-label={`聚焦物件 ${obj.shortLabel}`}
               style={{ opacity: 0 }}
               // 玻璃感標籤：底色只有 25% 不透明＋強背景模糊與提飽和；細白邊、柔和陰影與文字光暈維持辨識度
-              className={`absolute left-0 top-0 flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap backdrop-blur-xl backdrop-saturate-[1.8] shadow-[0_4px_14px_rgba(28,22,16,0.22),inset_0_1px_0_rgba(255,255,255,0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-accent)] ${
+              className={`absolute left-0 top-0 flex items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap backdrop-blur-xl backdrop-saturate-[1.8] shadow-[0_4px_14px_rgba(28,22,16,0.22),inset_0_1px_0_rgba(255,255,255,0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                 isSelected
-                  ? 'z-30 border-white/45 bg-[color:var(--color-accent)]/25 text-white [text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
+                  ? 'z-30 border-white/45 bg-accent/25 text-white [text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
                   : isHovered
-                    ? 'z-20 border-white/40 bg-[#28221B]/25 text-[#FFFDF8] [text-shadow:0_1px_3px_rgba(0,0,0,0.75)]'
-                    : 'z-10 border-white/70 bg-[#FFFDF8]/25 text-[#28221B] [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-[color:var(--color-accent)]/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
+                    ? 'z-20 border-white/40 bg-ink/25 text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.75)]'
+                    : 'z-10 border-white/70 bg-[#FFFDF8]/25 text-ink [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-accent/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
               }`}
             >
               <span>{obj.shortLabel}</span>

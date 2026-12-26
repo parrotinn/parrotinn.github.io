@@ -158,10 +158,10 @@ function RollingNumber({ value }: { value: number }) {
 const chipClass = (active: boolean, disabled = false) =>
   `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] font-semibold transition-all duration-300 ${
     disabled
-      ? 'cursor-not-allowed bg-[#EFE7D8]/50 text-[#5B5043]/40'
+      ? 'cursor-not-allowed bg-[#EFE7D8]/50 text-ink-muted/60'
       : active
-        ? 'bg-[#3D2B1F] text-white shadow-sm'
-        : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
+        ? 'bg-brown text-white shadow-sm'
+        : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
   }`;
 
 /** 手機左右滑動的一排按鈕：右邊淡出漸層提示還有更多，捲到最右邊時漸層消失（同專車接送表格）；電腦版換行不用滑 */
@@ -195,7 +195,7 @@ function ScrollRow({
 
   return (
     <div className="flex flex-col items-stretch gap-1.5 min-[380px]:flex-row min-[380px]:items-start min-[380px]:gap-2">
-      <span className="shrink-0 whitespace-nowrap py-1.5 text-xs font-bold text-[#3D2B1F]">
+      <span className="shrink-0 whitespace-nowrap py-1.5 text-xs font-bold text-brown">
         {label}
       </span>
       <div className="relative min-w-0 flex-1">
@@ -268,16 +268,16 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
   };
 
   return (
-    <div className="rounded-2xl border border-[#3D2B1F]/18 bg-[#FCF9F3]">
+    <div className="rounded-2xl border border-brown/18 bg-[#FCF9F3]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left sm:px-5"
       >
-        <span className="text-base font-bold text-[#3D2B1F]">{title}</span>
+        <span className="text-base font-bold text-brown">{title}</span>
         <ChevronDown
-          className={`h-5 w-5 shrink-0 text-[#3D2B1F] transition-transform duration-300 ${
+          className={`h-5 w-5 shrink-0 text-brown transition-transform duration-300 ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -289,7 +289,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
             <div
               role="tablist"
               aria-label="鳥的大小"
-              className="grid grid-cols-4 border-b border-[#28221B]/12 sm:flex sm:gap-6"
+              className="grid grid-cols-4 border-b border-line sm:flex sm:gap-6"
             >
               {tiers.map((t) => {
                 const active = t.id === tier.id;
@@ -302,13 +302,13 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                     onClick={() => setTierId(t.id)}
                     className={`-mb-px flex flex-col items-center whitespace-nowrap border-b-2 px-1 pb-2 pt-1 text-[14px] font-bold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:text-sm ${
                       active
-                        ? 'border-[#3D2B1F] text-[#28221B]'
-                        : 'border-transparent text-[#8A7E6E] hover:text-[#4A4136]'
+                        ? 'border-brown text-ink'
+                        : 'border-transparent text-ink-muted hover:text-ink'
                     }`}
                   >
                     {tierName(t)}
                     <span
-                      className={`text-[14px] font-semibold ${active ? 'text-[color:var(--color-accent)]' : ''}`}
+                      className={`text-[14px] font-semibold ${active ? 'text-accent' : ''}`}
                     >
                       {t.nightlyRate}
                     </span>
@@ -340,7 +340,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
               {PROMO_GROUPS.map((group, gi) => (
                 <div key={group.label} className="flex shrink-0 items-center gap-2">
                   {gi > 0 && (
-                    <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-[#28221B]/20" />
+                    <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-ink/20" />
                   )}
                   {group.options.map((opt) => {
                     const active = promos.includes(opt.id);
@@ -367,13 +367,13 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
         {/* 價格列（收合時就是預覽，點一下展開）：原價（斜線，和省多少錢同樣大小）→ 合計折數小卡 → 省多少錢 ……… （最低只要）折扣後金額 */}
         <div
           onClick={open ? undefined : () => setOpen(true)}
-          className={`flex items-center justify-between gap-3 rounded-2xl border border-[#3D2B1F]/80 bg-white px-4 py-3.5 shadow-sm sm:px-5 ${
+          className={`flex items-center justify-between gap-3 rounded-2xl border border-brown/80 bg-white px-4 py-3.5 shadow-sm sm:px-5 ${
             open ? '' : 'cursor-pointer'
           }`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {hasDiscount ? (
-              <span className="relative inline-block whitespace-nowrap text-lg font-bold leading-none text-[#A79C8C]">
+              <span className="relative inline-block whitespace-nowrap text-lg font-bold leading-none text-ink-muted">
                 NT${rate}
                 <span
                   aria-hidden="true"
@@ -382,7 +382,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                 />
               </span>
             ) : (
-              <span className="text-xs font-semibold text-[#9A8E7E]">原價</span>
+              <span className="text-xs font-semibold text-ink-muted">原價</span>
             )}
             {hasDiscount && (
               <span
@@ -417,10 +417,10 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
 
         {/* 說明小字：全部集中在最下面（展開時才顯示） */}
         {open && (
-          <ul className="space-y-1 text-xs leading-relaxed text-[#756859]">
+          <ul className="space-y-1 text-xs leading-relaxed text-ink-muted">
             {selected.map((o) => (
               <li key={o.id}>
-                <span className="font-semibold text-[#5B5043]">{o.noteTitle ?? o.title}：</span>
+                <span className="font-semibold text-ink-body">{o.noteTitle ?? o.title}：</span>
                 {o.detail}
               </li>
             ))}
@@ -429,7 +429,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                 <button
                   type="button"
                   onClick={() => setStayId(nextStay.id)}
-                  className="font-semibold text-[#8A6A2E] underline decoration-dotted underline-offset-2 hover:text-[#6B4F1E]"
+                  className="font-semibold text-accent underline decoration-dotted underline-offset-2 hover:text-accent-deep"
                 >
                   住滿 {nextStay.nights} 天，每晚只要 NT${priceAt(rate, nextPct)} →
                 </button>

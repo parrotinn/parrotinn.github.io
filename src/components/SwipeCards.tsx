@@ -89,7 +89,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
     <div className="space-y-6">
       {/* 分類分頁標籤：選中的下方有底線 */}
       {groups && (
-        <div role="tablist" className="grid grid-cols-3 border-b border-[#28221B]/12 sm:flex sm:gap-6">
+        <div role="tablist" className="grid grid-cols-3 border-b border-line sm:flex sm:gap-6">
           {groups.map((grp, i) => {
             const isActive = i === groupIdx;
             return (
@@ -101,8 +101,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                 onClick={() => scrollToItem(grp.start)}
                 className={`-mb-px whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[13px] font-bold transition-colors sm:text-sm ${
                   isActive
-                    ? 'border-[#3D2B1F] text-[#28221B]'
-                    : 'border-transparent text-[#8A7E6E] hover:text-[#4A4136]'
+                    ? 'border-brown text-ink'
+                    : 'border-transparent text-ink-muted hover:text-ink'
                 }`}
               >
                 {grp.label}
@@ -124,8 +124,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
               onClick={() => scrollToItem(idx)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
                 isActive
-                  ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
-                  : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
+                  ? 'scale-105 bg-brown text-white shadow-sm'
+                  : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
               }`}
             >
               {item.label}
@@ -160,8 +160,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                 onClick={() => scrollToItem(idx)}
                 className={`snap-center shrink-0 rounded-2xl border p-5 text-left transition-all duration-300 ease-out ${
                   isActive
-                    ? 'w-64 scale-105 border-[#3D2B1F] shadow-lg sm:w-72'
-                    : 'w-64 scale-90 border-[#28221B]/12 opacity-75 hover:opacity-95 sm:w-72'
+                    ? 'w-64 scale-105 border-brown shadow-lg sm:w-72'
+                    : 'w-64 scale-90 border-line opacity-75 hover:opacity-95 sm:w-72'
                 }`}
                 style={{
                   // 白底上疊一層淡淡的主題色
@@ -172,7 +172,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`font-bold tracking-tight transition-all duration-300 ${
-                      isActive ? 'text-2xl text-[#3D2B1F]' : 'text-lg text-[#6A5F50]'
+                      isActive ? 'text-2xl text-brown' : 'text-lg text-ink-muted'
                     }`}
                   >
                     {item.label}
@@ -180,8 +180,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                   <div
                     className={`flex shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
                       isActive
-                        ? 'h-12 w-12 bg-[#EFE6DA] text-[#3D2B1F]'
-                        : 'h-9 w-9 bg-[#EFE7D8] text-[#7D7161]'
+                        ? 'h-12 w-12 bg-[#EFE6DA] text-brown'
+                        : 'h-9 w-9 bg-[#EFE7D8] text-ink-muted'
                     }`}
                   >
                     {item.icon(isActive)}
@@ -191,7 +191,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                 {item.title && (
                   <h4
                     className={`mt-3 font-semibold transition-all duration-300 ${
-                      isActive ? 'text-lg text-[#28221B]' : 'text-sm text-[#544A3E]'
+                      isActive ? 'text-lg text-ink' : 'text-sm text-ink-body'
                     }`}
                   >
                     {item.title}
@@ -199,7 +199,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                 )}
                 <p
                   className={`mt-1.5 leading-relaxed transition-all duration-300 ${
-                    isActive ? 'text-sm text-[#574D40]' : 'line-clamp-2 text-xs text-[#7D7161]'
+                    isActive ? 'text-sm text-ink-body' : 'line-clamp-2 text-xs text-ink-muted'
                   }`}
                 >
                   {item.description}
@@ -225,7 +225,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
             onClick={() => scrollToItem(activeIndex + dir)}
             aria-label={label}
             tabIndex={hidden ? -1 : 0}
-            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#3D2B1F]/20 bg-white/25 text-[#3D2B1F] shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
+            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-brown/20 bg-white/25 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
               hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >

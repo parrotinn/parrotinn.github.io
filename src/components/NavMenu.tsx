@@ -100,17 +100,17 @@ export function NavMenu({
             onWheel={(e) => e.stopPropagation()}
           >
             {/* Drawer Header — Dark Coffee Theme */}
-            <div className="flex items-center justify-between border-b border-[#4E3829]/15 bg-[#3D2B1F] px-5 py-4 text-[#FAF5EE]">
+            <div className="flex items-center justify-between border-b border-[#4E3829]/15 bg-brown px-5 py-4 text-white">
               <div>
                 <p className="text-sm font-semibold tracking-wide">導覽選單</p>
-                <p className="text-xs text-[#D7C8B9]">選擇分類瀏覽詳細介紹</p>
+                <p className="text-xs text-white/75">選擇分類瀏覽詳細介紹</p>
               </div>
               <button
                 ref={closeRef}
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="關閉選單"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#FAF5EE]/25 text-[#FAF5EE] transition-colors hover:bg-[#5A4131]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#FAF5EE]/25 text-white transition-colors hover:bg-[#5A4131]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -123,8 +123,8 @@ export function NavMenu({
                 onClick={handleHomeClick}
                 className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                   !activeCategoryId
-                    ? 'bg-[#4E3829] text-[#FAF5EE]'
-                    : 'bg-[#EDE4D8] text-[#3D2B1F] hover:bg-[#E1D4C3]'
+                    ? 'bg-[#4E3829] text-white'
+                    : 'bg-[#EDE4D8] text-brown hover:bg-[#E1D4C3]'
                 }`}
               >
                 <Home className="h-4 w-4" />
@@ -154,8 +154,8 @@ export function NavMenu({
                         data-highlighted={isHighlighted ? 'true' : 'false'}
                         className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold transition-colors ${
                           isHighlighted
-                            ? 'bg-[#EFE6DA] text-[#3D2B1F]'
-                            : 'text-[#3D2B1F] hover:bg-[#F6EFE6]'
+                            ? 'bg-[#EFE6DA] text-brown'
+                            : 'text-brown hover:bg-[#F6EFE6]'
                         }`}
                       >
                         <span>{category.label}</span>
@@ -190,7 +190,7 @@ export function NavMenu({
                                     aria-expanded={isSubExpanded}
                                     className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                                       isActiveSub
-                                        ? 'bg-[#4E3829]/15 font-semibold text-[#3D2B1F]'
+                                        ? 'bg-[#4E3829]/15 font-semibold text-brown'
                                         : 'font-medium text-[#4A382B] hover:bg-white hover:text-[#2D1F16]'
                                     }`}
                                   >
@@ -211,7 +211,7 @@ export function NavMenu({
                                           }
                                           className={`flex w-full items-center justify-between min-h-9 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
                                             isActiveSub && !activeFaqCategoryId
-                                              ? 'bg-[#4E3829] font-semibold text-[#FAF5EE]'
+                                              ? 'bg-[#4E3829] font-semibold text-white'
                                               : 'font-medium text-[#5A4636] hover:bg-white'
                                           }`}
                                         >
@@ -230,7 +230,7 @@ export function NavMenu({
                                               }
                                               className={`flex w-full items-center justify-between min-h-9 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
                                                 isActiveChild
-                                                  ? 'bg-[#4E3829] font-semibold text-[#FAF5EE]'
+                                                  ? 'bg-[#4E3829] font-semibold text-white'
                                                   : 'font-medium text-[#5A4636] hover:bg-white'
                                               }`}
                                             >
@@ -257,7 +257,7 @@ export function NavMenu({
                                     sub.disabled
                                       ? 'cursor-not-allowed text-[#9B8D80]'
                                       : isActiveSub
-                                        ? 'bg-[#4E3829] font-semibold text-[#FAF5EE]'
+                                        ? 'bg-[#4E3829] font-semibold text-white'
                                         : 'font-medium text-[#4A382B] hover:bg-white hover:text-[#2D1F16]'
                                   }`}
                                 >
@@ -296,7 +296,7 @@ export function NavMenu({
         aria-label="開啟導覽選單"
         aria-expanded={open}
         data-testid="hamburger-menu-btn"
-        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#4E3829]/25 bg-[#FBF8F3]/95 text-[#3D2B1F] shadow-md transition-colors hover:border-[#4E3829] hover:bg-[#4E3829] hover:text-[#FAF5EE]"
+        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#4E3829]/25 bg-[#FBF8F3]/95 text-brown shadow-md transition-colors hover:border-[#4E3829] hover:bg-[#4E3829] hover:text-white"
       >
         <Menu className="h-5 w-5" />
       </button>

@@ -54,15 +54,15 @@ export function WebPromoDialog({
       onKeyDown={(e) => {
         if (e.key === 'Escape') e.stopPropagation();
       }}
-      className="m-auto max-h-[calc(100dvh-24px)] w-[calc(100vw-32px)] max-w-[420px] overflow-y-auto rounded-2xl bg-[#FFFDF8] p-0 text-[#28221B] shadow-2xl backdrop:bg-[#28221B]/55"
+      className="m-auto max-h-[calc(100dvh-24px)] w-[calc(100vw-32px)] max-w-[420px] overflow-y-auto rounded-2xl bg-[#FFFDF8] p-0 text-ink shadow-2xl backdrop:bg-ink/55"
     >
       <div className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded-full bg-[color:var(--color-accent)] px-2.5 py-0.5 text-xs font-semibold text-white">
+            <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-white">
               {promo.activeLabel ?? '進行中'}
             </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-[#6A5F50]">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-ink-muted">
               <CalendarDays className="h-3.5 w-3.5" />
               {promo.period}
             </span>
@@ -71,26 +71,26 @@ export function WebPromoDialog({
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="關閉"
-            className="-my-2 -mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#5B5043] transition-colors hover:bg-[#EFE7D8]"
+            className="-my-2 -mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-body transition-colors hover:bg-[#EFE7D8]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <h2 id="web-promo-title" className="mt-4 font-bold text-[#3D2B1F]">
+        <h2 id="web-promo-title" className="mt-4 font-bold text-brown">
           <span className="block text-base">{promo.title}</span>
-          <span className="mt-1 block text-[34px] leading-tight font-extrabold text-[color:var(--color-accent)]">
+          <span className="mt-1 block text-[34px] leading-tight font-extrabold text-accent">
             住宿 9 折
           </span>
         </h2>
-        <p className="mt-2 text-sm leading-7 text-[#4F463B]">
+        <p className="mt-2 text-sm leading-7 text-ink-body">
           首次入住客戶，預約時出示活動截圖，當次住宿費享 9 折！
         </p>
 
-        <ul className="mt-3 space-y-1.5 text-sm leading-6 text-[#4F463B]">
+        <ul className="mt-3 space-y-1.5 text-sm leading-6 text-ink-body">
           {KEY_RULES.map((r) => (
             <li key={r} className="flex gap-2">
-              <Check className="mt-1 h-4 w-4 shrink-0 text-[color:var(--color-accent)]" />
+              <Check className="mt-1 h-4 w-4 shrink-0 text-accent" />
               {r}
             </li>
           ))}
@@ -99,7 +99,7 @@ export function WebPromoDialog({
         <button
           type="button"
           onClick={onGoPromo}
-          className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--color-accent)] px-3 py-2.5 text-base font-semibold text-white transition-colors hover:bg-[color:var(--color-accent-deep)]"
+          className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 py-2.5 text-base font-semibold text-white transition-colors hover:bg-accent-deep"
         >
           到活動頁截圖，享住宿 9 折
           <ArrowRight className="h-5 w-5 shrink-0" />
@@ -111,13 +111,13 @@ export function WebPromoDialog({
               type="button"
               onClick={() => setShowTerms((v) => !v)}
               aria-expanded={showTerms}
-              className="mx-auto mt-1 -mb-2 flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-[#5B5043] hover:text-[#28221B]"
+              className="mx-auto mt-1 -mb-2 flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-ink-body hover:text-ink"
             >
               查看完整細則
               <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${showTerms ? 'rotate-180' : ''}`} />
             </button>
             {showTerms && (
-              <ul className="mt-2 list-disc space-y-1 border-t border-[#28221B]/10 pt-3 pl-5 text-xs leading-6 text-[#4F463B]">
+              <ul className="mt-2 list-disc space-y-1 border-t border-ink/10 pt-3 pl-5 text-xs leading-6 text-ink-body">
                 {promo.terms.map((t) => (
                   <li key={t}>{t}</li>
                 ))}

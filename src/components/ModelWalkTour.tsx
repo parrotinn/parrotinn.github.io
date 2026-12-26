@@ -387,7 +387,7 @@ export function ModelWalkTour() {
   const node = NODE_BY_ID.get(nodeId)!;
   if (failed) {
     return (
-      <div className="flex h-[50vh] items-center justify-center rounded-2xl border border-[#28221B]/12 bg-[#2a2622] p-6 text-sm text-white/80">
+      <div className="flex h-[50vh] items-center justify-center rounded-2xl border border-line bg-[#2a2622] p-6 text-sm text-white/80">
         目前瀏覽器無法顯示 3D 模型，請改用「實景照片」版本。
       </div>
     );
@@ -396,7 +396,7 @@ export function ModelWalkTour() {
   return (
     <div
       data-no-swipe
-      className="relative h-[70vh] min-h-[420px] w-full overflow-hidden rounded-2xl border border-[#28221B]/12 bg-[#2a2622]"
+      className="relative h-[70vh] min-h-[420px] w-full overflow-hidden rounded-2xl border border-line bg-[#2a2622]"
     >
       <div ref={mountRef} className="absolute inset-0" />
 
@@ -411,7 +411,7 @@ export function ModelWalkTour() {
             type="button"
             onClick={() => setLight(l.id)}
             className={`min-h-9 rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
-              light === l.id ? 'bg-white text-[#28221B] shadow' : 'bg-black/40 text-white hover:bg-black/55'
+              light === l.id ? 'bg-white text-ink shadow' : 'bg-black/40 text-white hover:bg-black/55'
             }`}
           >
             {l.label}

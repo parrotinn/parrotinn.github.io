@@ -61,8 +61,8 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
             onClick={() => scrollToIndex(idx)}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
               idx === activeIndex
-                ? 'scale-105 bg-[#3D2B1F] text-white shadow-sm'
-                : 'bg-[#EFE7D8] text-[#5B5043] hover:bg-[#E4D9C5]'
+                ? 'scale-105 bg-brown text-white shadow-sm'
+                : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
             }`}
           >
             {idx + 1}. {im.label}
@@ -91,8 +91,8 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
                 aria-label={isActive ? `開新分頁看大圖：${im.label}` : `切換到：${im.label}`}
                 className={`snap-center shrink-0 overflow-hidden rounded-2xl border bg-white transition-all duration-300 ease-out ${
                   isActive
-                    ? 'w-64 scale-105 cursor-zoom-in border-[#3D2B1F] shadow-lg sm:w-72'
-                    : 'w-64 scale-90 border-[#28221B]/12 opacity-75 hover:opacity-95 sm:w-72'
+                    ? 'w-64 scale-105 cursor-zoom-in border-brown shadow-lg sm:w-72'
+                    : 'w-64 scale-90 border-line opacity-75 hover:opacity-95 sm:w-72'
                 }`}
               >
                 <img
@@ -120,7 +120,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
             onClick={() => scrollToIndex(activeIndex + dir)}
             aria-label={label}
             tabIndex={hidden ? -1 : 0}
-            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#3D2B1F]/20 bg-white/70 text-[#3D2B1F] shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
+            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-brown/20 bg-white/70 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
               hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >
@@ -128,7 +128,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
           </button>
         ))}
       </div>
-      <p className="text-center text-xs text-[#7D7161]">左右滑動或點上方按鈕切換；點中間的圖片可以看大圖</p>
+      <p className="text-center text-xs text-ink-muted">左右滑動或點上方按鈕切換；點中間的圖片可以看大圖</p>
     </div>
   );
 }
@@ -141,36 +141,36 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
     <article
       id={promo.id}
       // 卡片底色：跟「每日住宿日程表」區塊同一組
-      className="min-w-0 scroll-mt-24 rounded-2xl border border-[#28221B]/10 bg-[#FAF6EE]/70 p-5 sm:p-6"
+      className="min-w-0 scroll-mt-24 rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             ended
-              ? 'bg-[#EAE6DF] text-[#6F665A]'
+              ? 'bg-[#EAE6DF] text-ink-muted'
               : upcoming
-                ? 'bg-[#EAE6DF] text-[#6F665A]'
-                : 'bg-[color:var(--color-accent)] text-white'
+                ? 'bg-[#EAE6DF] text-ink-muted'
+                : 'bg-accent text-white'
           }`}
         >
           {ended ? (promo.start || promo.end ? '已結束' : '已結束・不定期') : upcoming ? '尚未開始' : (promo.activeLabel ?? '進行中')}
         </span>
-        <span className="inline-flex items-center gap-1 text-xs text-[#6A5F50]">
+        <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
           <CalendarDays className="h-3.5 w-3.5" />
           {promo.period}
         </span>
       </div>
-      <h3 className={`mt-3 text-lg font-bold ${ended || upcoming ? 'text-[#5B5145]' : 'text-[#28221B]'}`}>{promo.title}</h3>
-      <p className="mt-2 text-sm leading-7 text-[#4F463B]">{promo.body}</p>
+      <h3 className={`mt-3 text-lg font-bold ${ended || upcoming ? 'text-ink-body' : 'text-ink'}`}>{promo.title}</h3>
+      <p className="mt-2 text-sm leading-7 text-ink-body">{promo.body}</p>
       {promo.terms && (
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-7 text-[#4F463B] marker:text-[#4F463B]">
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-7 text-ink-body marker:text-ink-body">
           {promo.terms.map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
       )}
       {promo.screenshot && (
-        <p className="mt-3 rounded-xl border-2 border-dashed border-[color:var(--color-accent)]/60 bg-[#FBEFDF] px-3 py-3 text-center text-sm font-bold text-[color:var(--color-accent-deep)]">
+        <p className="mt-3 rounded-xl border-2 border-dashed border-accent/60 bg-notice px-3 py-3 text-center text-sm font-bold text-accent-deep">
           📸 截圖這張卡片，預約時傳給我們
         </p>
       )}
@@ -186,7 +186,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
           href={promo.images[0].url}
           target="_blank"
           rel="noreferrer"
-          className="mx-auto mt-4 block max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-[#28221B]/10 bg-white"
+          className="mx-auto mt-4 block max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-ink/10 bg-white"
           aria-label={`開新分頁看大圖：${promo.images[0].label}`}
         >
           <img
@@ -207,7 +207,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={promo.link.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
           >
             <ExternalLink className="h-4 w-4" />
             {promo.link.label}
@@ -218,7 +218,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#3D2B1F]/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-[#3D2B1F] transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
           >
             <MessageCircle className="h-4 w-4" />
             {promo.messengerCta}
@@ -268,23 +268,23 @@ export function Promotions({ promotions, messengerUrl }: { promotions: Promotion
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'active')}
         messengerUrl={messengerUrl}
-        lineCls="bg-[color:var(--color-accent)]"
+        lineCls="bg-accent"
         label="進行中"
-        labelCls="text-[color:var(--color-accent)]"
+        labelCls="text-accent"
       />
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'upcoming')}
         messengerUrl={messengerUrl}
         lineCls="bg-[#CFC6B8]"
         label="尚未開始"
-        labelCls="text-[#8A7F72]"
+        labelCls="text-ink-muted"
       />
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'ended')}
         messengerUrl={messengerUrl}
         lineCls="bg-[#CFC6B8]"
         label="已結束"
-        labelCls="text-[#8A7F72]"
+        labelCls="text-ink-muted"
       />
     </div>
   );

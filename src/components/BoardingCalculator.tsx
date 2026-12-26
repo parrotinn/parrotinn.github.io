@@ -48,14 +48,14 @@ interface ServiceState {
 type ReceptionChoice = 'none' | '0.5' | '1';
 
 const inputCls =
-  'block w-full min-w-0 rounded-xl border border-[#28221B]/18 bg-white px-3 py-2 text-sm text-[#28221B] outline-none focus:border-[color:var(--color-accent)]';
+  'block w-full min-w-0 rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent';
 const smallSelectCls =
-  'block w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2.5 py-2 text-sm text-[#28221B] outline-none focus:border-[color:var(--color-accent)]';
+  'block w-full min-w-0 rounded-lg border border-line-strong bg-surface px-2.5 py-2 text-sm text-ink outline-none focus:border-accent';
 // 日期欄位：手機（iOS Safari）預設沒有底色，強制白底與一致高度
-// 入住日、離宿日：與「住宿鳥寶」卡片同樣的底色與邊框（#FAF6EE、#28221B/10）
-const dateCls = `${inputCls.replace('bg-white', 'bg-[#FAF6EE]').replace('border-[#28221B]/18', 'border-[#28221B]/10')} appearance-none min-h-[42px] [color-scheme:light]`;
-const labelCls = 'mb-1.5 block text-xs font-semibold text-[#4A4136]';
-const sectionTitle = 'text-sm font-bold text-[#3D2B1F]';
+// 入住日、離宿日：與「住宿鳥寶」卡片同樣的底色與邊框
+const dateCls = `${inputCls.replace('bg-surface', 'bg-surface-soft').replace('border-line-strong', 'border-line')} appearance-none min-h-[42px] [color-scheme:light]`;
+const labelCls = 'mb-1.5 block text-xs font-semibold text-ink-body';
+const sectionTitle = 'text-sm font-bold text-brown';
 
 function Stepper({
   value,
@@ -74,17 +74,17 @@ function Stepper({
         type="button"
         aria-label={`減少${label}`}
         onClick={() => onChange(Math.max(min, value - 1))}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#28221B]/15 bg-white text-[#28221B] disabled:opacity-30"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink disabled:opacity-30"
         disabled={value <= min}
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <span className="w-6 text-center text-xs font-semibold text-[#28221B]">{value}</span>
+      <span className="w-6 text-center text-xs font-semibold text-ink">{value}</span>
       <button
         type="button"
         aria-label={`增加${label}`}
         onClick={() => onChange(value + 1)}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#28221B]/15 bg-white text-[#28221B]"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -108,26 +108,26 @@ function FoldSection({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-xl border border-[#28221B]/12 bg-white">
+    <section className="rounded-xl border border-line bg-surface">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={`fold-${id}`}
-        className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left hover:bg-[#FAF6EE]"
+        className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left hover:bg-surface-soft"
       >
         <span className="min-w-0">
           <span className={`block ${sectionTitle}`}>{title}</span>
-          {hint && <span className="mt-0.5 block text-xs text-[#6E6253]">{hint}</span>}
+          {hint && <span className="mt-0.5 block text-xs text-ink-muted">{hint}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {summary && (
-            <span className="rounded-md bg-[#FBF2EC] px-2 py-0.5 text-xs font-semibold text-[color:var(--color-accent)]">
+            <span className="rounded-md bg-tag px-2 py-0.5 text-xs font-semibold text-accent">
               {summary}
             </span>
           )}
           <ChevronDown
-            className={`h-4 w-4 text-[#3D2B1F] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 text-brown transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           />
         </span>
       </button>
@@ -137,7 +137,7 @@ function FoldSection({
         }`}
       >
         <div className="min-h-0 overflow-hidden" inert={!open}>
-          <div id={`fold-${id}`} className="space-y-2.5 border-t border-[#28221B]/8 px-4 pb-4 pt-3">
+          <div id={`fold-${id}`} className="space-y-2.5 border-t border-line px-4 pb-4 pt-3">
             {children}
           </div>
         </div>
@@ -372,7 +372,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
     .join('・');
 
   return (
-    <div className="min-w-0 space-y-6 rounded-2xl border border-[#28221B]/12 bg-white p-4 sm:p-6">
+    <div className="min-w-0 space-y-6 rounded-2xl border border-line bg-surface p-4 sm:p-6">
       {/* 1. 顧客資料 */}
       <FoldSection
         id="customer"
@@ -429,57 +429,57 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           </div>
         </div>
         {stayDays && (
-          <p className="text-xs leading-relaxed text-[#6E6253]">
+          <p className="text-xs leading-relaxed text-ink-muted">
             共 {stayDays.nights} 晚，日曆天 {stayDays.days} 天
           </p>
         )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              earlyBird ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+              earlyBird ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
             }`}
           >
             <input
               type="checkbox"
               checked={earlyBird}
               onChange={(e) => setEarlyBird(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
             />
             <span className="min-w-0">
               <span className={`block ${sectionTitle}`}>過年早鳥優惠</span>
-              <span className="mt-0.5 block text-xs text-[#6E6253]">
+              <span className="mt-0.5 block text-xs text-ink-muted">
                 含1/4以前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。
               </span>
             </span>
           </label>
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              selfCage ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+              selfCage ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
             }`}
           >
             <input
               type="checkbox"
               checked={selfCage}
               onChange={(e) => setSelfCage(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
             />
             <span className="min-w-0">
               <span className={`block ${sectionTitle}`}>自備鳥籠</span>
-              <span className="mt-0.5 block text-xs text-[#6E6253]">
+              <span className="mt-0.5 block text-xs text-ink-muted">
                 不受過年入住／離宿日期限制，沒有額外折扣，過年中一樣加 50 元。
               </span>
             </span>
           </label>
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              defaultSolo ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white'
+              defaultSolo ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
             }`}
           >
             <input
               type="checkbox"
               checked={defaultSolo}
               onChange={(e) => setDefaultSolo(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
             />
             <span className={`min-w-0 ${sectionTitle}`}>報價單註明「預設分籠」</span>
           </label>
@@ -492,10 +492,10 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
 
         <div className="space-y-2.5">
           {birds.map((bird, idx) => (
-            <div key={bird.id} className="min-w-0 space-y-2.5 rounded-xl border border-[#28221B]/10 bg-[#FAF6EE] p-3">
+            <div key={bird.id} className="min-w-0 space-y-2.5 rounded-xl border border-line bg-surface-soft p-3">
               <div className="flex min-w-0 items-end gap-2">
                 <div className="min-w-0 flex-1">
-                  <label className="mb-1 block text-xs font-semibold text-[#4A4136]">品種</label>
+                  <label className="mb-1 block text-xs font-semibold text-ink-body">品種</label>
                   <select
                     value={bird.speciesId}
                     onChange={(e) => updateBird(bird.id, { speciesId: e.target.value })}
@@ -520,7 +520,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                   onClick={() => removeBird(bird.id)}
                   disabled={birds.length <= 1}
                   aria-label={`移除鳥寶 ${idx + 1}`}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#7A6E5F] hover:text-[color:var(--color-accent)] disabled:opacity-30"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-accent disabled:opacity-30"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -528,7 +528,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               {bird.speciesId === CUSTOM_SPECIES && (
                 <div className="grid min-w-0 grid-cols-2 gap-2.5">
                   <div className="min-w-0">
-                    <label className="mb-1 block text-xs font-semibold text-[#4A4136]">品種名稱</label>
+                    <label className="mb-1 block text-xs font-semibold text-ink-body">品種名稱</label>
                     <input
                       type="text"
                       value={bird.customName ?? ''}
@@ -539,7 +539,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="mb-1 block text-xs font-semibold text-[#4A4136]">每晚價格（元）</label>
+                    <label className="mb-1 block text-xs font-semibold text-ink-body">每晚價格（元）</label>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -554,7 +554,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               )}
               <div className="grid min-w-0 grid-cols-2 gap-2.5">
                 <div className="min-w-0">
-                  <label className="mb-1 block text-xs font-semibold text-[#4A4136]">數量</label>
+                  <label className="mb-1 block text-xs font-semibold text-ink-body">數量</label>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -567,7 +567,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                   />
                 </div>
                 <div className="min-w-0">
-                  <label className="mb-1 block text-xs font-semibold text-[#4A4136]">籠位</label>
+                  <label className="mb-1 block text-xs font-semibold text-ink-body">籠位</label>
                   <select
                     value={bird.cage}
                     onChange={(e) => updateBird(bird.id, { cage: e.target.value })}
@@ -589,17 +589,17 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
         <button
           type="button"
           onClick={addBird}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#28221B]/20 bg-white py-3 text-sm font-semibold text-[#3D2B1F] hover:border-[color:var(--color-accent)] hover:text-[color:var(--color-accent)]"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface py-3 text-sm font-semibold text-brown hover:border-accent hover:text-accent"
         >
           <Plus className="h-4 w-4" />
           新增鳥寶
         </button>
         {lonelyCages.length > 0 && (
-          <p className="rounded-lg bg-[#FCECE6] px-3 py-2 text-xs text-[#A43E20]">
+          <p className="rounded-lg bg-notice px-3 py-2 text-xs text-ink-body">
             {lonelyCages.map((c) => `同籠${c}籠`).join('、')} 只有 1 隻，會依分籠計算；同籠請至少選 2 隻同一代號。
           </p>
         )}
-        <p className="text-xs leading-relaxed text-[#6E6253]">
+        <p className="text-xs leading-relaxed text-ink-muted">
           同一籠的鳥選同一個籠號，分籠的鳥選「分籠」；找不到品種時選「其他」，自填名稱與每晚價格；無法判斷時，請先洽詢我們確認價格。
         </p>
       </section>
@@ -618,16 +618,16 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               <label
                 key={task.id}
                 className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 transition-colors ${
-                  checked ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white hover:bg-[#FAF6EE]'
+                  checked ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleTask(task.id)}
-                  className="h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+                  className="h-4 w-4 shrink-0 accent-accent"
                 />
-                <span className="min-w-0 text-xs font-semibold text-[#28221B]">{task.label}</span>
+                <span className="min-w-0 text-xs font-semibold text-ink">{task.label}</span>
               </label>
             );
           })}
@@ -644,28 +644,28 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       >
         <label
           className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
-            webPromo ? 'border-[color:var(--color-accent)] bg-[#FBF2EC]' : 'border-[#28221B]/12 bg-white hover:bg-[#FAF6EE]'
+            webPromo ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
           }`}
         >
           <input
             type="checkbox"
             checked={webPromo}
             onChange={() => setWebPromo((v) => !v)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
           />
           <span className="min-w-0">
-            <span className="block text-xs font-semibold text-[#28221B]">官網預約優惠 9 折</span>
-            <span className="mt-0.5 block text-xs text-[#6B5F50]">
+            <span className="block text-xs font-semibold text-ink">官網預約優惠 9 折</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">
               首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 31 晚以內，只折住宿費
             </span>
           </span>
         </label>
 
-        <div className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
+        <div className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#28221B]">其他自選</p>
-              <p className="mt-0.5 text-xs text-[#6B5F50]">自訂優惠名稱與單價，從總金額扣除</p>
+              <p className="text-xs font-semibold text-ink">其他自選</p>
+              <p className="mt-0.5 text-xs text-ink-muted">自訂優惠名稱與單價，從總金額扣除</p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-0.5">
               <Stepper
@@ -673,11 +673,11 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                 onChange={(v) => setDisc((d) => (v > 0 ? { ...d, count: v } : emptyDisc))}
                 label="其他優惠數量"
               />
-              <span className="text-xs text-[#6B5F50]">數量</span>
+              <span className="text-xs text-ink-muted">數量</span>
             </div>
           </div>
           {disc.count > 0 && (
-            <div className="space-y-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
+            <div className="space-y-2 border-t border-line pt-2 text-xs text-ink-body">
               <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                 <label className="min-w-0">
                   <span className="mb-1 block">優惠名稱</span>
@@ -686,7 +686,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                     value={disc.name}
                     placeholder="例：熟客折扣"
                     onChange={(e) => setDisc((d) => ({ ...d, name: e.target.value }))}
-                    className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                   />
                 </label>
                 <label className="min-w-0">
@@ -698,7 +698,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                     inputMode="numeric"
                     value={disc.price}
                     onChange={(e) => setDisc((d) => ({ ...d, price: Math.max(0, Number(e.target.value) || 0) }))}
-                    className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                   />
                 </label>
               </div>
@@ -706,7 +706,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                 <select
                   value={disc.daily ? 'daily' : 'times'}
                   onChange={(e) => setDisc((d) => ({ ...d, daily: e.target.value === 'daily' }))}
-                  className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                  className="min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                   aria-label="其他優惠頻率"
                 >
                   <option value="times">指定次數</option>
@@ -743,11 +743,11 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             const st = getService(opt.id);
             const daily = opt.frequency === 'daily' || (opt.frequency === 'either' && st.daily);
             return (
-              <div key={opt.id} className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
+              <div key={opt.id} className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#28221B]">{opt.name}</p>
-                    <p className="mt-0.5 text-xs text-[#6B5F50]">
+                    <p className="text-xs font-semibold text-ink">{opt.name}</p>
+                    <p className="mt-0.5 text-xs text-ink-muted">
                       {opt.priceLabel}
                       {opt.note ? `・${opt.note}` : ''}
                     </p>
@@ -758,16 +758,16 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                       onChange={(v) => patchService(opt.id, { count: v })}
                       label={`${opt.name}${opt.countUnit}數`}
                     />
-                    <span className="text-xs text-[#6B5F50]">{opt.countUnit}數</span>
+                    <span className="text-xs text-ink-muted">{opt.countUnit}數</span>
                   </div>
                 </div>
                 {st.count > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs text-ink-body">
                     {opt.frequency === 'either' && (
                       <select
                         value={st.daily ? 'daily' : 'times'}
                         onChange={(e) => patchService(opt.id, { daily: e.target.value === 'daily' })}
-                        className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                        className="min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                         aria-label={`${opt.name}頻率`}
                       >
                         <option value="times">指定次數</option>
@@ -796,19 +796,19 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             );
           })}
 
-          <div className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
+          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#28221B]">指甲修剪</p>
-                <p className="mt-0.5 text-xs text-[#6B5F50]">約 350 元／每隻，價格不固定（與逗號寵物醫院合作）</p>
+                <p className="text-xs font-semibold text-ink">指甲修剪</p>
+                <p className="mt-0.5 text-xs text-ink-muted">約 350 元／每隻，價格不固定（與逗號寵物醫院合作）</p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-0.5">
                 <Stepper value={nail.count} onChange={(v) => setNail((n) => ({ ...n, count: v }))} label="指甲修剪隻數" />
-                <span className="text-xs text-[#6B5F50]">隻數</span>
+                <span className="text-xs text-ink-muted">隻數</span>
               </div>
             </div>
             {nail.count > 0 && (
-              <label className="flex items-center gap-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
+              <label className="flex items-center gap-2 border-t border-line pt-2 text-xs text-ink-body">
                 每隻預估金額
                 <input
                   type="number"
@@ -817,26 +817,26 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                   inputMode="numeric"
                   value={nail.amount}
                   onChange={(e) => setNail((n) => ({ ...n, amount: Math.max(0, Number(e.target.value) || 0) }))}
-                  className="w-24 min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                  className="w-24 min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                 />
                 元
               </label>
             )}
           </div>
 
-          <div className="min-w-0 space-y-2 rounded-xl border border-[#28221B]/12 bg-white p-3">
+          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#28221B]">其他</p>
-                <p className="mt-0.5 text-xs text-[#6B5F50]">自訂服務名稱與單價</p>
+                <p className="text-xs font-semibold text-ink">其他</p>
+                <p className="mt-0.5 text-xs text-ink-muted">自訂服務名稱與單價</p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-0.5">
                 <Stepper value={other.count} onChange={(v) => setOther((o) => ({ ...o, count: v }))} label="其他服務數量" />
-                <span className="text-xs text-[#6B5F50]">數量</span>
+                <span className="text-xs text-ink-muted">數量</span>
               </div>
             </div>
             {other.count > 0 && (
-              <div className="space-y-2 border-t border-[#28221B]/8 pt-2 text-xs text-[#4A4136]">
+              <div className="space-y-2 border-t border-line pt-2 text-xs text-ink-body">
                 <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                   <label className="min-w-0">
                     <span className="mb-1 block">服務名稱</span>
@@ -845,7 +845,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                       value={other.name}
                       placeholder="例：洗澡"
                       onChange={(e) => setOther((o) => ({ ...o, name: e.target.value }))}
-                      className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                      className="w-full min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                     />
                   </label>
                   <label className="min-w-0">
@@ -857,7 +857,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                       inputMode="numeric"
                       value={other.price}
                       onChange={(e) => setOther((o) => ({ ...o, price: Math.max(0, Number(e.target.value) || 0) }))}
-                      className="w-full min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                      className="w-full min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                     />
                   </label>
                 </div>
@@ -865,7 +865,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                   <select
                     value={other.daily ? 'daily' : 'times'}
                     onChange={(e) => setOther((o) => ({ ...o, daily: e.target.value === 'daily' }))}
-                    className="min-w-0 rounded-lg border border-[#28221B]/15 bg-white px-2 py-1 text-xs"
+                    className="min-w-0 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs"
                     aria-label="其他服務頻率"
                   >
                     <option value="times">指定次數</option>
@@ -926,35 +926,35 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       {!result.ok ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#C95C3A]/35 bg-[#FDF1EC] p-4 text-sm font-medium leading-relaxed text-[#9B3B1E]"
+          className="rounded-xl border border-accent/30 bg-notice p-4 text-sm font-medium leading-relaxed text-ink-body"
         >
           {result.error}
         </div>
       ) : (
-        <div className="min-w-0 space-y-4 rounded-2xl border border-[color:var(--color-accent)]/30 bg-[#FCF4EE] p-4 sm:p-5">
-          <p className="text-xs font-medium text-[#7A5E4B]">
+        <div className="min-w-0 space-y-4 rounded-2xl border border-accent/30 bg-notice p-4 sm:p-5">
+          <p className="text-xs font-medium text-ink-muted">
             共 {result.nights} 晚・{birds.length} 隻鳥寶
             {result.includesCny ? `（含 ${result.cnyNights} 晚過年中）` : ''}
           </p>
 
-          <div className="grid gap-1.5 rounded-xl bg-white px-3.5 py-3 text-sm text-[#4A4136]">
+          <div className="grid gap-1.5 rounded-xl bg-surface px-3.5 py-3 text-sm text-ink-body">
             <div className="flex justify-between gap-3">
               <span>住宿原價</span>
               <span className="font-semibold">{result.fmt.listPrice}</span>
             </div>
-            <div className="flex justify-between gap-3 text-[color:var(--color-accent)]">
+            <div className="flex justify-between gap-3 text-accent">
               <span>優惠折抵</span>
               <span className="font-semibold">
                 {result.discount >= 0 ? `-${result.fmt.discount}` : `+${formatNum(-result.discount)}`}
               </span>
             </div>
-            <div className="flex items-end justify-between gap-3 border-t border-[#28221B]/10 pt-2">
-              <span className="font-bold text-[#3D2B1F]">最終金額</span>
-              <span className="text-3xl font-extrabold tracking-tight text-[color:var(--color-accent)]">
+            <div className="flex items-end justify-between gap-3 border-t border-line pt-2">
+              <span className="font-bold text-brown">最終金額</span>
+              <span className="text-3xl font-extrabold tracking-tight text-accent">
                 NT$ {result.fmt.final}
               </span>
             </div>
-            <p className="text-xs text-[#7A6A5B]">
+            <p className="text-xs text-ink-muted">
               整筆訂單（住宿＋服務{result.discountLines.length ? '－其他優惠' : ''}）合計 {result.fmt.totalBeforeRounding} 元，最後一次四捨五入至十位數。
             </p>
           </div>
@@ -964,7 +964,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={handleCopyAndBook}
               data-testid="copy-and-book-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[color:var(--color-accent-deep)]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-deep"
             >
               {copiedBook ? <Check className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
               {copiedBook ? '已複製，請在私訊貼上' : '複製並開啟私訊預約'}
@@ -973,7 +973,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={handleCopyQuote}
               data-testid="copy-quote-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#28221B]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[#28221B] hover:border-[#3D2B1F]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:border-brown"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? '已複製報價明細' : '複製報價明細'}
@@ -982,7 +982,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={() => setShowQuote((v) => !v)}
               aria-expanded={showQuote}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#28221B]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[#28221B] hover:border-[#3D2B1F]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:border-brown"
             >
               預覽報價單
               {showQuote ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -990,7 +990,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           </div>
 
           {result.notes.length > 0 && (
-            <ul className="space-y-1 rounded-xl bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-[#6B5443]">
+            <ul className="space-y-1 rounded-xl bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-ink-muted">
               {result.notes.map((note, i) => (
                 <li key={i}>• {note}</li>
               ))}
@@ -998,7 +998,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
           )}
 
           {showQuote && (
-            <pre className="max-w-full whitespace-pre-wrap break-all rounded-xl bg-white px-3.5 py-3 font-sans text-xs leading-relaxed text-[#3D352C]">
+            <pre className="max-w-full whitespace-pre-wrap break-all rounded-xl bg-surface px-3.5 py-3 font-sans text-xs leading-relaxed text-ink-body">
               {quoteText}
             </pre>
           )}

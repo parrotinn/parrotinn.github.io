@@ -153,7 +153,7 @@ export default function App() {
   return (
     <div
       data-mode={isViewingPage ? 'page' : 'home'}
-      className={`relative flex w-full flex-col bg-[#F6F1E6] ${
+      className={`relative flex w-full flex-col bg-canvas ${
         isViewingPage ? 'min-h-screen overflow-x-clip' : 'h-screen w-screen overflow-hidden'
       }`}
     >
@@ -171,7 +171,7 @@ export default function App() {
           }}
           aria-label="返回 3D 模型首頁並重置視角（雙擊進入環繞展示）"
           data-testid="home-logo-btn"
-          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-[#28221B]/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-[color:var(--color-accent)] hover:bg-white"
+          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-ink/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-accent hover:bg-white"
         >
           <img
             src={import.meta.env.BASE_URL + "assets/optimized/logo_160.png"}
@@ -189,7 +189,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleGoHome}
-              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#3D2B1F] bg-[#3D2B1F] px-3.5 text-sm font-semibold text-[#FAF5EE] shadow-md transition-colors hover:bg-[#4E3829] whitespace-nowrap"
+              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-brown bg-brown px-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-[#4E3829] whitespace-nowrap"
             >
               <Compass className="h-4 w-4" />
               <span>首頁</span>
@@ -202,7 +202,7 @@ export default function App() {
             rel="noreferrer"
             data-testid="header-booking-btn"
             onClick={() => setShowcase(false)}
-            className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-[color:var(--color-accent)] px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[color:var(--color-accent-deep)]"
+            className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-accent-deep"
           >
             <MessageCircle className="h-4 w-4" />
             私訊預約
@@ -246,7 +246,7 @@ export default function App() {
         {!loadingGone && (
           <div
             data-testid="scene-loading"
-            className={`absolute inset-0 z-30 overflow-hidden bg-[#F6F1E6] transition-opacity duration-300 motion-reduce:transition-none ${
+            className={`absolute inset-0 z-30 overflow-hidden bg-canvas transition-opacity duration-300 motion-reduce:transition-none ${
               sceneReady ? 'pointer-events-none opacity-0' : ''
             }`}
           >
@@ -269,7 +269,7 @@ export default function App() {
               style={{ background: 'linear-gradient(to bottom, rgba(16,22,20,0), rgba(16,22,20,0.34))' }}
             />
             <div role="status" aria-live="polite" className="absolute inset-0 flex items-center justify-center px-4">
-              <p className="pl-[0.2em] text-[clamp(19px,1.9vw,28px)] font-medium tracking-[0.2em] whitespace-nowrap text-[#FFFAF0] [text-shadow:0_1px_8px_rgba(20,22,15,0.45)]">
+              <p className="pl-[0.2em] text-[clamp(19px,1.9vw,28px)] font-medium tracking-[0.2em] whitespace-nowrap text-white [text-shadow:0_1px_8px_rgba(20,22,15,0.45)]">
                 即將抵達鸚鵡客棧
               </p>
             </div>
@@ -277,7 +277,7 @@ export default function App() {
         )}
 
         {!isViewingPage && !showcase && (
-          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-[#28221B]/12 bg-[#FFFDF8]/90 px-3.5 py-2 text-xs font-medium text-[#5A4F42] shadow-sm">
+          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-line bg-[#FFFDF8]/90 px-3.5 py-2 text-xs font-medium text-ink-body shadow-sm">
             <span className="hidden [@media(pointer:fine)]:inline">
               拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點左上 Logo 重置視角・點擊模型物件或右上選單瀏覽介紹
             </span>
@@ -290,7 +290,7 @@ export default function App() {
 
       {/* Independent PRD V3.0 Content Page */}
       {activeRoute && (
-        <div className="flex-1 bg-[#F6F1E6]">
+        <div className="flex-1 bg-canvas">
           <ContentPage
             categoryId={activeRoute.categoryId}
             subItemId={activeRoute.subItemId}
