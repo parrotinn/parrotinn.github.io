@@ -32,6 +32,8 @@
   <!-- 頭髮 -->
   <path d="M102 166 q-6 -104 98 -108 q104 4 98 108 q-22 -50 -64 -62 q-30 26 -92 30 q-24 8 -40 32 z" fill="#3B2A20"/>
   <circle cx="272" cy="92" r="16" fill="#C85A32"/>
+  <!-- 眉毛 -->
+  <path d="M152 153 q14 -7 28 0 M220 153 q14 -7 28 0" stroke="#3B2A22" stroke-width="4.5" fill="none" stroke-linecap="round"/>
   <!-- 眼睛 -->
   <ellipse cx="166" cy="178" rx="12" ry="15" fill="#2A211B"/>
   <ellipse cx="234" cy="178" rx="12" ry="15" fill="#2A211B"/>

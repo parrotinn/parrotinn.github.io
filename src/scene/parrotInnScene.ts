@@ -1658,7 +1658,8 @@ export function createChibiStaff(
   // 大頭＋頭髮
   part(new THREE.SphereGeometry(0.27, 32, 24), skinMat, 0, 0.97);
   if (variant !== 'male') {
-    part(new THREE.SphereGeometry(0.285, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 0.99, -0.02);
+    // 髮片微微後傾，瀏海下緣露出眉毛
+    part(new THREE.SphereGeometry(0.285, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat, 0, 0.985, -0.012).rotation.x = -0.33;
   }
 
   if (variant === 'male') {
@@ -1684,17 +1685,10 @@ export function createChibiStaff(
     }
     part(mergeGeometries(spikeGeos), hairMat);
 
-    // 耳朵、眉毛、微笑
-    const browMat = new THREE.MeshStandardMaterial({ color: 0x1f1c1a, roughness: 0.7 });
-    // 場景是暖色黃昏光，會把顏色照亮照橘，所以比插圖的 #8A4A3A 再深一些
-    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x4a2820, roughness: 0.9 });
+    // 耳朵
     for (const sx of [-1, 1]) {
       part(new THREE.SphereGeometry(0.045, 14, 10), skinMat, sx * 0.272, 0.93, 0).scale.set(0.7, 1, 1);
-      const brow = part(new THREE.TorusGeometry(0.055, 0.011, 6, 12, Math.PI * 0.36), browMat, sx * 0.09, 0.982, 0.254);
-      brow.rotation.set(-0.2, sx * 0.3, Math.PI * 0.32);
     }
-    const smile = part(new THREE.TorusGeometry(0.038, 0.009, 6, 16, Math.PI * 0.64), mouthMat, 0, 0.9, 0.258);
-    smile.rotation.set(0.3, 0, -Math.PI * 0.82);
 
     // 銀色粗鍊：一節一節的鍊環，貼著脖子繞一圈、前面微微垂下
     const chainMat = new THREE.MeshStandardMaterial({ color: 0xc3c8ce, roughness: 0.25, metalness: 0.6 });
@@ -1743,6 +1737,24 @@ export function createChibiStaff(
     tiel.scale.setScalar(1.45);
     group.add(tiel);
   }
+
+  // 眉毛＋微笑：男生眉毛粗一點，女生細一點、用髮色
+  const isMale = variant === 'male';
+  const browMat = new THREE.MeshStandardMaterial({ color: isMale ? 0x1f1c1a : isBob ? 0x4a2e20 : 0x33241d, roughness: 0.7 });
+  // 場景是暖色黃昏光，會把顏色照亮照橘，所以比插圖的 #8A4A3A 再深一些
+  const mouthMat = new THREE.MeshStandardMaterial({ color: 0x4a2820, roughness: 0.9 });
+  for (const sx of [-1, 1]) {
+    const brow = part(
+      new THREE.TorusGeometry(0.055, isMale ? 0.011 : 0.007, 6, 12, Math.PI * 0.36),
+      browMat,
+      sx * 0.09,
+      isMale ? 0.982 : 0.97,
+      isMale ? 0.254 : 0.258,
+    );
+    brow.rotation.set(-0.2, sx * 0.3, Math.PI * 0.32);
+  }
+  const smile = part(new THREE.TorusGeometry(0.038, isMale ? 0.009 : 0.008, 6, 16, Math.PI * 0.64), mouthMat, 0, 0.9, 0.258);
+  smile.rotation.set(0.3, 0, -Math.PI * 0.82);
 
   // 眼睛（含反光）＋腮紅，面向 +Z
   for (const sx of [-1, 1]) {

@@ -31,6 +31,8 @@
   <path d="M112 140 q30 -64 88 -66 q58 2 88 66 q-40 -18 -62 -12 q-10 -12 -26 -12 q-16 0 -26 12 q-24 -6 -62 12 z" fill="#5A3A2A"/>
   <!-- 髮夾 -->
   <rect x="246" y="104" width="26" height="9" rx="4" fill="#F2B544" transform="rotate(-18 259 108)"/>
+  <!-- 眉毛 -->
+  <path d="M152 153 q14 -7 28 0 M220 153 q14 -7 28 0" stroke="#5A3A2A" stroke-width="4.5" fill="none" stroke-linecap="round"/>
   <!-- 眼睛 -->
   <ellipse cx="166" cy="180" rx="11" ry="14" fill="#2A211B"/>
   <ellipse cx="234" cy="180" rx="11" ry="14" fill="#2A211B"/>
