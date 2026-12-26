@@ -354,8 +354,6 @@ export function SceneViewport({
       }
     }
 
-    onReadyRef.current?.();
-
     // Raycasting for clicking 3D objects directly (throttled & skipped while orbiting)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -533,6 +531,8 @@ export function SceneViewport({
       };
       timerId = window.setTimeout(poll, 5);
     }
+
+    let readySent = false;
 
     let showcaseAngle = 0;
     let wasShowcase = false;
@@ -1036,6 +1036,12 @@ export function SceneViewport({
       const cw = container?.clientWidth || initW;
       const ch = container?.clientHeight || initH;
       updateHotspots(cw, ch);
+
+      // 第一格模型畫好就收起載入畫面，不等外圍的樹木
+      if (!readySent) {
+        readySent = true;
+        onReadyRef.current?.();
+      }
 
       // 由內往外分批建外圍環境：模型已經先畫出來了，之後每畫一格再補上一批（地面 → 河流 → 樹木草叢 → 遠山 → 清晰天空）
       const nextStage = backdrop.stages.shift();

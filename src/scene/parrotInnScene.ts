@@ -3496,6 +3496,13 @@ export function buildParrotInnScene(
   mergeStaticParts(cartGroup);
   mergeStaticParts(pcRackGroup, [keyboard, mouse, screen]);
 
+  // 會動的物件統一命名：拍載入畫面靜態圖（scripts/capture-loading.ts）時用名稱隱藏
+  carGroup.name = 'moving-car';
+  for (const rig of [maleRig, femaleRig, bobRig]) rig.group.name = 'moving-staff';
+  for (const dog of [blackDog, shibaDog]) dog.group.name = 'moving-dog';
+  for (const w of windWisps) w.mesh.name = 'moving-wind';
+  for (const n of floatingNotes) n.mesh.name = 'moving-note';
+
   return {
     root,
     interactables,

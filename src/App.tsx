@@ -43,6 +43,13 @@ export default function App() {
   const [selectedObjectId, setSelectedObjectId] =
     useState<InteractiveObjectId | null>(initialObjectId);
   const [sceneReady, setSceneReady] = useState(false);
+  // 3D 準備好後，載入畫面用 0.3 秒淡出；一開始淡出就能操作模型
+  const [loadingGone, setLoadingGone] = useState(false);
+  useEffect(() => {
+    if (!sceneReady) return;
+    const id = window.setTimeout(() => setLoadingGone(true), 300);
+    return () => window.clearTimeout(id);
+  }, [sceneReady]);
   // 🎁 官網預約優惠提醒：活動期間常駐顯示在選單的「資訊工具」「優惠活動介紹」
   const [showPromoBadge] = useState(isWebPromoActive);
 
@@ -228,15 +235,44 @@ export default function App() {
             selectedObjectId={selectedObjectId}
             onSelectObject={handleSelectObject}
             onSceneReady={() => setSceneReady(true)}
+            onWebglError={() => setSceneReady(true)}
             resetViewSignal={resetViewSignal}
             showcase={showcase && !isViewingPage}
           />
         </Suspense>
         )}
 
-        {!sceneReady && (
-          <div role="status" aria-live="polite" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#F6F1E6]">
-            <p className="text-sm font-medium text-[#5A5043]">正在載入 3D 空間模型...</p>
+        {/* 載入畫面：首頁固定視角的靜態圖（用 scripts/capture-loading.ts 拍的，沒有車、人、狗、音符、氣流） */}
+        {!loadingGone && (
+          <div
+            data-testid="scene-loading"
+            className={`absolute inset-0 z-30 overflow-hidden bg-[#F6F1E6] transition-opacity duration-300 motion-reduce:transition-none ${
+              sceneReady ? 'pointer-events-none opacity-0' : ''
+            }`}
+          >
+            <picture>
+              <source
+                media="(max-aspect-ratio: 3/4)"
+                srcSet={import.meta.env.BASE_URL + 'assets/optimized/loading_home_mobile.webp'}
+              />
+              <img
+                src={import.meta.env.BASE_URL + 'assets/optimized/loading_home.webp'}
+                alt=""
+                fetchPriority="high"
+                className="h-full w-full scale-[1.08] object-cover object-center blur-[12px] brightness-[0.8]"
+              />
+            </picture>
+            {/* 跟 3D 畫面一樣的下緣壓暗，切換時亮度才不會跳 */}
+            <div
+              aria-hidden
+              className="absolute inset-x-0 bottom-0 h-[38%]"
+              style={{ background: 'linear-gradient(to bottom, rgba(16,22,20,0), rgba(16,22,20,0.34))' }}
+            />
+            <div role="status" aria-live="polite" className="absolute inset-0 flex items-center justify-center px-4">
+              <p className="pl-[0.2em] text-[clamp(19px,1.9vw,28px)] font-medium tracking-[0.2em] whitespace-nowrap text-[#FFFAF0] [text-shadow:0_1px_8px_rgba(20,22,15,0.45)]">
+                即將抵達鸚鵡客棧
+              </p>
+            </div>
           </div>
         )}
 
