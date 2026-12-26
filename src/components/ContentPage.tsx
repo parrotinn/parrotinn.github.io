@@ -88,7 +88,7 @@ const TEAM_MEMBERS = [
   { name: '曼婷', roles: '照顧鸚鵡、整理環境' },
   { name: '犬犬', roles: '專案管理、設備維修' },
   { name: '怡婷', roles: '線上客服、行銷企劃' },
-  { name: '阿哲', roles: '程式設計' },
+  { name: 'AK', roles: '程式設計' },
   { name: '捲毛', roles: '營運管理' },
 ];
 

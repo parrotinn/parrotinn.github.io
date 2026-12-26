@@ -1536,7 +1536,7 @@ export function createBranchStand(woodMat: THREE.Material, matFloorColor = 0x564
 
 /**
  * Builds Q-version staff character strictly adhering to PRD attire:
- * Male: light grey sleeveless shirt, black shorts, white shoes + white socks.
+ * Male（犬犬）: grey sleeveless shirt, silver chain, short spiky hair, black shorts, light grey shoes.
  * Female: white short-sleeve tee, light denim jeans, white shoes.
  */
 export function createChibiStaff(
@@ -1554,8 +1554,8 @@ export function createChibiStaff(
     roughness: 0.6,
   });
   const shirtMat = new THREE.MeshStandardMaterial({
-    // 男生照團隊成員第二位插圖：橄欖綠背心
-    color: variant === 'male' ? 0x7f8e68 : isBob ? 0xf7f1e5 : 0xf7f7f5,
+    // 男生照團隊成員第二位插圖（犬犬）：灰色無袖上衣
+    color: variant === 'male' ? 0x7e7f86 : isBob ? 0xf7f1e5 : 0xf7f7f5,
     roughness: 0.7,
   });
   const bottomMat = new THREE.MeshStandardMaterial({
@@ -1590,6 +1590,12 @@ export function createChibiStaff(
   for (const leg of [leftLeg, rightLeg]) {
     const shoe = part(new THREE.SphereGeometry(0.07, 16, 12), shoeMat, 0, -0.235, 0.025, leg);
     shoe.scale.set(1, 0.65, 1.35);
+  }
+
+  // 男生短褲的褲管：掛在腿上，走路時跟著擺動
+  if (variant === 'male') {
+    const cuffGeo = new THREE.CylinderGeometry(0.07, 0.076, 0.13, 18);
+    for (const leg of [leftLeg, rightLeg]) part(cuffGeo, bottomMat, 0, -0.065, 0, leg);
   }
 
   // 褲子／裙子
@@ -1651,14 +1657,67 @@ export function createChibiStaff(
 
   // 大頭＋頭髮
   part(new THREE.SphereGeometry(0.27, 32, 24), skinMat, 0, 0.97);
-  part(new THREE.SphereGeometry(0.285, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 0.99, -0.02);
+  if (variant !== 'male') {
+    part(new THREE.SphereGeometry(0.285, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 0.99, -0.02);
+  }
 
   if (variant === 'male') {
-    // 圓圓的刺刺短髮
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      part(new THREE.SphereGeometry(0.06, 10, 8), hairMat, Math.sin(a) * 0.15, 1.2, Math.cos(a) * 0.15 - 0.03);
+    // 往上抓的刺短髮：髮片往後傾，露出額頭，兩側推短
+    const TILT = -0.42;
+    const cap = part(new THREE.SphereGeometry(0.284, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat, 0, 0.97, -0.004);
+    cap.rotation.x = TILT;
+    const up = new THREE.Vector3(0, 1, 0);
+    const spikeGeos: THREE.BufferGeometry[] = [];
+    for (const [count, polar, len] of [[1, 0, 0.07], [7, 0.36, 0.075], [13, 0.74, 0.075], [18, 1.12, 0.06]]) {
+      for (let k = 0; k < count; k++) {
+        const a = ((k + (polar > 1 ? 0.5 : 0)) / count) * Math.PI * 2;
+        const dir = new THREE.Vector3(Math.sin(polar) * Math.sin(a), Math.cos(polar), Math.sin(polar) * Math.cos(a));
+        dir.applyAxisAngle(new THREE.Vector3(1, 0, 0), TILT);
+        const root = dir.clone().multiplyScalar(0.268 + len / 2);
+        // 尖端再往上翹一點，像用髮蠟抓過
+        const lean = dir.clone().add(new THREE.Vector3(0, 0.45, 0)).normalize();
+        const cone = new THREE.ConeGeometry(0.052, len, 7);
+        cone.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, lean));
+        cone.translate(root.x, root.y + 0.97, root.z);
+        spikeGeos.push(cone);
+      }
     }
+    part(mergeGeometries(spikeGeos), hairMat);
+
+    // 耳朵、眉毛、微笑
+    const browMat = new THREE.MeshStandardMaterial({ color: 0x1f1c1a, roughness: 0.7 });
+    // 場景是暖色黃昏光，會把顏色照亮照橘，所以比插圖的 #8A4A3A 再深一些
+    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x4a2820, roughness: 0.9 });
+    for (const sx of [-1, 1]) {
+      part(new THREE.SphereGeometry(0.045, 14, 10), skinMat, sx * 0.272, 0.93, 0).scale.set(0.7, 1, 1);
+      const brow = part(new THREE.TorusGeometry(0.055, 0.011, 6, 12, Math.PI * 0.36), browMat, sx * 0.09, 0.982, 0.254);
+      brow.rotation.set(-0.2, sx * 0.3, Math.PI * 0.32);
+    }
+    const smile = part(new THREE.TorusGeometry(0.038, 0.009, 6, 16, Math.PI * 0.64), mouthMat, 0, 0.9, 0.258);
+    smile.rotation.set(0.3, 0, -Math.PI * 0.82);
+
+    // 銀色粗鍊：一節一節的鍊環，貼著脖子繞一圈、前面微微垂下
+    const chainMat = new THREE.MeshStandardMaterial({ color: 0xc3c8ce, roughness: 0.25, metalness: 0.6 });
+    const LINKS = 22;
+    const chainPoint = (a: number) => {
+      const y = 0.712 - 0.064 * ((1 + Math.cos(a)) / 2) ** 1.5;
+      const r = Math.sqrt(0.15 * 0.15 - Math.max(0, y - 0.58) ** 2) + 0.008;
+      return new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
+    };
+    const linkGeos: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < LINKS; k++) {
+      const a = (k / LINKS) * Math.PI * 2;
+      const tangent = chainPoint(a + 0.05).sub(chainPoint(a - 0.05)).normalize();
+      const link = new THREE.TorusGeometry(0.0105, 0.0045, 6, 12);
+      link.scale(1.35, 1, 1);
+      if (k % 2) link.rotateX(Math.PI / 2);
+      link.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), tangent));
+      const p = chainPoint(a);
+      link.translate(p.x, p.y, p.z);
+      linkGeos.push(link);
+    }
+    part(mergeGeometries(linkGeos), chainMat);
+
     // 頭上站著的巴丹鸚鵡
     const cockatoo = createPerchedBird('cockatoo');
     cockatoo.position.set(0.06, 1.22, 0.0);

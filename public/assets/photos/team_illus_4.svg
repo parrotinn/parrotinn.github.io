@@ -10,16 +10,9 @@
   <!-- 身體：深藍 T 恤 -->
   <path d="M134 272 q0 -28 30 -32 h72 q30 4 30 32 v62 h-132 z" fill="#3E5C76"/>
   <path d="M178 240 q22 14 44 0" stroke="#33506A" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <!-- 手臂：雙手端著水果盤 -->
+  <!-- 手臂：雙手拿著鍵盤 -->
   <path d="M138 264 q-18 28 22 48" stroke="#EDC9A8" stroke-width="22" fill="none" stroke-linecap="round"/>
   <path d="M262 264 q18 28 -22 48" stroke="#EDC9A8" stroke-width="22" fill="none" stroke-linecap="round"/>
-  <!-- 水果盤 -->
-  <ellipse cx="200" cy="314" rx="54" ry="12" fill="#FFFFFF" stroke="#D5DCE0" stroke-width="3"/>
-  <circle cx="178" cy="302" r="11" fill="#E8503A"/>
-  <path d="M178 291 q2 -6 7 -7" stroke="#5B8C3A" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <path d="M192 306 q10 -22 32 -14 q-14 4 -18 16 z" fill="#F4CF3A"/>
-  <circle cx="228" cy="304" r="9" fill="#7CB342"/>
-  <circle cx="216" cy="309" r="5" fill="#8E3B7A"/>
   <!-- 長褲＋鞋 -->
   <rect x="148" y="330" width="48" height="36" rx="10" fill="#C9B48F"/>
   <rect x="204" y="330" width="48" height="36" rx="10" fill="#C9B48F"/>
@@ -27,34 +20,54 @@
   <ellipse cx="228" cy="374" rx="28" ry="9" fill="#3A3A3E"/>
   </g>
 
+  <!-- 電腦鍵盤 -->
+  <g transform="rotate(-4 200 338)">
+    <rect x="121" y="316" width="158" height="44" rx="8" fill="#3A3F48" stroke="#2A2E35" stroke-width="2"/>
+    <g fill="#E9ECF0"><rect x="129" y="323" width="10" height="8" rx="2"/><rect x="142" y="323" width="10" height="8" rx="2"/><rect x="155" y="323" width="10" height="8" rx="2"/><rect x="168" y="323" width="10" height="8" rx="2"/><rect x="181" y="323" width="10" height="8" rx="2"/><rect x="194" y="323" width="10" height="8" rx="2"/><rect x="207" y="323" width="10" height="8" rx="2"/><rect x="220" y="323" width="10" height="8" rx="2"/><rect x="233" y="323" width="10" height="8" rx="2"/><rect x="246" y="323" width="10" height="8" rx="2"/><rect x="259" y="323" width="10" height="8" rx="2"/><rect x="129" y="334" width="10" height="8" rx="2"/><rect x="142" y="334" width="10" height="8" rx="2"/><rect x="155" y="334" width="10" height="8" rx="2"/><rect x="168" y="334" width="10" height="8" rx="2"/><rect x="181" y="334" width="10" height="8" rx="2"/><rect x="194" y="334" width="10" height="8" rx="2"/><rect x="207" y="334" width="10" height="8" rx="2"/><rect x="220" y="334" width="10" height="8" rx="2"/><rect x="233" y="334" width="10" height="8" rx="2"/><rect x="246" y="334" width="10" height="8" rx="2"/><rect x="259" y="334" width="10" height="8" rx="2"/><rect x="129" y="345" width="23" height="8" rx="2"/><rect x="155" y="345" width="75" height="8" rx="2"/><rect x="233" y="345" width="36" height="8" rx="2"/></g>
+    <rect x="129" y="323" width="10" height="8" rx="2" fill="#E88A4A"/>
+    <circle cx="127" cy="342" r="13" fill="#EDC9A8"/>
+    <circle cx="273" cy="342" r="13" fill="#EDC9A8"/>
+  </g>
+
   <!-- 頭 -->
   <circle cx="200" cy="158" r="98" fill="#F3D3B6"/>
   <circle cx="104" cy="172" r="16" fill="#EDC9A8"/>
   <circle cx="296" cy="172" r="16" fill="#EDC9A8"/>
-  <!-- 旁分短髮 -->
-  <path d="M104 150 q-6 -98 96 -100 q102 2 96 100 q-14 -40 -40 -52 q-40 30 -112 26 q-24 8 -40 26 z" fill="#2B2420"/>
-  <path d="M150 74 q40 -10 76 10" stroke="#3E342E" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <!-- 眼鏡＋眼睛 -->
-  <ellipse cx="166" cy="180" rx="9" ry="11" fill="#2A211B"/>
-  <ellipse cx="234" cy="180" rx="9" ry="11" fill="#2A211B"/>
-  <circle cx="169" cy="175" r="3.5" fill="#FFFFFF"/>
-  <circle cx="237" cy="175" r="3.5" fill="#FFFFFF"/>
-  <circle cx="166" cy="180" r="24" fill="none" stroke="#3A2E28" stroke-width="5"/>
-  <circle cx="234" cy="180" r="24" fill="none" stroke="#3A2E28" stroke-width="5"/>
-  <path d="M190 178 q10 -6 20 0" stroke="#3A2E28" stroke-width="5" fill="none"/>
-  <!-- 腮紅、笑臉 -->
-  <ellipse cx="138" cy="214" rx="14" ry="8" fill="#F0A493" opacity=".7"/>
-  <ellipse cx="262" cy="214" rx="14" ry="8" fill="#F0A493" opacity=".7"/>
-  <path d="M184 216 q16 16 32 0" stroke="#8A4A3A" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- 下巴淡淡的鬍渣 -->
+  <path d="M153 234h.1 M161 235h.1 M170 234h.1 M177 233h.1 M185 233h.1 M194 235h.1 M202 233h.1 M209 235h.1 M219 234h.1 M226 233h.1 M233 234h.1 M241 233h.1 M167 240h.1 M174 239h.1 M181 240h.1 M190 241h.1 M199 240h.1 M205 241h.1 M214 241h.1 M222 241h.1 M229 239h.1 M237 240h.1 M174 245h.1 M183 246h.1 M189 246h.1 M199 247h.1 M206 247h.1 M213 246h.1 M222 247h.1" stroke="#6B574B" stroke-width="2.4" stroke-linecap="round" opacity=".3"/>
+  <!-- 短瀏海，頭頂蓬鬆 -->
+  <path d="M105 164 C96 128 97 98 112 80 C124 60 144 50 164 47 L172 41 L180 46 L192 40 L202 45 L216 40 L224 47 C258 52 282 72 290 96 C301 116 302 138 295 164 C293 146 289 132 280 119 L268 113 L261 121 L250 113 L241 124 L229 115 L219 128 L207 118 L196 131 L184 121 L173 134 L161 123 L150 136 L138 125 L127 137 L119 130 C111 140 108 150 105 164 z" fill="#1F1C1C" stroke="#1F1C1C" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M150 74 Q136 90 134 108 M182 66 Q170 86 170 108 M214 66 Q210 86 212 104 M246 76 Q250 88 248 102" stroke="#48413E" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- 眉毛 -->
+  <path d="M150 146 q16 -9 32 0 M218 146 q16 -9 32 0" stroke="#2B2523" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+  <!-- 眼睛＋雙槓細框方形眼鏡 -->
+  <ellipse cx="166" cy="180" rx="10" ry="12.5" fill="#2A211B"/>
+  <ellipse cx="234" cy="180" rx="10" ry="12.5" fill="#2A211B"/>
+  <circle cx="170" cy="175" r="4" fill="#FFFFFF"/>
+  <circle cx="238" cy="175" r="4" fill="#FFFFFF"/>
+  <path d="M144 157 H182 Q193 157 192 168 L190 190 Q188 204 175 204 H152 Q140 204 138 192 L134 169 Q133 157 144 157 z M256 157 H218 Q207 157 208 168 L210 190 Q212 204 225 204 H248 Q260 204 262 192 L266 169 Q267 157 256 157 z" fill="none" stroke="#2E2A2B" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M182 157 H218 M192 174 Q200 168 208 174 M132 164 L108 168 M268 164 L292 168" stroke="#2E2A2B" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- 腮紅、微笑 -->
+  <ellipse cx="136" cy="216" rx="14" ry="8" fill="#F0A493" opacity=".7"/>
+  <ellipse cx="264" cy="216" rx="14" ry="8" fill="#F0A493" opacity=".7"/>
+  <path d="M184 216 q16 15 32 0" stroke="#8A4A3A" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- 黑色耳環 -->
+  <circle cx="101" cy="190" r="5.5" fill="none" stroke="#232021" stroke-width="3.5"/>
 
-  <!-- 肩上的小綠和尚鸚鵡 -->
-  <g transform="translate(290 226)">
-    <path d="M6 40 q10 22 4 38 q-10 -12 -12 -32 z" fill="#4F9A4A"/>
-    <ellipse cx="0" cy="22" rx="20" ry="24" fill="#6CBF5A"/>
-    <ellipse cx="0" cy="26" rx="11" ry="14" fill="#C9D6CC"/>
-    <circle cx="0" cy="-4" r="17" fill="#C9D6CC"/>
-    <path d="M-12 -12 q12 -14 26 -2 q-6 -10 -26 2 z" fill="#6CBF5A"/>
-    <circle cx="6" cy="-6" r="3.5" fill="#2A211B"/>
-    <path d="M14 -2 q10 2 8 10 q-6 0 -10 -4 z" fill="#E7A24B"/>
+  <!-- 肩膀上的藍黃金剛鸚鵡 -->
+  <g transform="translate(300 214)">
+    <path d="M-10 40 q-6 42 4 82 q14 -36 14 -80 z" fill="#1F6FB8"/>
+    <path d="M0 44 q4 30 -4 66 q14 -30 12 -66 z" fill="#F2B632"/>
+    <ellipse cx="0" cy="26" rx="23" ry="31" fill="#F6BE3B"/>
+    <path d="M-6 0 q-26 10 -20 40 q4 20 14 26 q14 -30 6 -66 z" fill="#2B86D1"/>
+    <path d="M-18 26 q8 6 14 2 M-17 40 q8 6 12 2" stroke="#1F6FB8" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="0" cy="-10" r="22" fill="#2B86D1"/>
+    <path d="M-8 -30 q16 -6 26 8 q-14 -2 -26 -8 z" fill="#6DB56A"/>
+    <path d="M2 -20 q12 -4 19 6 q2 14 -8 20 q-14 0 -15 -12 q0 -10 4 -14 z" fill="#FFFFFF"/>
+    <path d="M2 7 q10 7 18 -2 l-2 8 q-10 6 -16 -6 z" fill="#2B2A2C"/>
+    <path d="M17 -14 q17 0 15 21 q-4 5 -7 -1 q-8 1 -10 -5 q-2 -9 2 -15 z" fill="#2B2A2C"/>
+    <circle cx="8" cy="-11" r="4" fill="#2A211B"/>
+    <circle cx="9.5" cy="-12.5" r="1.4" fill="#FFFFFF"/>
+    <path d="M5 -3 h8 M6 1 h6" stroke="#2B2A2C" stroke-width="1.2" stroke-linecap="round"/>
   </g>
 </svg>
