@@ -153,7 +153,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
                 : 'bg-[color:var(--color-accent)] text-white'
           }`}
         >
-          {ended ? (promo.start || promo.end ? '已結束' : '已結束・不定期') : upcoming ? '尚未開始' : '進行中'}
+          {ended ? (promo.start || promo.end ? '已結束' : '已結束・不定期') : upcoming ? '尚未開始' : (promo.activeLabel ?? '進行中')}
         </span>
         <span className="inline-flex items-center gap-1 text-xs text-[#6A5F50]">
           <CalendarDays className="h-3.5 w-3.5" />
@@ -170,7 +170,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
         </ul>
       )}
       {promo.screenshot && (
-        <p className="mt-3 rounded-xl border border-[#9E3D21]/35 bg-[#FBF2EC] px-3.5 py-2.5 text-sm font-semibold text-[#9E3D21]">
+        <p className="mt-3 rounded-xl border-2 border-dashed border-[color:var(--color-accent)]/60 bg-[#FBEFDF] px-3 py-3 text-center text-sm font-bold text-[color:var(--color-accent-deep)]">
           📸 截圖這張卡片，預約時傳給我們
         </p>
       )}

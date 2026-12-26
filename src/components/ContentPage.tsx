@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -34,7 +34,8 @@ import { EquipmentCards } from './EquipmentCards';
 import { PriceCards } from './PriceCards';
 import { Promotions } from './Promotions';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
-import { PROMOTIONS } from '../data/promotions';
+import { PROMOTIONS, promoStatus, WEB_PROMO_ID } from '../data/promotions';
+import { WebPromoDialog } from './WebPromoDialog';
 import { RefundTimeline } from './RefundTimeline';
 
 // 3D導覽（含 three.js）點進去才載入
@@ -239,6 +240,16 @@ export function ContentPage({
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
   const [showRegistration, setShowRegistration] = useState(false);
   const [expandedTransit, setExpandedTransit] = useState<string | null>(null);
+
+  // 🎁 打開「住宿服務」頁時跳出官網新客見面禮；活動期間外不跳，打包預先產生頁面時也不跳（不然會被存進網頁檔）
+  const webPromo = PROMOTIONS.find((p) => p.id === WEB_PROMO_ID);
+  const [promoOpen, setPromoOpen] = useState(false);
+  useEffect(() => {
+    const isPrerender = Boolean((window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__);
+    setPromoOpen(
+      subItemId === 'boarding-service' && !isPrerender && webPromo !== undefined && promoStatus(webPromo) === 'active',
+    );
+  }, [subItemId, webPromo]);
 
   const toggleFaqItem = (id: string) => {
     setOpenFaqIds((prev) =>
@@ -526,6 +537,17 @@ export function ContentPage({
     <section
       className="mx-auto w-full max-w-5xl px-4 pb-20 pt-6 sm:px-6 md:px-8"
     >
+      {promoOpen && webPromo && (
+        <WebPromoDialog
+          promo={webPromo}
+          onClose={() => setPromoOpen(false)}
+          onGoPromo={() => {
+            onSelectPage('tools', 'promotions');
+            // 等活動頁畫好，再捲到那張活動卡片，客人直接截圖
+            window.setTimeout(() => document.getElementById(webPromo.id)?.scrollIntoView({ block: 'start' }), 150);
+          }}
+        />
+      )}
       {/* Breadcrumb */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#736657]">

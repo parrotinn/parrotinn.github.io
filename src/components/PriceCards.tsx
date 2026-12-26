@@ -225,10 +225,10 @@ function ScrollRow({
  */
 export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: string }) {
   const [open, setOpen] = useState(false);
-  // 預設：中小型鳥、28 天以上、官網活動
+  // 預設：中小型鳥、6 天以下、官網活動＋Google 好評＋FB 分享＋FB 打卡（剛好折到 75 折）
   const [tierId, setTierId] = useState(tiers.find((t) => t.id === 'tier-350')?.id ?? tiers[0]?.id);
-  const [stayId, setStayId] = useState('28+');
-  const [promos, setPromos] = useState<string[]>(['web']);
+  const [stayId, setStayId] = useState('1-6');
+  const [promos, setPromos] = useState<string[]>(['web', 'google-review', 'fb-share', 'fb-checkin']);
   const tier = tiers.find((t) => t.id === tierId) ?? tiers[0];
   const stay = STAY_OPTIONS.find((s) => s.id === stayId) ?? STAY_OPTIONS[0];
   if (!tier) return null;

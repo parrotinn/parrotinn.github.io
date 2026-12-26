@@ -17,6 +17,8 @@ export interface Promotion {
   end?: string;
   /** 沒有填 start/end 的活動（例如不定期活動）才用這個手動狀態 */
   status: 'upcoming' | 'active' | 'ended';
+  /** 進行中時的標籤文字（預設「進行中」） */
+  activeLabel?: string;
   body: string;
   /** 活動辦法（條列） */
   terms?: string[];
@@ -37,7 +39,8 @@ export const WEB_PROMO_UNTIL = '2027-03-31';
 export const PROMOTIONS: Promotion[] = [
   {
     id: WEB_PROMO_ID,
-    title: '🎁 官網預約優惠',
+    title: '🎁 官網新客見面禮',
+    activeLabel: '限時優惠',
     period: '2026/12/01 – 2027/03/31',
     start: '2026-12-01',
     end: WEB_PROMO_UNTIL,
@@ -46,9 +49,9 @@ export const PROMOTIONS: Promotion[] = [
     terms: [
       '每位顧客限用一次。',
       '適用 2026/12/01 – 2027/03/31 入住，且住宿一個月（31 晚）以內的訂單。',
+      '春節期間（2027/2/5 – 2/9）及特殊活動期間不適用。',
       '只折住宿費，客製化服務、接送等其他費用不打折。',
       '可以和條件優惠、任務優惠並用，所有優惠合計最低 75 折。',
-      '春節期間（2027/2/5 – 2/9）及特殊活動期間不適用。',
     ],
     screenshot: true,
     messengerCta: '私訊預約',
