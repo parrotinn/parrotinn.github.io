@@ -58,7 +58,7 @@ export function EquipmentCards({
     }),
   );
   return (
-    <div className="mb-6 rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6">
+    <div className="mb-6 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
       <SwipeCards items={items} groups={groups} />
     </div>
   );

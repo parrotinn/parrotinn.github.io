@@ -149,7 +149,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
     <article
       id={promo.id}
       // 卡片底色：跟「每日住宿日程表」區塊同一組
-      className="min-w-0 scroll-mt-24 rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6"
+      className="min-w-0 scroll-mt-24 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
@@ -196,7 +196,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             const img = e.currentTarget.querySelector('img');
             if (img) openLightbox(img);
           }}
-          className="mx-auto mt-4 block w-full max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-ink/10 bg-white"
+          className="mx-auto mt-4 block w-full max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-line bg-white"
           aria-label={`放大照片：${promo.images[0].label}`}
         >
           <img
@@ -218,7 +218,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={promo.link.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
           >
             <ExternalLink className="h-4 w-4" />
             {promo.link.label}
@@ -229,7 +229,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-[#FAF5EE] px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
           >
             <MessageCircle className="h-4 w-4" />
             {promo.messengerCta}

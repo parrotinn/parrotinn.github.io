@@ -212,7 +212,7 @@ function MediaCard({
   if (!asset.url) return null;
   return (
     <figure
-      className={`fx-zoom relative overflow-hidden rounded-2xl border border-ink/10 bg-white ${className}`}
+      className={`fx-zoom relative overflow-hidden rounded-2xl border border-line bg-white ${className}`}
     >
       {/* 照片已事先依版面比例裁切，這裡等比例縮放填滿卡片；
           有文字的圖不限高度，讓字盡量放大好閱讀 */}
@@ -297,7 +297,7 @@ export function ContentPage({
 
   const renderParagraphList = (paragraphs: string[], fill = false) => (
     <div
-      className={`space-y-2.5 rounded-2xl border border-ink/10 bg-white p-4 sm:p-5 ${
+      className={`space-y-2.5 rounded-2xl border border-line bg-white p-4 sm:p-5 ${
         fill ? 'flex h-full flex-col justify-center' : ''
       }`}
     >
@@ -334,7 +334,7 @@ export function ContentPage({
 
   const renderBusinessContact = () => (
         <div className="mb-6 grid items-stretch gap-4 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 sm:p-5">
-          <div className="space-y-3 rounded-xl border border-ink/10 p-4 text-sm leading-6 text-ink-body sm:p-5">
+          <div className="space-y-3 rounded-xl border border-line p-4 text-sm leading-6 text-ink-body sm:p-5">
             <p className="flex items-start gap-2">
               <MapPin className="mt-1 h-4 w-4 shrink-0 text-accent" />
               <span>
@@ -464,7 +464,7 @@ export function ContentPage({
     // 外框與卡片樣式比照「住宿價格」：外層米咖啡底、內層白色卡片
     <details
       open
-      className="group mb-6 rounded-2xl border border-ink/10 bg-white/75 p-5 sm:p-6"
+      className="group mb-6 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <h2 className="text-xl font-bold text-ink">交通方式</h2>
@@ -657,7 +657,7 @@ export function ContentPage({
           className={`mb-6 rounded-2xl border p-5 ${
             block.callout.tone === 'warm'
               ? 'border-accent/30 bg-notice'
-              : 'border-line bg-[#F5F1E8]'
+              : 'border-line bg-surface-soft'
           }`}
         >
           <h3 className="text-base font-bold text-brown">{block.callout.title}</h3>
@@ -677,7 +677,7 @@ export function ContentPage({
           {block.highlights.map((h, idx) => (
             <div
               key={idx}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl border border-ink/10 bg-[#FCF9F3] px-5 py-4"
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface-soft px-5 py-4"
             >
               <p className="text-base font-medium text-ink-muted">{h.label}</p>
               <p className="text-base font-bold text-ink">{h.value}</p>
@@ -733,7 +733,7 @@ export function ContentPage({
                   }
                 >
                   {useWideImage ? (
-                    <figure className="fx-zoom relative overflow-hidden rounded-2xl border border-ink/10 bg-white md:h-full">
+                    <figure className="fx-zoom relative overflow-hidden rounded-2xl border border-line bg-white md:h-full">
                       <img
                         src={blockMedia[0].url}
                         alt={blockMedia[0].alt}
@@ -851,7 +851,7 @@ export function ContentPage({
             return (
               <div
                 key={i}
-                className="rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6"
+                className="rounded-2xl border border-line bg-surface-soft p-5 sm:p-6"
               >
                 {heading && <h3 className="mb-4 text-base font-bold text-ink">{heading}</h3>}
                 <p className="whitespace-pre-line text-sm leading-7 text-ink-body sm:text-base">
@@ -889,7 +889,7 @@ export function ContentPage({
           className={`mb-6 rounded-2xl border p-5 ${
             block.callout.tone === 'warm'
               ? 'border-accent/30 bg-notice'
-              : 'border-line bg-[#F5F1E8]'
+              : 'border-line bg-surface-soft'
           }`}
         >
           <h3 className="text-sm font-bold text-ink">{block.callout.title}</h3>
@@ -905,13 +905,13 @@ export function ContentPage({
       {block.specialWidget === 'boarding-service-unified' && (
         <div className="space-y-8">
           {/* Merged Daily Schedule */}
-          <section className="space-y-4 rounded-2xl border border-ink/10 bg-surface-soft/70 p-5 sm:p-6">
+          <section className="space-y-4 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
             <h2 className="text-xl font-bold text-ink">每日住宿日程表</h2>
             <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
           </section>
 
           {/* Merged Boarding Pricing */}
-          <section className="space-y-5 rounded-2xl border border-ink/10 bg-white/75 p-5 sm:p-6">
+          <section className="space-y-5 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
             <div className="space-y-2">
               <h2 className="text-xl font-bold text-ink">住宿價格</h2>
               <p className="text-sm leading-7 text-ink-body">
@@ -989,7 +989,7 @@ export function ContentPage({
             ))}
           </div>
 
-          <div className="rounded-2xl border border-brown/18 bg-[#FCF9F3] p-5">
+          <div className="rounded-2xl border border-line bg-surface-soft p-5">
             <h3 className="text-base font-bold text-brown">住宿加價購</h3>
             <ul className="mt-3 divide-y divide-ink/10 text-sm text-ink-body">
               <li className="flex items-center justify-between py-2.5">
@@ -1069,7 +1069,7 @@ export function ContentPage({
           ].map((section) => (
             <section
               key={section.title}
-              className="space-y-3 rounded-2xl border border-ink/10 bg-white p-4 sm:p-5"
+              className="space-y-3 rounded-2xl border border-line bg-white p-4 sm:p-5"
             >
               <h2 className="text-xl font-bold text-ink">{section.title}</h2>
               <div className="space-y-2.5">
@@ -1091,7 +1091,7 @@ export function ContentPage({
         <div className="space-y-5">
           {!faqCategoryId ? (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-brown/15 bg-[#FCF9F3] p-4">
+              <div className="rounded-2xl border border-line bg-surface-soft p-4">
                 <p className="text-sm font-bold text-brown">
                   鸚鵡客棧 Parrot Inn 常見問題｜請選擇問題分類瀏覽
                 </p>
@@ -1111,7 +1111,7 @@ export function ContentPage({
                         setOpenFaqIds([]);
                         onSelectPage('tools', 'boarding-faq', cat.id);
                       }}
-                      className="fx-link flex flex-col justify-between rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-brown hover:bg-[#FCF9F3]"
+                      className="fx-link flex flex-col justify-between rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-brown hover:bg-surface-soft"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
@@ -1225,7 +1225,7 @@ export function ContentPage({
                           type="button"
                           onClick={() => toggleFaqItem(faq.id)}
                           aria-expanded={isOpen}
-                          className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors hover:bg-[#FCF9F3]"
+                          className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors hover:bg-surface-soft"
                         >
                           <div>
                             <h3 className="text-sm font-bold text-ink">
@@ -1236,7 +1236,7 @@ export function ContentPage({
                         </button>
                         <div className="fx-acc" data-open={isOpen} inert={!isOpen}>
                           <div>
-                          <div className="border-t border-ink/10 bg-[#FCF9F3]/60 px-5 pb-5 pt-4 space-y-4">
+                          <div className="border-t border-ink/10 bg-surface-soft/60 px-5 pb-5 pt-4 space-y-4">
                             <p className="whitespace-pre-line text-sm leading-7 text-ink-body">
                               {renderFaqAnswer(faq.answer)}
                             </p>
@@ -1297,7 +1297,7 @@ export function ContentPage({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-brown/18 bg-[#FCF9F3] p-5">
+          <div className="rounded-2xl border border-line bg-surface-soft p-5">
             <h3 className="text-base font-bold text-ink">合作醫院服務：鸚鵡指甲修剪</h3>
             <p className="mt-2 text-sm leading-7 text-ink-body">
               與逗號寵物醫院合作，提供鸚鵡指甲修剪服務，費用約為 350 元（每次掛號費 0 至 100 元＋診療費 100 元＋每隻診察費 100 至 150 元＋代為服務費 100 元）。
@@ -1412,15 +1412,15 @@ export function ContentPage({
             <section className="space-y-3">
               <h3 className="text-base font-bold text-brown">費用計算</h3>
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-line bg-[#FCF9F3] p-4">
+                <div className="rounded-xl border border-line bg-surface-soft p-4">
                   <p className="text-xs font-semibold text-ink-muted">2小時內</p>
                   <p className="mt-1 text-sm font-bold text-ink">收取半日住宿費用。</p>
                 </div>
-                <div className="rounded-xl border border-line bg-[#FCF9F3] p-4">
+                <div className="rounded-xl border border-line bg-surface-soft p-4">
                   <p className="text-xs font-semibold text-ink-muted">2–4小時內</p>
                   <p className="mt-1 text-sm font-bold text-ink">收取一日住宿費用。</p>
                 </div>
-                <div className="rounded-xl border border-line bg-[#F5F1E8] p-4">
+                <div className="rounded-xl border border-line bg-surface-soft p-4">
                   <p className="text-xs font-semibold text-ink-muted">超過4小時</p>
                   <p className="mt-1 text-sm font-bold text-ink-body">恕不提供接待服務。</p>
                 </div>
@@ -1528,7 +1528,7 @@ export function ContentPage({
       {block.specialWidget === 'shops' && (
         <div className="space-y-5">
           {activeShopCategory === '鳥籠小舖' && (
-            <div className="space-y-2.5 rounded-2xl border border-ink/10 bg-surface-soft/70 p-4">
+            <div className="space-y-2.5 rounded-2xl border border-line bg-surface-soft p-4">
               <p className="text-xs font-bold text-brown">
                 請問要到哪個專區呢？（大籠 / 中籠 / 小籠專區、外出籠 / 站架）
               </p>
@@ -1555,7 +1555,7 @@ export function ContentPage({
           cageZoneFilter !== '全部' &&
           !dataStore.products.some((p) => p.category === '鳥籠小舖' && p.cageZone === cageZoneFilter) ? (
             // 該專區目前沒有刊登品項
-            <div className="rounded-2xl border border-dashed border-line-strong bg-[#F8F3E8] p-8 text-center">
+            <div className="rounded-2xl border border-dashed border-line-strong bg-surface-soft p-8 text-center">
               <p className="text-sm font-semibold text-ink-body">{cageZoneFilter}</p>
               <p className="mt-1 text-xs text-ink-muted">
                 目前無線上刊登品項，歡迎來店現場挑選或私訊粉絲專頁洽詢。
@@ -1587,7 +1587,7 @@ export function ContentPage({
                       ) : (
                         product.category === '鳥籠小舖' && (
                           // 沒有照片的鳥籠保留同樣大小的格子
-                          <div className="flex aspect-[4/3] items-center justify-center border-b border-ink/10 bg-[#F8F3E8] px-6 text-center text-sm font-semibold leading-6 text-ink-muted">
+                          <div className="flex aspect-[4/3] items-center justify-center border-b border-ink/10 bg-surface-soft px-6 text-center text-sm font-semibold leading-6 text-ink-muted">
                             目前無圖片導覽，請至店面選購
                           </div>
                         )
@@ -1695,7 +1695,7 @@ export function ContentPage({
             {dataStore.googleReviews.reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="flex flex-col rounded-2xl border border-ink/10 bg-white p-5"
+                className="flex flex-col rounded-2xl border border-line bg-white p-5"
               >
                 {/* 第一行：人名 → 星等 → 最右邊重點小卡 */}
                 <div className="flex items-center gap-2">

@@ -9,7 +9,7 @@ const STEPS = [
 
 export function RefundTimeline() {
   return (
-    <section className="mb-6 rounded-2xl border border-ink/10 bg-white p-4 sm:p-6">
+    <section className="mb-6 rounded-2xl border border-line bg-white p-4 sm:p-6">
       <h2 className="text-base font-bold text-ink sm:text-lg">過年退訂手續費</h2>
       <p className="mt-1 text-sm text-ink-muted">
         範例：住宿日期為 <span className="font-semibold text-ink">2027 年 2 月 4 日早上 10:00</span> 的訂單

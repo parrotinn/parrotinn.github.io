@@ -210,7 +210,7 @@ function ScrollRow({
         </div>
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#FBF8F3] to-transparent transition-opacity duration-200 sm:hidden ${
+          className={`pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-surface to-transparent transition-opacity duration-200 sm:hidden ${
             atEnd ? 'opacity-0' : 'opacity-100'
           }`}
         />
@@ -268,7 +268,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
   };
 
   return (
-    <div className="rounded-2xl border border-brown/18 bg-[#FCF9F3]">
+    <div className="rounded-2xl border border-line bg-surface">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
