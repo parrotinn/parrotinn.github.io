@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 export interface LightboxState {
   items: { src: string; alt: string }[];
   index: number;
 }
+
+/** 頁面裡的照片用這個把自己交給 ContentPage 上的 Lightbox */
+export const LightboxContext = createContext<(img: HTMLImageElement) => void>(() => {});
 
 /** 點照片放大：原生 <dialog>，自帶焦點鎖定；左右鍵、按鈕、手指滑動都能切換 */
 export function Lightbox({ state, onClose }: { state: LightboxState; onClose: () => void }) {
@@ -41,7 +44,8 @@ export function Lightbox({ state, onClose }: { state: LightboxState; onClose: ()
         if (n > 1 && e.key === 'ArrowLeft') go(-1);
         if (n > 1 && e.key === 'ArrowRight') go(1);
       }}
-      onTouchStart={(e) => (startX.current = e.touches.length === 1 ? e.touches[0].clientX : null)}
+      // 兩指放大後，單指拖曳是在移動畫面，不切換照片
+      onTouchStart={(e) => (startX.current = e.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1.01 ? e.touches[0].clientX : null)}
       onTouchEnd={(e) => {
         if (startX.current === null || n < 2) return;
         const dx = e.changedTouches[0].clientX - startX.current;

@@ -1,13 +1,15 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
 import type { Promotion, PromotionImage } from '../data/promotions';
 import { promoStatus } from '../data/promotions';
+import { LightboxContext } from './Lightbox';
 
 /**
  * 圖片輪播：沿用每日行程表的設計——上方快速切換按鈕、可左右滑動、目前那張置中放大、外側左右箭頭。
- * 點置中的圖片會開新分頁看原圖（海報字小，方便放大閱讀）。
+ * 點置中的圖片會在原頁放大。
  */
 function ImageCarousel({ images }: { images: PromotionImage[] }) {
+  const openLightbox = useContext(LightboxContext);
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -87,8 +89,12 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
                   cardRefs.current[idx] = el;
                 }}
                 type="button"
-                onClick={() => (isActive ? window.open(im.url, '_blank', 'noopener') : scrollToIndex(idx))}
-                aria-label={isActive ? `開新分頁看大圖：${im.label}` : `切換到：${im.label}`}
+                onClick={(e) => {
+                  const img = e.currentTarget.querySelector('img');
+                  if (isActive && img) openLightbox(img);
+                  else scrollToIndex(idx);
+                }}
+                aria-label={isActive ? `放大照片：${im.label}` : `切換到：${im.label}`}
                 className={`snap-center shrink-0 overflow-hidden rounded-2xl border bg-white transition-all duration-300 ease-out ${
                   isActive
                     ? 'w-64 scale-105 cursor-zoom-in border-brown shadow-lg sm:w-72'
@@ -102,6 +108,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
                   decoding="async"
                   width={im.width ?? 1222}
                   height={im.height ?? 1632}
+                  data-lb=""
                   className="block h-auto w-full"
                 />
               </button>
@@ -134,6 +141,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
 }
 
 function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl: string }) {
+  const openLightbox = useContext(LightboxContext);
   const status = promoStatus(promo);
   const ended = status === 'ended';
   const upcoming = status === 'upcoming';
@@ -181,13 +189,15 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
         </div>
       )}
       {promo.images && promo.images.length === 1 && (
-        // 只有一張圖：直接放大顯示，點圖開新分頁看原圖
-        <a
-          href={promo.images[0].url}
-          target="_blank"
-          rel="noreferrer"
-          className="mx-auto mt-4 block max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-ink/10 bg-white"
-          aria-label={`開新分頁看大圖：${promo.images[0].label}`}
+        // 只有一張圖：直接放大顯示，點圖在原頁放大
+        <button
+          type="button"
+          onClick={(e) => {
+            const img = e.currentTarget.querySelector('img');
+            if (img) openLightbox(img);
+          }}
+          className="mx-auto mt-4 block w-full max-w-2xl cursor-zoom-in overflow-hidden rounded-xl border border-ink/10 bg-white"
+          aria-label={`放大照片：${promo.images[0].label}`}
         >
           <img
             src={promo.images[0].url}
@@ -196,9 +206,10 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             decoding="async"
             width={promo.images[0].width}
             height={promo.images[0].height}
+            data-lb=""
             className="block h-auto w-full"
           />
-        </a>
+        </button>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">

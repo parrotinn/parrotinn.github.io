@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -31,14 +31,12 @@ import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS, promoStatus, WEB_PROMO_ID } from '../data/promotions';
 import { WebPromoDialog } from './WebPromoDialog';
 import { RefundTimeline } from './RefundTimeline';
-import { Lightbox, type LightboxState } from './Lightbox';
+import { Lightbox, LightboxContext, type LightboxState } from './Lightbox';
 import { FlowTimeline } from './FlowTimeline';
 import { ReceptionCompare } from './ReceptionCompare';
 import { useReveal } from '../utils/useReveal';
 import { isPrerender } from '../utils/motion';
 
-/** 點照片放大：MediaCard 用這個把照片交給頁面上的 Lightbox */
-const LightboxContext = createContext<(img: HTMLImageElement) => void>(() => {});
 
 // 3D導覽（含 three.js）點進去才載入
 const Tour3D = lazy(() => import('./Tour3D').then((m) => ({ default: m.Tour3D })));
@@ -735,13 +733,23 @@ export function ContentPage({
                   }
                 >
                   {useWideImage ? (
-                    <figure className="relative overflow-hidden rounded-2xl border border-ink/10 bg-white md:h-full">
+                    <figure className="fx-zoom relative overflow-hidden rounded-2xl border border-ink/10 bg-white md:h-full">
                       <img
                         src={blockMedia[0].url}
                         alt={blockMedia[0].alt}
                         loading="lazy"
                         referrerPolicy="no-referrer"
+                        data-lb=""
                         className="block h-auto w-full md:absolute md:inset-0 md:h-full md:object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`放大照片：${blockMedia[0].alt}`}
+                        onClick={(e) => {
+                          const img = e.currentTarget.parentElement?.querySelector('img');
+                          if (img) openLightbox(img);
+                        }}
+                        className="absolute inset-0 cursor-zoom-in rounded-2xl focus-visible:-outline-offset-4"
                       />
                     </figure>
                   ) : (
