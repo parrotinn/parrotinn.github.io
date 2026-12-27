@@ -98,7 +98,7 @@ export function NavMenu({
     ? createPortal(
         <div
           data-closing={!open}
-          className="fx-drawer pointer-events-auto fixed inset-0 z-[100] flex justify-end overflow-hidden bg-[#1D1610]/55"
+          className="fx-drawer pointer-events-auto fixed inset-0 z-[100] flex justify-end overflow-hidden bg-ink/55"
           onClick={() => setOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
@@ -114,7 +114,7 @@ export function NavMenu({
             onWheel={(e) => e.stopPropagation()}
           >
             {/* Drawer Header — Dark Coffee Theme */}
-            <div className="flex items-center justify-between border-b border-[#4E3829]/15 bg-brown px-5 py-4 text-white">
+            <div className="flex items-center justify-between border-b border-line bg-brown px-5 py-4 text-white">
               <div>
                 <p className="text-sm font-semibold tracking-wide">導覽選單</p>
                 <p className="text-xs text-white/75">選擇分類瀏覽詳細介紹</p>
@@ -124,21 +124,21 @@ export function NavMenu({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="關閉選單"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 text-white transition-colors hover:bg-[#5A4131]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 text-white transition-colors hover:bg-brown-warm"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Return to 3D Home */}
-            <div className="border-b border-[#4E3829]/12 px-4 py-3">
+            <div className="border-b border-line px-4 py-3">
               <button
                 type="button"
                 onClick={handleHomeClick}
                 className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                   !activeCategoryId
-                    ? 'bg-[#4E3829] text-white'
-                    : 'bg-accent-soft text-brown hover:bg-[#E1D4C3]'
+                    ? 'bg-brown-warm text-white'
+                    : 'bg-accent-soft text-brown hover:bg-accent/15'
                 }`}
               >
                 <Home className="h-4 w-4" />
@@ -157,7 +157,7 @@ export function NavMenu({
                   return (
                     <li
                       key={category.id}
-                      className="overflow-hidden rounded-xl border border-[#4E3829]/15 bg-white"
+                      className="overflow-hidden rounded-xl border border-line bg-white"
                     >
                       <button
                         type="button"
@@ -178,15 +178,15 @@ export function NavMenu({
                             <span aria-hidden="true" className="promo-badge-icon">🎁</span>
                           )}
                           <ChevronRight
-                            className={`h-4 w-4 text-[#7D6654] transition-transform duration-150 ${
-                              isExpanded ? 'rotate-90 text-[#4E3829]' : ''
+                            className={`h-4 w-4 transition-transform duration-150 ${
+                              isExpanded ? 'rotate-90 text-brown' : 'text-ink-muted'
                             }`}
                           />
                         </span>
                       </button>
 
                       {isExpanded && (
-                        <ul className="space-y-0.5 border-t border-[#4E3829]/10 bg-canvas px-2.5 py-2">
+                        <ul className="space-y-0.5 border-t border-line bg-canvas px-2.5 py-2">
                           {category.subItems.map((sub) => {
                             const isActiveSub =
                               isCurrentCat && activeSubItemId === sub.id;
@@ -204,19 +204,19 @@ export function NavMenu({
                                     aria-expanded={isSubExpanded}
                                     className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                                       isActiveSub
-                                        ? 'bg-[#4E3829]/15 font-semibold text-brown'
-                                        : 'font-medium text-[#4A382B] hover:bg-white hover:text-[#2D1F16]'
+                                        ? 'bg-brown-warm/15 font-semibold text-brown'
+                                        : 'font-medium text-ink-body hover:bg-white hover:text-ink'
                                     }`}
                                   >
                                     <span>{sub.label}</span>
                                     <ChevronRight
-                                      className={`h-3.5 w-3.5 text-[#7D6654] transition-transform duration-150 ${
-                                        isSubExpanded ? 'rotate-90 text-[#4E3829]' : ''
+                                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                                        isSubExpanded ? 'rotate-90 text-brown' : 'text-ink-muted'
                                       }`}
                                     />
                                   </button>
                                   {isSubExpanded && (
-                                    <ul className="ml-3 space-y-0.5 border-l-2 border-[#4E3829]/20 pl-2">
+                                    <ul className="ml-3 space-y-0.5 border-l-2 border-line-strong pl-2">
                                       <li>
                                         <button
                                           type="button"
@@ -225,8 +225,8 @@ export function NavMenu({
                                           }
                                           className={`flex w-full items-center justify-between min-h-9 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
                                             isActiveSub && !activeFaqCategoryId
-                                              ? 'bg-[#4E3829] font-semibold text-white'
-                                              : 'font-medium text-[#5A4636] hover:bg-white'
+                                              ? 'bg-brown-warm font-semibold text-white'
+                                              : 'font-medium text-ink-body hover:bg-white'
                                           }`}
                                         >
                                           全部問題分類總覽
@@ -244,8 +244,8 @@ export function NavMenu({
                                               }
                                               className={`flex w-full items-center justify-between min-h-9 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
                                                 isActiveChild
-                                                  ? 'bg-[#4E3829] font-semibold text-white'
-                                                  : 'font-medium text-[#5A4636] hover:bg-white'
+                                                  ? 'bg-brown-warm font-semibold text-white'
+                                                  : 'font-medium text-ink-body hover:bg-white'
                                               }`}
                                             >
                                               {child.label}
@@ -269,10 +269,10 @@ export function NavMenu({
                                   }
                                   className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                                     sub.disabled
-                                      ? 'cursor-not-allowed text-[#9B8D80]'
+                                      ? 'cursor-not-allowed text-ink-muted'
                                       : isActiveSub
-                                        ? 'bg-[#4E3829] font-semibold text-white'
-                                        : 'font-medium text-[#4A382B] hover:bg-white hover:text-[#2D1F16]'
+                                        ? 'bg-brown-warm font-semibold text-white'
+                                        : 'font-medium text-ink-body hover:bg-white hover:text-ink'
                                   }`}
                                 >
                                   <span>{sub.label}</span>
@@ -280,7 +280,7 @@ export function NavMenu({
                                     <span aria-hidden="true" className="promo-badge-icon">🎁</span>
                                   )}
                                   {sub.disabled && (
-                                    <span className="text-xs text-[#9B8D80]">
+                                    <span className="text-xs text-ink-muted">
                                       {sub.disabledNote ?? '規劃中'}
                                     </span>
                                   )}
@@ -310,7 +310,7 @@ export function NavMenu({
         aria-label="開啟導覽選單"
         aria-expanded={open}
         data-testid="hamburger-menu-btn"
-        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#4E3829]/25 bg-surface-soft/95 text-brown shadow-md transition-colors hover:border-[#4E3829] hover:bg-[#4E3829] hover:text-white"
+        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line-strong bg-surface-soft/95 text-brown shadow-md transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
       >
         <Menu className="h-5 w-5" />
       </button>

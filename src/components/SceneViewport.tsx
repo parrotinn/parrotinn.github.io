@@ -1123,7 +1123,7 @@ export function SceneViewport({
           <img
             src={import.meta.env.BASE_URL + "assets/photos/brand_room_day.jpg"}
             alt="鸚鵡客棧住宿空間白天實景"
-            className="mx-auto mb-4 max-h-64 rounded-lg border border-ink/15 object-cover"
+            className="mx-auto mb-4 max-h-64 rounded-lg border border-line-strong object-cover"
             referrerPolicy="no-referrer"
           />
           <p className="text-sm text-ink-body">

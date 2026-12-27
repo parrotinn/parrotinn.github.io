@@ -117,7 +117,7 @@ export function WebPromoDialog({
               <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${showTerms ? 'rotate-180' : ''}`} />
             </button>
             {showTerms && (
-              <ul className="mt-2 list-disc space-y-1 border-t border-ink/10 pt-3 pl-5 text-xs leading-6 text-ink-body">
+              <ul className="mt-2 list-disc space-y-1 border-t border-line pt-3 pl-5 text-xs leading-6 text-ink-body">
                 {promo.terms.map((t) => (
                   <li key={t}>{t}</li>
                 ))}

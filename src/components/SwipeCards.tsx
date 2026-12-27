@@ -233,7 +233,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
             onClick={() => scrollToItem(activeIndex + dir)}
             aria-label={label}
             tabIndex={hidden ? -1 : 0}
-            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-brown/20 bg-white/25 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
+            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white/25 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
               hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >

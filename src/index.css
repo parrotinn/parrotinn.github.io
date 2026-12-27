@@ -29,6 +29,7 @@
   --color-accent-deep: #8a4213; /* 按鈕 Hover；不要在品牌淡色底放主色小字，對比只有 4.4:1 */
   --color-accent-soft: #f3e9da; /* 圖示底、未選取的小按鈕 */
   --color-brown: #3d2b1f; /* 次要導覽按鈕、小標題 */
+  --color-brown-warm: #4e3829; /* 暖棕：選單目前項目、深棕按鈕滑過 */
   --color-olive: #56684f; /* 植物綠：點綴用 */
 
   /* 線條 */

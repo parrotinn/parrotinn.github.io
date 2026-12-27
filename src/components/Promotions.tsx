@@ -127,7 +127,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
             onClick={() => scrollToIndex(activeIndex + dir)}
             aria-label={label}
             tabIndex={hidden ? -1 : 0}
-            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-brown/20 bg-white/70 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
+            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white/70 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
               hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >
@@ -218,7 +218,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={promo.link.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
           >
             <ExternalLink className="h-4 w-4" />
             {promo.link.label}
@@ -229,7 +229,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
           >
             <MessageCircle className="h-4 w-4" />
             {promo.messengerCta}
@@ -286,14 +286,14 @@ export function Promotions({ promotions, messengerUrl }: { promotions: Promotion
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'upcoming')}
         messengerUrl={messengerUrl}
-        lineCls="bg-[#CFC6B8]"
+        lineCls="bg-line-strong"
         label="尚未開始"
         labelCls="text-ink-muted"
       />
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'ended')}
         messengerUrl={messengerUrl}
-        lineCls="bg-[#CFC6B8]"
+        lineCls="bg-line-strong"
         label="已結束"
         labelCls="text-ink-muted"
       />

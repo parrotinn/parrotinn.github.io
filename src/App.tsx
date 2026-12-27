@@ -171,7 +171,7 @@ export default function App() {
           }}
           aria-label="返回 3D 模型首頁並重置視角（雙擊進入環繞展示）"
           data-testid="home-logo-btn"
-          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-ink/15 bg-surface/95 p-0.5 shadow-md transition-colors hover:border-accent hover:bg-white"
+          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-line-strong bg-surface/95 p-0.5 shadow-md transition-colors hover:border-accent hover:bg-white"
         >
           <img
             src={import.meta.env.BASE_URL + "assets/optimized/logo_160.png"}
@@ -189,7 +189,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleGoHome}
-              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-brown bg-brown px-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-[#4E3829] whitespace-nowrap"
+              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-brown bg-brown px-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-brown-warm whitespace-nowrap"
             >
               <Compass className="h-4 w-4" />
               <span>首頁</span>
