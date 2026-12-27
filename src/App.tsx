@@ -189,7 +189,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleGoHome}
-              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-brown bg-brown px-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-brown-warm whitespace-nowrap"
+              className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-brown-warm bg-brown-warm px-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-brown whitespace-nowrap"
             >
               <Compass className="h-4 w-4" />
               <span>首頁</span>

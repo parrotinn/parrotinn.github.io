@@ -19,7 +19,7 @@ export function Tour3D() {
             type="button"
             onClick={() => setMode(id)}
             className={`min-h-9 rounded-lg px-4 text-sm font-semibold transition-colors ${
-              mode === id ? 'bg-brown text-white' : 'text-ink hover:bg-ink/5'
+              mode === id ? 'bg-brown-warm text-white' : 'text-ink hover:bg-ink/5'
             }`}
           >
             {label}

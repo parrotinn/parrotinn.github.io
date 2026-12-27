@@ -16,21 +16,19 @@
   --color-surface: #ffffff; /* 白卡片、輸入框 */
   --color-surface-soft: #faf6ee; /* 米色卡片、白卡片裡的內嵌區塊、計算機已勾選的選項 */
   --color-notice: #fbf2ec; /* 淡粉：提醒、警告、錯誤、計算機結算區 */
-  --color-tag: #f7efe3; /* 標籤底 */
 
   /* 文字 */
   --color-ink: #28221b; /* 標題、重要文字 */
   --color-ink-body: #4f463b; /* 內文 */
   --color-ink-muted: #6b5f50; /* 說明小字 */
-  --color-tag-ink: #8a5a22; /* 評價分類標籤的字 */
+  --color-tag-ink: #8a5a22; /* 評價分類標籤的字（金棕） */
 
   /* 品牌 */
   --color-accent: #a9531a; /* 主要行動按鈕、價格、連結 */
   --color-accent-deep: #8a4213; /* 按鈕 Hover；不要在品牌淡色底放主色小字，對比只有 4.4:1 */
-  --color-accent-soft: #f3e9da; /* 圖示底、未選取的小按鈕 */
-  --color-brown: #3d2b1f; /* 次要導覽按鈕、小標題 */
-  --color-brown-warm: #4e3829; /* 暖棕：選單目前項目、深棕按鈕滑過 */
-  --color-olive: #56684f; /* 植物綠：點綴用 */
+  --color-accent-soft: #f3e9da; /* 標籤底、圖示底、未選取的小按鈕 */
+  --color-brown: #3d2b1f; /* 選單標題列、小標題、暖棕按鈕滑過 */
+  --color-brown-warm: #4e3829; /* 暖棕：目前選到的項目、深色按鈕（滑過用 brown） */
 
   /* 線條 */
   --color-line: rgba(40, 34, 27, 0.12); /* 卡片外框、分隔線 */

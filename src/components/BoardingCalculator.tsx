@@ -122,7 +122,7 @@ function FoldSection({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {summary && (
-            <span className="rounded-md bg-tag px-2 py-0.5 text-xs font-semibold text-accent">
+            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-brown">
               {summary}
             </span>
           )}

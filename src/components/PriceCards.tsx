@@ -160,7 +160,7 @@ const chipClass = (active: boolean, disabled = false) =>
     disabled
       ? 'cursor-not-allowed bg-accent-soft/50 text-ink-muted/60'
       : active
-        ? 'bg-brown text-white shadow-sm'
+        ? 'bg-brown-warm text-white shadow-sm'
         : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
   }`;
 

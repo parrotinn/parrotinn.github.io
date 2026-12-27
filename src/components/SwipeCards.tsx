@@ -125,7 +125,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
               onClick={() => scrollToItem(idx)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
                 isActive
-                  ? 'scale-105 bg-brown text-white shadow-sm'
+                  ? 'scale-105 bg-brown-warm text-white shadow-sm'
                   : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
               }`}
             >

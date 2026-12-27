@@ -605,7 +605,7 @@ export function ContentPage({
                 sub.disabled
                   ? 'cursor-not-allowed bg-accent-soft text-ink-muted/60'
                   : isActive
-                    ? 'bg-brown text-white shadow-sm'
+                    ? 'bg-brown-warm text-white shadow-sm'
                     : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
               }`}
             >
@@ -628,7 +628,7 @@ export function ContentPage({
               onClick={onPrevCategory}
               aria-label="上一個物件介紹"
               data-testid="prev-object-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown hover:bg-brown hover:text-white"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -637,7 +637,7 @@ export function ContentPage({
               onClick={onNextCategory}
               aria-label="下一個物件介紹"
               data-testid="next-object-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown hover:bg-brown hover:text-white"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -1166,7 +1166,7 @@ export function ContentPage({
                     }}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                       faqCategoryId === cat.id
-                        ? 'bg-brown text-white'
+                        ? 'bg-brown-warm text-white'
                         : 'border border-line bg-white text-ink-body hover:border-brown'
                     }`}
                   >
@@ -1188,7 +1188,7 @@ export function ContentPage({
                       }}
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         careSubTopic === topic
-                          ? 'bg-accent text-white'
+                          ? 'bg-brown-warm text-white'
                           : 'bg-white text-ink-body hover:bg-surface-soft'
                       }`}
                     >
@@ -1450,7 +1450,7 @@ export function ContentPage({
                   <col className="w-[15%]" />
                 </colgroup>
 
-                <thead className="border-b border-line bg-brown text-xs font-semibold text-white">
+                <thead className="border-b border-line bg-brown-warm text-xs font-semibold text-white">
                   <tr>
                     <th className="px-4 py-3">地點</th>
                     <th className="px-4 py-3">距離</th>
@@ -1497,7 +1497,7 @@ export function ContentPage({
                   <col className="w-[15%]" />
                 </colgroup>
 
-                <thead className="border-b border-line bg-brown text-xs font-semibold text-white">
+                <thead className="border-b border-line bg-brown-warm text-xs font-semibold text-white">
                   <tr>
                     <th colSpan={2} className="px-4 py-3">單趟距離</th>
                     <th className="px-4 py-3">機車單趟</th>
@@ -1540,7 +1540,7 @@ export function ContentPage({
                     onClick={() => setCageZoneFilter(zone)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
                       cageZoneFilter === zone
-                        ? 'scale-105 bg-brown text-white shadow-sm'
+                        ? 'scale-105 bg-brown-warm text-white shadow-sm'
                         : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
                     }`}
                   >
@@ -1662,7 +1662,7 @@ export function ContentPage({
                   href={BIRD_LIFE_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn-s inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-notice px-3.5 py-2 text-xs font-semibold text-accent hover:border-accent"
+                  className="btn-s inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent-deep hover:border-brown"
                 >
                   欣賞鳥寶生活
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1671,7 +1671,7 @@ export function ContentPage({
                   href={GOOGLE_WRITE_REVIEW_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn-s inline-flex items-center gap-1.5 rounded-lg bg-brown px-3.5 py-2 text-xs font-semibold text-white hover:bg-brown-warm"
+                  className="btn-s inline-flex items-center gap-1.5 rounded-lg bg-brown-warm px-3.5 py-2 text-xs font-semibold text-white hover:bg-brown"
                 >
                   留下您的評論
                   <ExternalLink className="h-3.5 w-3.5" />
