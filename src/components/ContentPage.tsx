@@ -1310,18 +1310,20 @@ export function ContentPage({
         <div className="space-y-6">
           <ReceptionCompare />
           {/* （免費）自助接待服務 */}
-          <div className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
-            <div className="border-b border-ink/10 pb-4">
+          <details className="group rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-lg font-bold text-ink">（免費）自助接待服務</h2>
                 <span className="inline-block rounded-md bg-[#EFE6DA] px-2.5 py-0.5 text-xs font-bold text-brown">
                   免費服務
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-7 text-ink-body">
+              <ChevronDown className="h-5 w-5 shrink-0 text-brown transition-transform duration-300 group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div className="mt-4 space-y-5 border-t border-ink/10 pt-4">
+              <p className="text-sm leading-7 text-ink-body">
                 如果您需要在非營業時間內接送鳥寶，請使用我們的自助接待系統，具體操作如下：
               </p>
-            </div>
 
             <section className="space-y-2">
               <h3 className="text-base font-bold text-brown">一、影片介紹</h3>
@@ -1388,21 +1390,24 @@ export function ContentPage({
                 ，感謝您的配合！
               </p>
             </section>
-          </div>
+            </div>
+          </details>
 
           {/* （付費）人工接待服務 */}
-          <div className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
-            <div className="border-b border-ink/10 pb-4">
+          <details className="group rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-lg font-bold text-ink">（付費）人工接待服務</h2>
                 <span className="inline-block rounded-md bg-[#FBF1EC] px-2.5 py-0.5 text-xs font-bold text-accent">
                   付費服務
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-7 text-ink-body">
+              <ChevronDown className="h-5 w-5 shrink-0 text-brown transition-transform duration-300 group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div className="mt-4 space-y-5 border-t border-ink/10 pt-4">
+              <p className="text-sm leading-7 text-ink-body">
                 適合希望鳥寶立即享有完整照顧者，由專人接待並直接入住正式住宿環境（含水與飼料提供）。
               </p>
-            </div>
 
             <section className="space-y-3">
               <h3 className="text-base font-bold text-brown">費用計算</h3>
@@ -1421,7 +1426,8 @@ export function ContentPage({
                 </div>
               </div>
             </section>
-          </div>
+            </div>
+          </details>
         </div>
       )}
 
