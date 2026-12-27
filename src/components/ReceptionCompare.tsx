@@ -32,12 +32,12 @@ function CellBody({ mark, text, note }: Cell) {
 export function ReceptionCompare() {
   return (
     <section>
-      <h2 className="text-xl font-bold text-ink">兩種接待方式比較</h2>
-      <table className="fx-compare mt-8 text-sm leading-6">
+      <h2 className="sr-only">兩種接待方式比較</h2>
+      <table className="fx-compare mt-4 text-sm leading-6">
         <caption className="sr-only">人工接待與自助接待的接待方式、鳥寶安置、水與飼料及費用比較</caption>
         <thead>
           <tr>
-            <th scope="col">非營業時間接送鳥寶</th>
+            <th scope="col">兩種接待方式比較</th>
             <th scope="col">
               <span className="fx-compare-badge">照顧最完整</span>
               人工接待
