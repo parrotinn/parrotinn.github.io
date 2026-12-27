@@ -155,9 +155,9 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             ended
-              ? 'bg-[#EAE6DF] text-ink-muted'
+              ? 'bg-accent-soft text-ink-muted'
               : upcoming
-                ? 'bg-[#EAE6DF] text-ink-muted'
+                ? 'bg-accent-soft text-ink-muted'
                 : 'bg-accent text-white'
           }`}
         >
@@ -218,7 +218,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={promo.link.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
           >
             <ExternalLink className="h-4 w-4" />
             {promo.link.label}
@@ -229,7 +229,7 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-[#F1E8DA]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
           >
             <MessageCircle className="h-4 w-4" />
             {promo.messengerCta}

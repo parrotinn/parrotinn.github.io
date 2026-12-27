@@ -158,7 +158,7 @@ function RollingNumber({ value }: { value: number }) {
 const chipClass = (active: boolean, disabled = false) =>
   `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] font-semibold transition-all duration-300 ${
     disabled
-      ? 'cursor-not-allowed bg-[#EFE7D8]/50 text-ink-muted/60'
+      ? 'cursor-not-allowed bg-accent-soft/50 text-ink-muted/60'
       : active
         ? 'bg-brown text-white shadow-sm'
         : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'

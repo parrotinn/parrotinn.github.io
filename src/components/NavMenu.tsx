@@ -108,7 +108,7 @@ export function NavMenu({
           aria-label="網站導覽選單"
         >
           <aside
-            className="pointer-events-auto flex h-full w-full max-w-sm flex-col bg-[#FBF8F3] shadow-2xl"
+            className="pointer-events-auto flex h-full w-full max-w-sm flex-col bg-surface-soft shadow-2xl"
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
             onWheel={(e) => e.stopPropagation()}
@@ -124,7 +124,7 @@ export function NavMenu({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="關閉選單"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#FAF5EE]/25 text-white transition-colors hover:bg-[#5A4131]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 text-white transition-colors hover:bg-[#5A4131]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -138,7 +138,7 @@ export function NavMenu({
                 className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                   !activeCategoryId
                     ? 'bg-[#4E3829] text-white'
-                    : 'bg-[#EDE4D8] text-brown hover:bg-[#E1D4C3]'
+                    : 'bg-accent-soft text-brown hover:bg-[#E1D4C3]'
                 }`}
               >
                 <Home className="h-4 w-4" />
@@ -168,8 +168,8 @@ export function NavMenu({
                         data-highlighted={isHighlighted ? 'true' : 'false'}
                         className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold transition-colors ${
                           isHighlighted
-                            ? 'bg-[#EFE6DA] text-brown'
-                            : 'text-brown hover:bg-[#F6EFE6]'
+                            ? 'bg-accent-soft text-brown'
+                            : 'text-brown hover:bg-canvas'
                         }`}
                       >
                         <span>{category.label}</span>
@@ -186,7 +186,7 @@ export function NavMenu({
                       </button>
 
                       {isExpanded && (
-                        <ul className="space-y-0.5 border-t border-[#4E3829]/10 bg-[#F7F1E8] px-2.5 py-2">
+                        <ul className="space-y-0.5 border-t border-[#4E3829]/10 bg-canvas px-2.5 py-2">
                           {category.subItems.map((sub) => {
                             const isActiveSub =
                               isCurrentCat && activeSubItemId === sub.id;
@@ -310,7 +310,7 @@ export function NavMenu({
         aria-label="開啟導覽選單"
         aria-expanded={open}
         data-testid="hamburger-menu-btn"
-        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#4E3829]/25 bg-[#FBF8F3]/95 text-brown shadow-md transition-colors hover:border-[#4E3829] hover:bg-[#4E3829] hover:text-white"
+        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#4E3829]/25 bg-surface-soft/95 text-brown shadow-md transition-colors hover:border-[#4E3829] hover:bg-[#4E3829] hover:text-white"
       >
         <Menu className="h-5 w-5" />
       </button>

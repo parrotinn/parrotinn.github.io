@@ -1118,7 +1118,7 @@ export function SceneViewport({
 
   if (webglUnavailable) {
     return (
-      <div className="relative flex h-full w-full items-center justify-center bg-[#EFE8DA] p-6">
+      <div className="relative flex h-full w-full items-center justify-center bg-canvas p-6">
         <div className="max-w-lg text-center">
           <img
             src={import.meta.env.BASE_URL + "assets/photos/brand_room_day.jpg"}
@@ -1135,7 +1135,7 @@ export function SceneViewport({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#F3ECE0]">
+    <div className="relative h-full w-full overflow-hidden bg-canvas">
       <div
         ref={mountRef}
         className={`h-full w-full ${selectedObjectId ? 'pointer-events-none' : ''}`}
@@ -1172,7 +1172,7 @@ export function SceneViewport({
                   ? 'z-30 border-white/45 bg-accent/25 text-white [text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
                   : isHovered
                     ? 'z-20 border-white/40 bg-ink/25 text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.75)]'
-                    : 'z-10 border-white/70 bg-[#FFFDF8]/25 text-ink [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-accent/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
+                    : 'z-10 border-white/70 bg-surface/25 text-ink [text-shadow:0_0_4px_rgba(255,253,248,0.95),0_0_10px_rgba(255,253,248,0.8)] hover:border-white/45 hover:bg-accent/25 hover:text-white hover:[text-shadow:0_1px_3px_rgba(60,20,10,0.75)]'
               }`}
             >
               <span>{obj.shortLabel}</span>

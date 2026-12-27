@@ -171,7 +171,7 @@ export default function App() {
           }}
           aria-label="返回 3D 模型首頁並重置視角（雙擊進入環繞展示）"
           data-testid="home-logo-btn"
-          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-ink/15 bg-[#FFFDF8]/95 p-0.5 shadow-md transition-colors hover:border-accent hover:bg-white"
+          className="pointer-events-auto flex h-11 w-11 touch-manipulation select-none items-center justify-center overflow-hidden rounded-xl border border-ink/15 bg-surface/95 p-0.5 shadow-md transition-colors hover:border-accent hover:bg-white"
         >
           <img
             src={import.meta.env.BASE_URL + "assets/optimized/logo_160.png"}
@@ -277,7 +277,7 @@ export default function App() {
         )}
 
         {!isViewingPage && !showcase && (
-          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-line bg-[#FFFDF8]/90 px-3.5 py-2 text-xs font-medium text-ink-body shadow-sm">
+          <div className="pointer-events-none fixed bottom-4 left-4 z-20 mr-4 rounded-xl border border-line bg-surface/90 px-3.5 py-2 text-xs font-medium text-ink-body shadow-sm">
             <span className="hidden [@media(pointer:fine)]:inline">
               拖曳平移・滾輪縮放・⌘＋拖曳旋轉視角・點左上 Logo 重置視角・點擊模型物件或右上選單瀏覽介紹
             </span>

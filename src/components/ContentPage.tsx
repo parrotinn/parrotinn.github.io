@@ -603,7 +603,7 @@ export function ContentPage({
               onClick={() => onSelectPage(category.id, sub.id)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                 sub.disabled
-                  ? 'cursor-not-allowed bg-[#EFECE5] text-ink-muted/60'
+                  ? 'cursor-not-allowed bg-accent-soft text-ink-muted/60'
                   : isActive
                     ? 'bg-brown text-white shadow-sm'
                     : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
@@ -1115,7 +1115,7 @@ export function ContentPage({
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-6 items-center rounded-md bg-[#EFE6DA] px-2 text-xs font-bold text-brown">
+                          <span className="inline-flex h-6 items-center rounded-md bg-accent-soft px-2 text-xs font-bold text-brown">
                             0{idx + 1}
                           </span>
                           <span className="text-xs font-medium text-ink-muted">
@@ -1143,7 +1143,7 @@ export function ContentPage({
                     setOpenFaqIds([]);
                     onSelectPage('tools', 'boarding-faq', null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:bg-[#F2EAE0]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brown/20 bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:bg-accent-soft"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   返回常見問題分類
@@ -1177,7 +1177,7 @@ export function ContentPage({
 
               {/* Sub-topic tabs specifically inside 照顧鸚鵡的其他問題？ */}
               {faqCategoryId === 'care-reminders' && (
-                <div className="flex flex-wrap gap-1.5 rounded-xl bg-[#EFE7D8]/70 p-2.5">
+                <div className="flex flex-wrap gap-1.5 rounded-xl bg-accent-soft p-2.5">
                   {CARE_SUBTOPICS.map((topic) => (
                     <button
                       key={topic}
@@ -1314,7 +1314,7 @@ export function ContentPage({
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-lg font-bold text-ink">（免費）自助接待服務</h2>
-                <span className="inline-block rounded-md bg-[#EFE6DA] px-2.5 py-0.5 text-xs font-bold text-brown">
+                <span className="inline-block rounded-md bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-brown">
                   免費服務
                 </span>
               </div>
@@ -1596,7 +1596,7 @@ export function ContentPage({
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="text-base font-bold text-ink">{product.name}</h3>
                           {product.cageZone && (
-                            <span className="shrink-0 rounded-md bg-[#EFE6DA] px-2 py-0.5 text-xs font-semibold text-brown">
+                            <span className="shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-brown">
                               {product.cageZone}
                             </span>
                           )}

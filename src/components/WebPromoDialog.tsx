@@ -54,7 +54,7 @@ export function WebPromoDialog({
       onKeyDown={(e) => {
         if (e.key === 'Escape') e.stopPropagation();
       }}
-      className="m-auto max-h-[calc(100dvh-24px)] w-[calc(100vw-32px)] max-w-[420px] overflow-y-auto rounded-2xl bg-[#FFFDF8] p-0 text-ink shadow-2xl backdrop:bg-ink/55"
+      className="m-auto max-h-[calc(100dvh-24px)] w-[calc(100vw-32px)] max-w-[420px] overflow-y-auto rounded-2xl bg-surface-soft p-0 text-ink shadow-2xl backdrop:bg-ink/55"
     >
       <div className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
@@ -71,7 +71,7 @@ export function WebPromoDialog({
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="關閉"
-            className="-my-2 -mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-body transition-colors hover:bg-[#EFE7D8]"
+            className="-my-2 -mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-body transition-colors hover:bg-accent-soft"
           >
             <X className="h-5 w-5" />
           </button>

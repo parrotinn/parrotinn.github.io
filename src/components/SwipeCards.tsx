@@ -188,8 +188,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                   <div
                     className={`flex shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
                       isActive
-                        ? 'h-12 w-12 bg-[#EFE6DA] text-brown'
-                        : 'h-9 w-9 bg-[#EFE7D8] text-ink-muted'
+                        ? 'h-12 w-12 bg-accent-soft text-brown'
+                        : 'h-9 w-9 bg-accent-soft text-ink-muted'
                     }`}
                   >
                     {item.icon(isActive)}
