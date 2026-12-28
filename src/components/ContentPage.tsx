@@ -996,7 +996,11 @@ export function ContentPage({
       )}
 
       {block.specialWidget === 'promotions' && (
-        <Promotions promotions={PROMOTIONS} messengerUrl={dataStore.brand.messengerUrl} />
+        <Promotions
+          promotions={PROMOTIONS}
+          messengerUrl={dataStore.brand.messengerUrl}
+          onOpenPage={(r) => onSelectPage(r.categoryId, r.subItemId)}
+        />
       )}
 
       {block.specialWidget === 'daily-schedule' && (

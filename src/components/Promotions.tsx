@@ -1,8 +1,11 @@
 import { useContext, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
 import type { Promotion, PromotionImage } from '../data/promotions';
 import { promoStatus } from '../data/promotions';
+import { routeToPath, type PageRoute } from '../utils/routes';
 import { LightboxContext } from './Lightbox';
+
+type OpenPage = (route: PageRoute) => void;
 
 /**
  * 圖片輪播：沿用每日行程表的設計——上方快速切換按鈕、可左右滑動、目前那張置中放大、外側左右箭頭。
@@ -140,7 +143,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
   );
 }
 
-function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl: string }) {
+function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; messengerUrl: string; onOpenPage: OpenPage }) {
   const openLightbox = useContext(LightboxContext);
   const status = promoStatus(promo);
   const ended = status === 'ended';
@@ -213,6 +216,20 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
+        {promo.page && (
+          <a
+            href={routeToPath(promo.page.route)}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return; // 開新分頁照瀏覽器原本的方式
+              e.preventDefault();
+              onOpenPage(promo.page!.route);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
+          >
+            {promo.page.label}
+            <ArrowRight className="h-4 w-4" />
+          </a>
+        )}
         {promo.link && (
           <a
             href={promo.link.url}
@@ -247,12 +264,14 @@ function PromotionCard({ promo, messengerUrl }: { promo: Promotion; messengerUrl
 function PromotionGroup({
   promos,
   messengerUrl,
+  onOpenPage,
   lineCls,
   label,
   labelCls,
 }: {
   promos: Promotion[];
   messengerUrl: string;
+  onOpenPage: OpenPage;
   lineCls: string;
   label: string;
   labelCls: string;
@@ -265,7 +284,7 @@ function PromotionGroup({
         <div aria-hidden="true" className={`w-1 shrink-0 rounded-full ${lineCls}`} />
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
           {promos.map((p) => (
-            <PromotionCard key={p.id} promo={p} messengerUrl={messengerUrl} />
+            <PromotionCard key={p.id} promo={p} messengerUrl={messengerUrl} onOpenPage={onOpenPage} />
           ))}
         </div>
       </div>
@@ -273,12 +292,21 @@ function PromotionGroup({
   );
 }
 
-export function Promotions({ promotions, messengerUrl }: { promotions: Promotion[]; messengerUrl: string }) {
+export function Promotions({
+  promotions,
+  messengerUrl,
+  onOpenPage,
+}: {
+  promotions: Promotion[];
+  messengerUrl: string;
+  onOpenPage: OpenPage;
+}) {
   return (
     <div className="grid grid-cols-1 gap-4">
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'active')}
         messengerUrl={messengerUrl}
+        onOpenPage={onOpenPage}
         lineCls="bg-accent"
         label="進行中"
         labelCls="text-accent"
@@ -286,6 +314,7 @@ export function Promotions({ promotions, messengerUrl }: { promotions: Promotion
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'upcoming')}
         messengerUrl={messengerUrl}
+        onOpenPage={onOpenPage}
         lineCls="bg-line-strong"
         label="尚未開始"
         labelCls="text-ink-muted"
@@ -293,6 +322,7 @@ export function Promotions({ promotions, messengerUrl }: { promotions: Promotion
       <PromotionGroup
         promos={promotions.filter((p) => promoStatus(p) === 'ended')}
         messengerUrl={messengerUrl}
+        onOpenPage={onOpenPage}
         lineCls="bg-line-strong"
         label="已結束"
         labelCls="text-ink-muted"

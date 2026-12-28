@@ -1,3 +1,5 @@
+import type { PageRoute } from '../utils/routes';
+
 /** 資訊工具 → 優惠活動介紹：每一項活動一張卡片；有圖片的活動用左右滑動的圖片輪播（同每日行程表的設計） */
 export interface PromotionImage {
   url: string;
@@ -25,6 +27,8 @@ export interface Promotion {
   /** 卡片底部顯示「📸 截圖這張卡片，預約時傳給我們」提示 */
   screenshot?: boolean;
   link?: { url: string; label: string };
+  /** 連到站內頁面的按鈕 */
+  page?: { route: PageRoute; label: string };
   /** 改成「私訊粉專」按鈕（沒有固定貼文連結時使用） */
   messengerCta?: string;
   images?: PromotionImage[];
@@ -63,8 +67,8 @@ export const PROMOTIONS: Promotion[] = [
     start: '2026-12-01',
     end: '2027-02-10',
     status: 'active',
-    body: '過年住宿早鳥預約，優惠可疊加，最高享 75 折。自備鳥籠、過年營運調整與注意事項，請一併參考下方圖片或粉專的「鸚鵡客棧 2027 年春節住宿資訊」公告。',
-    link: { url: 'https://www.facebook.com/share/p/1K8skmEsNX/', label: '查看粉專公告' },
+    body: '過年住宿早鳥預約，優惠可疊加，最高享 75 折。自備鳥籠、過年營運調整與注意事項，請一併參考下方圖片與「過年住宿公告」。',
+    page: { route: { categoryId: 'custom', subItemId: 'cny-adjustment' }, label: '過年住宿公告' },
     images: [
       { url: img(1), label: '過年住宿攻略', alt: '鸚鵡客棧 2027 過年住宿攻略：最高享 75 折優惠，早鳥預約、天數優惠、同籠第二隻半價、多鳥優惠、任務優惠' },
       { url: img(2), label: '優惠活動內容', alt: '優惠活動報給你知：早鳥預約、天數優惠、同籠第二隻半價、多鳥優惠、任務優惠的適用條件與折扣' },
