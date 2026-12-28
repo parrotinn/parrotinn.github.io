@@ -55,7 +55,7 @@ const smallSelectCls =
 // 入住日、離宿日：與「住宿鳥寶」卡片同樣的底色與邊框
 const dateCls = `${inputCls.replace('bg-surface', 'bg-surface-soft').replace('border-line-strong', 'border-line')} appearance-none min-h-[42px] [color-scheme:light]`;
 const labelCls = 'mb-1.5 block text-xs font-semibold text-ink-body';
-const sectionTitle = 'text-sm font-bold text-brown';
+const sectionTitle = 'text-sm font-bold text-ink';
 
 function Stepper({
   value,
@@ -515,15 +515,16 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                     <option value={CUSTOM_SPECIES}>其他（自填名稱與價格）</option>
                   </select>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => removeBird(bird.id)}
-                  disabled={birds.length <= 1}
-                  aria-label={`移除鳥寶 ${idx + 1}`}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-accent disabled:opacity-30"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                {birds.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeBird(bird.id)}
+                    aria-label={`移除鳥寶 ${idx + 1}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-accent"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
               </div>
               {bird.speciesId === CUSTOM_SPECIES && (
                 <div className="grid min-w-0 grid-cols-2 gap-2.5">
@@ -949,7 +950,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               </span>
             </div>
             <div className="flex items-end justify-between gap-3 border-t border-line pt-2">
-              <span className="font-bold text-brown">最終金額</span>
+              <span className="font-bold text-ink">最終金額</span>
               <span className="text-3xl font-extrabold tracking-tight text-accent">
                 NT$ {result.fmt.final}
               </span>

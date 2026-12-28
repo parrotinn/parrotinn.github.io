@@ -6,7 +6,7 @@ colors:
   surface: "#FFFFFF"
   surface-soft: "#FAF6EE"
   notice: "#FBF2EC"
-  ink: "#28221B"
+  ink: "#3D2B1F"
   ink-body: "#4F463B"
   ink-muted: "#6B5F50"
   accent: "#A9531A"
@@ -39,10 +39,10 @@ components:
 - **canvas `#F5EFE6`（米色背景）：品牌配色，優先保留。** 這是鸚鵡客棧既有的品牌底色，與實體店面的木質、米白裝潢一致，是刻意選擇，不是預設值。自動偵測（例如 warm cream ground／AI 預設米色）命中時，視為已核准的品牌色，不要建議更換或改色。
 - surface `#FFFFFF`：白卡片、輸入框；surface-soft `#FAF6EE`：米色卡片、白卡片裡的內嵌區塊、計算機已勾選的選項（未勾選是白底）。外框一律用 `line`。
 - notice `#FBF2EC`：淡粉，提醒、警告、錯誤、計算機結算區與付費標籤，不用在一般按鈕。文字用一般內文色，不用紅字。
-- ink `#28221B`：標題與重要文字；ink-body `#4F463B`：內文；ink-muted `#6B5F50`：說明小字。
+- ink `#3D2B1F`：深棕，標題與重要文字的主要色。使用者指定要溫暖的深棕，不要改回墨色 `#28221B`；ink-body `#4F463B`：內文；ink-muted `#6B5F50`：說明小字。
 - accent `#A9531A`：燒橘色，只用於主要行動（私訊預約）、價格、連結與重點；hover 用 accent-deep `#8A4213`。
 - accent-soft `#F3E9DA`：圖示底、標籤底（配 brown 字；評價標籤用金棕 tag-ink `#8A5A22`）、未選取的小按鈕、次要連結按鈕（配 accent-deep 字）、按鈕滑過與選單展開中的分類。上面不放 accent 小字（只有 4.4:1，不到 AA）。
-- brown `#3D2B1F`：選單標題列、小標題、暖棕按鈕滑過。
+- brown `#3D2B1F`：選單標題列、標籤與外框按鈕的字、暖棕按鈕滑過。跟 ink 同一個顏色；標題與小標題的程式寫 `text-ink`，brown 留給這些元件。
 - brown-warm `#4E3829`：暖棕，所有「目前選到」的項目（選單、分頁、分類）與深色按鈕。使用者指定，不要換成 brown。
 - line／line-strong：ink 的 12%／20%，前者是卡片外框與分隔線，後者是輸入框與外框按鈕。
 - star、refund-1～4：評價星星、退訂手續費，有特定意義，不當品牌色使用。

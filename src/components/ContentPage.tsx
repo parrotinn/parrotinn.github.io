@@ -420,7 +420,7 @@ export function ContentPage({
           <div className="flex flex-col justify-between gap-4 rounded-xl bg-surface-soft p-4 sm:p-5">
             <div className="space-y-3 text-sm leading-6 text-ink-body">
               <div>
-                <p className="font-bold text-brown">如需住宿，請於粉專私訊提供：</p>
+                <p className="font-bold text-ink">如需住宿，請於粉專私訊提供：</p>
                 <ol className="mt-1.5 space-y-0.5 text-ink-body">
                   <li>1. 聯絡電話及名稱</li>
                   <li>2. 居住地區</li>
@@ -430,7 +430,7 @@ export function ContentPage({
                 </ol>
               </div>
               <div>
-                <p className="font-bold text-brown">
+                <p className="font-bold text-ink">
                   如需住宿幼鳥，請攜帶湯匙或針筒、奶粉，並於粉專私訊提供：
                 </p>
                 <ul className="mt-1.5 space-y-0.5 text-ink-body">
@@ -603,7 +603,7 @@ export function ContentPage({
               onClick={() => onSelectPage(category.id, sub.id)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                 sub.disabled
-                  ? 'cursor-not-allowed bg-accent-soft text-ink-muted/60'
+                  ? 'cursor-not-allowed bg-accent-soft text-ink-muted'
                   : isActive
                     ? 'bg-brown-warm text-white shadow-sm'
                     : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
@@ -660,7 +660,7 @@ export function ContentPage({
               : 'border-line bg-surface-soft'
           }`}
         >
-          <h3 className="text-base font-bold text-brown">{block.callout.title}</h3>
+          <h3 className="text-base font-bold text-ink">{block.callout.title}</h3>
           <ul className="mt-2.5 space-y-1.5 text-sm leading-6 text-ink-body">
             {block.callout.items.map((item, idx) => (
               <li key={idx}>{item}</li>
@@ -990,7 +990,7 @@ export function ContentPage({
           </div>
 
           <div className="rounded-2xl border border-line bg-surface-soft p-5">
-            <h3 className="text-base font-bold text-brown">住宿加價購</h3>
+            <h3 className="text-base font-bold text-ink">住宿加價購</h3>
             <ul className="mt-3 divide-y divide-line text-sm text-ink-body">
               <li className="flex items-center justify-between py-2.5">
                 <span>過年期間</span>
@@ -1092,7 +1092,7 @@ export function ContentPage({
           {!faqCategoryId ? (
             <div className="space-y-4">
               <div className="rounded-2xl border border-line bg-surface-soft p-4">
-                <p className="text-sm font-bold text-brown">
+                <p className="text-sm font-bold text-ink">
                   鸚鵡客棧 Parrot Inn 常見問題｜請選擇問題分類瀏覽
                 </p>
                 <p className="mt-1 text-xs text-ink-muted">
@@ -1326,12 +1326,12 @@ export function ContentPage({
               </p>
 
             <section className="space-y-2">
-              <h3 className="text-base font-bold text-brown">一、影片介紹</h3>
+              <h3 className="text-base font-bold text-ink">一、影片介紹</h3>
               <p className="text-sm leading-7 text-ink-body">暫時不提供影片介紹。</p>
             </section>
 
             <section className="space-y-2.5">
-              <h3 className="text-base font-bold text-brown">二、操作須知</h3>
+              <h3 className="text-base font-bold text-ink">二、操作須知</h3>
               <ol className="space-y-3 text-sm leading-7 text-ink-body">
                 <li>
                   <p>1. 我們會在一天前與您確認，外出籠樣式、攜帶物品及付款資訊。</p>
@@ -1377,7 +1377,7 @@ export function ContentPage({
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-base font-bold text-brown">三、緊急聯絡方式</h3>
+              <h3 className="text-base font-bold text-ink">三、緊急聯絡方式</h3>
               <p className="text-sm leading-7 text-ink-body">
                 如果有任何問題，請致電{' '}
                 <a href={`tel:${dataStore.brand.phones[0]}`} className={telLinkCls}>
@@ -1410,7 +1410,7 @@ export function ContentPage({
               </p>
 
             <section className="space-y-3">
-              <h3 className="text-base font-bold text-brown">費用計算</h3>
+              <h3 className="text-base font-bold text-ink">費用計算</h3>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-line bg-surface-soft p-4">
                   <p className="text-xs font-semibold text-ink-muted">2小時內</p>
@@ -1436,7 +1436,7 @@ export function ContentPage({
           {/* Table 2: Landmark rates */}
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-sm font-bold text-brown">周邊地標距離金額參考</h3>
+              <h3 className="text-sm font-bold text-ink">周邊地標距離金額參考</h3>
               <span className="text-xs font-medium text-ink-muted sm:hidden">左右滑動看更多 →</span>
             </div>
             <ScrollFadeX>
@@ -1483,7 +1483,7 @@ export function ContentPage({
           {/* Table 1: Distance rates */}
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-sm font-bold text-brown">單趟距離對照金額表</h3>
+              <h3 className="text-sm font-bold text-ink">單趟距離對照金額表</h3>
               <span className="text-xs font-medium text-ink-muted sm:hidden">左右滑動看更多 →</span>
             </div>
             <ScrollFadeX>
@@ -1529,7 +1529,7 @@ export function ContentPage({
         <div className="space-y-5">
           {activeShopCategory === '鳥籠小舖' && (
             <div className="space-y-2.5 rounded-2xl border border-line bg-surface-soft p-4">
-              <p className="text-xs font-bold text-brown">
+              <p className="text-xs font-bold text-ink">
                 請問要到哪個專區呢？（大籠 / 中籠 / 小籠專區、外出籠 / 站架）
               </p>
               <div className="flex flex-wrap gap-2">

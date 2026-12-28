@@ -155,13 +155,11 @@ function RollingNumber({ value }: { value: number }) {
   );
 }
 
-const chipClass = (active: boolean, disabled = false) =>
+const chipClass = (active: boolean) =>
   `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] font-semibold transition-all duration-300 ${
-    disabled
-      ? 'cursor-not-allowed bg-accent-soft/50 text-ink-muted/60'
-      : active
-        ? 'bg-brown-warm text-white shadow-sm'
-        : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
+    active
+      ? 'bg-brown-warm text-white shadow-sm'
+      : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
   }`;
 
 /** 手機左右滑動的一排按鈕：右邊淡出漸層提示還有更多，捲到最右邊時漸層消失（同專車接送表格）；電腦版換行不用滑 */
@@ -195,7 +193,7 @@ function ScrollRow({
 
   return (
     <div className="flex flex-col items-stretch gap-1.5 min-[380px]:flex-row min-[380px]:items-start min-[380px]:gap-2">
-      <span className="shrink-0 whitespace-nowrap py-1.5 text-xs font-bold text-brown">
+      <span className="shrink-0 whitespace-nowrap py-1.5 text-xs font-bold text-ink">
         {label}
       </span>
       <div className="relative min-w-0 flex-1">
@@ -275,7 +273,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left sm:px-5"
       >
-        <span className="text-base font-bold text-brown">{title}</span>
+        <span className="text-base font-bold text-ink">{title}</span>
         <ChevronDown
           className={`h-5 w-5 shrink-0 text-brown transition-transform duration-300 ${
             open ? 'rotate-180' : ''

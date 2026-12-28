@@ -77,7 +77,7 @@ export function WebPromoDialog({
           </button>
         </div>
 
-        <h2 id="web-promo-title" className="mt-4 font-bold text-brown">
+        <h2 id="web-promo-title" className="mt-4 font-bold text-ink">
           <span className="block text-base">{promo.title}</span>
           <span className="mt-1 block text-[34px] leading-tight font-extrabold text-accent">
             住宿 9 折
