@@ -4,9 +4,18 @@ import { INITIAL_DATA_STORE } from '../data/initialData';
 import type { InnDataStore } from '../types/inn';
 import {
   calculateQuote,
+  CNY_EARLIEST_CHECKOUT,
+  CNY_LATEST_CHECKIN,
+  countNights,
   formatNum,
   formatQuoteText,
+  getStayNightDates,
+  isCnyNight,
+  stayTierPct,
+  WEB_PROMO_END,
   WEB_PROMO_LABEL,
+  WEB_PROMO_MAX_NIGHTS,
+  WEB_PROMO_START,
   shortDate,
   type ManualReception,
   type QuoteInput,
@@ -23,6 +32,7 @@ import {
   SPECIES_GROUPS,
 } from '../utils/quoteData';
 import { trackEvent } from '../analytics';
+import { ConflictDialog, type Conflict } from './ConflictDialog';
 
 interface BoardingCalculatorProps {
   /** 保留介面相容；報價規則以 utils/quoteData.ts（店家報價 Skill）為準 */
@@ -204,6 +214,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const [webPromo, setWebPromo] = useState(() => /[?&]promo=web\b/.test(window.location.search));
   // 純住宿方案：不餵水果、不拍照片影片，每隻每晚減 50 元；不能和任何優惠合併，和其他優惠互斥
   const [simpleStay, setSimpleStay] = useState(false);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
   const [services, setServices] = useState<Record<string, ServiceState>>({});
   const [nail, setNail] = useState({ count: 0, amount: 350 });
   const [other, setOther] = useState({ count: 0, name: '', price: 0, daily: false, times: 1 });
@@ -325,22 +336,83 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const updateBird = (id: string, patch: Partial<BirdRow>) =>
     setBirds((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
 
-  const toggleTask = (id: string) => {
-    setSimpleStay(false);
-    setTaskIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-  // 選純住宿就清掉其他優惠；選其他優惠就取消純住宿
-  const toggleSimpleStay = (on: boolean) => {
-    setSimpleStay(on);
-    if (!on) return;
+  // ── 優惠衝突：先跳彈窗，客人確認後才改 ──
+  const applySimpleStay = () => {
+    setSimpleStay(true);
     setTaskIds([]);
     setWebPromo(false);
     setEarlyBird(false);
     setDisc(emptyDisc);
   };
-  const withoutSimple = (set: (on: boolean) => void) => (on: boolean) => {
-    if (on) setSimpleStay(false);
-    set(on);
+  /** 改用純住宿會失去的優惠（包含自動計算的天數、同籠、多鳥） */
+  const lostDiscounts = (): string[] => {
+    const nights = countNights(checkin, checkout);
+    const includesCny = getStayNightDates(checkin, checkout).some(isCnyNight);
+    const cages = new Map<string, number>();
+    let solo = 0;
+    for (const b of birds) {
+      const n = Math.max(1, b.count || 1);
+      if (b.cage) cages.set(b.cage, (cages.get(b.cage) ?? 0) + n);
+      else solo += n;
+    }
+    const sizes = [...cages.values()];
+    solo += sizes.filter((n) => n === 1).length;
+    return [
+      taskIds.length ? `活動任務 ${taskIds.length} 項` : '',
+      earlyBird ? '過年早鳥優惠' : '',
+      webPromo ? '官網新客 9 折' : '',
+      disc.count > 0 ? '其他自選' : '',
+      stayTierPct(nights, includesCny) ? '住宿天數優惠' : '',
+      sizes.some((n) => n >= 2) ? '同籠第二隻半價' : '',
+      solo >= 3 ? '多鳥 95 折' : '',
+    ].filter(Boolean);
+  };
+  const notApplicable = (message: string) =>
+    setConflict({ title: '這筆訂單不適用', message, cancelLabel: '知道了' });
+  const toggleSimpleStay = (on: boolean) => {
+    if (!on) return setSimpleStay(false);
+    if (!simpleStayDiscount(checkin, checkout, 1))
+      return notApplicable(`${SIMPLE_STAY_NAME}在過年期間（2/5–2/9）不適用，請確認住宿日期。`);
+    const items = lostDiscounts();
+    if (!items.length) return applySimpleStay();
+    setConflict({
+      title: '純住宿不能與優惠合併',
+      message: `改用${SIMPLE_STAY_NAME}，下面的優惠就不能使用：`,
+      items,
+      confirmLabel: '改用純住宿',
+      cancelLabel: '保留優惠',
+      onConfirm: applySimpleStay,
+    });
+  };
+  /** 選了純住宿又要選其他優惠時，先問要不要改 */
+  const withoutSimple = (name: string, apply: () => void) => {
+    if (!simpleStay) return apply();
+    setConflict({
+      title: '純住宿不能與優惠合併',
+      message: `改用「${name}」，${SIMPLE_STAY_NAME}每隻每晚減 ${SIMPLE_STAY_OFF} 元就會取消。`,
+      confirmLabel: '改用優惠',
+      cancelLabel: '保留純住宿',
+      onConfirm: () => {
+        setSimpleStay(false);
+        apply();
+      },
+    });
+  };
+  const toggleTask = (id: string) =>
+    withoutSimple(QUOTE_TASKS.find((t) => t.id === id)?.label ?? '活動任務', () =>
+      setTaskIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
+    );
+  const toggleEarlyBird = (on: boolean) => {
+    if (!on) return setEarlyBird(false);
+    if (!(checkin <= CNY_LATEST_CHECKIN && checkout >= CNY_EARLIEST_CHECKOUT))
+      return notApplicable('過年早鳥優惠要 2/4（含）以前入住、2/10（含）以後離宿才適用，請確認住宿日期。');
+    withoutSimple('過年早鳥優惠', () => setEarlyBird(true));
+  };
+  const toggleWebPromo = (on: boolean) => {
+    if (!on) return setWebPromo(false);
+    if (checkin < WEB_PROMO_START || checkin > WEB_PROMO_END || countNights(checkin, checkout) > WEB_PROMO_MAX_NIGHTS)
+      return notApplicable(`官網新客 9 折限 12/1–3/31 入住、住宿 ${WEB_PROMO_MAX_NIGHTS} 晚以內，請確認住宿日期。`);
+    withoutSimple('官網新客 9 折', () => setWebPromo(true));
   };
 
   const getService = (id: string): ServiceState => services[id] ?? { count: 0, daily: true, times: 1 };
@@ -399,6 +471,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
 
   return (
     <div className="min-w-0 space-y-6 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+      {conflict && <ConflictDialog conflict={conflict} onClose={() => setConflict(null)} />}
       {/* 1. 顧客資料 */}
       <FoldSection
         id="customer"
@@ -660,13 +733,13 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             title: '過年早鳥優惠',
             detail: '含 1/4 以前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。',
             checked: earlyBird,
-            onChange: withoutSimple(setEarlyBird),
+            onChange: toggleEarlyBird,
           },
           {
             title: '官網新客 9 折',
             detail: '首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 31 晚以內，只折住宿費，過年中不適用。',
             checked: webPromo,
-            onChange: withoutSimple(setWebPromo),
+            onChange: toggleWebPromo,
           },
           {
             title: SIMPLE_STAY_NAME,
@@ -704,8 +777,8 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               <Stepper
                 value={disc.count}
                 onChange={(v) => {
-                  if (v > 0) setSimpleStay(false);
-                  setDisc((d) => (v > 0 ? { ...d, count: v } : emptyDisc));
+                  if (v > 0) withoutSimple('其他自選', () => setDisc((d) => ({ ...d, count: v })));
+                  else setDisc(emptyDisc);
                 }}
                 label="其他優惠數量"
               />
