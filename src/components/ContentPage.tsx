@@ -1,6 +1,7 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Menu,
   BadgeCheck,
   ChevronDown,
   ChevronLeft,
@@ -30,6 +31,8 @@ import { Promotions } from './Promotions';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS, promoStatus, WEB_PROMO_ID } from '../data/promotions';
 import { WebPromoDialog } from './WebPromoDialog';
+import { reviewCountText } from '../utils/reviewText';
+import { promoMutedToday } from '../utils/promoMute';
 import { RefundTimeline } from './RefundTimeline';
 import { Lightbox, LightboxContext, type LightboxState } from './Lightbox';
 import { FlowTimeline } from './FlowTimeline';
@@ -54,9 +57,10 @@ interface ContentPageProps {
     subItemId: string,
     faqCategoryId?: FaqCategoryId | null,
   ) => void;
-  onPrevCategory: () => void;
-  onNextCategory: () => void;
-  onGoHome: () => void;
+  onPrevPage: () => void;
+  onNextPage: () => void;
+  /** 打開右上角的導覽選單 */
+  onOpenMenu: () => void;
 }
 
 // 評論者名稱遮蔽：每個字（以空白分開）保留頭尾，中間每個字元都換掉，數字拿掉。
@@ -205,16 +209,20 @@ function MediaCard({
   asset,
   className = '',
   imgClassName = 'max-h-[70vh]',
+  revealSelf = false,
 }: {
   asset: MediaAsset;
   className?: string;
   imgClassName?: string;
+  /** 包在大卡片裡時，也要自己單獨播放捲動進場 */
+  revealSelf?: boolean;
 }) {
   const openLightbox = useContext(LightboxContext);
   const imgRef = useRef<HTMLImageElement>(null);
   if (!asset.url) return null;
   return (
     <figure
+      data-rv-self={revealSelf ? '' : undefined}
       className={`fx-zoom relative overflow-hidden rounded-2xl border border-line bg-white ${className}`}
     >
       {/* 照片已事先依版面比例裁切，這裡等比例縮放填滿卡片；
@@ -244,9 +252,9 @@ export function ContentPage({
   faqCategoryId = null,
   dataStore,
   onSelectPage,
-  onPrevCategory,
-  onNextCategory,
-  onGoHome,
+  onPrevPage,
+  onNextPage,
+  onOpenMenu,
 }: ContentPageProps) {
   const [careSubTopic, setCareSubTopic] = useState<(typeof CARE_SUBTOPICS)[number]>('全部');
   const [cageZoneFilter, setCageZoneFilter] = useState<(typeof CAGE_SHOP_ZONES)[number]>('全部');
@@ -267,13 +275,17 @@ export function ContentPage({
     setLightbox({ items: imgs.map((n) => ({ src: n.src, alt: n.alt })), index: Math.max(0, imgs.indexOf(img)) });
   };
 
-  // 🎁 打開「住宿服務」頁時跳出官網新客見面禮；活動期間外不跳，打包預先產生頁面時也不跳（不然會被存進網頁檔）
+  // 🎁 打開「住宿服務」頁時跳出官網新客見面禮，勾了「今日不再提示」當天就不跳；活動期間外不跳，打包預先產生頁面時也不跳（不然會被存進網頁檔）
   const webPromo = PROMOTIONS.find((p) => p.id === WEB_PROMO_ID);
   const [promoOpen, setPromoOpen] = useState(false);
   useEffect(() => {
-    setPromoOpen(
-      subItemId === 'boarding-service' && !isPrerender && webPromo !== undefined && promoStatus(webPromo) === 'active',
-    );
+    const show =
+      subItemId === 'boarding-service' &&
+      !isPrerender &&
+      webPromo !== undefined &&
+      promoStatus(webPromo) === 'active' &&
+      !promoMutedToday();
+    setPromoOpen(show);
   }, [subItemId, webPromo]);
 
   const toggleFaqItem = (id: string) => {
@@ -295,6 +307,7 @@ export function ContentPage({
     .filter((id) => !(block.specialWidget === 'business-contact' && id === 'placeholder-registration'))
     .map((id) => mediaMap.get(id))
     .filter((m): m is MediaAsset & { url: string } => Boolean(m && m.url));
+  const pricingPoster = mediaMap.get('pricing-poster');
   const registrationMedia = mediaMap.get('placeholder-registration');
   const activeShopCategory = SHOP_SUB_TO_CATEGORY[subItemId] ?? '玩具小舖';
 
@@ -581,11 +594,13 @@ export function ContentPage({
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
           <button
             type="button"
-            onClick={onGoHome}
-            className="inline-flex items-center gap-1 font-medium text-ink-body hover:text-brown"
+            onClick={onOpenMenu}
+            aria-haspopup="dialog"
+            data-testid="breadcrumb-menu-btn"
+            className="-my-3 inline-flex min-h-11 items-center gap-1 font-medium text-ink-body hover:text-brown"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            模型首頁
+            <Menu className="h-3.5 w-3.5" />
+            導覽選單
           </button>
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
           <span>{category.label}</span>
@@ -628,8 +643,8 @@ export function ContentPage({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={onPrevCategory}
-              aria-label="上一個物件介紹"
+              onClick={onPrevPage}
+              aria-label="上一頁介紹"
               data-testid="prev-object-btn"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
             >
@@ -637,8 +652,8 @@ export function ContentPage({
             </button>
             <button
               type="button"
-              onClick={onNextCategory}
-              aria-label="下一個物件介紹"
+              onClick={onNextPage}
+              aria-label="下一頁介紹"
               data-testid="next-object-btn"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
             >
@@ -924,10 +939,19 @@ export function ContentPage({
             <div className="space-y-2">
               <h2 className="text-xl font-bold text-ink">住宿價格</h2>
               <p className="text-sm leading-7 text-ink-body">
-                我們接受現金或銀行轉帳付款，收款帳號：國泰世華 013 帳號 2187 0009 3935，匯款成功後，請幫我們上傳匯款明細到鸚鵡客棧的粉專私訊，以核對付款資料，謝謝您的配合！
+                我們接受現金或銀行轉帳付款，收款帳號：國泰世華 013，帳號末五碼 93935，完整帳號請私訊確認。匯款成功後，請幫我們上傳匯款明細到鸚鵡客棧的粉專私訊，以核對付款資料，謝謝您的配合！
               </p>
             </div>
 
+            {/* 電腦版：價格圖在左、300–550 價格卡片在右，下面依序是純住宿與試算；手機版價格圖排在最下面 */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+            {pricingPoster?.url && (
+              <MediaCard
+                asset={{ ...pricingPoster, url: pricingPoster.url }}
+                revealSelf
+                className="order-last mx-auto w-full max-w-xl lg:order-none"
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {dataStore.priceTiers.map((tier) => (
                 <div
@@ -949,7 +973,7 @@ export function ContentPage({
             </div>
 
             {/* 住宿方案：規則與 pricing.ts 的 simpleStayDiscount 一致 */}
-            <div className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-4 lg:col-span-2 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <h3 className="text-base font-bold text-ink">{SIMPLE_STAY_NAME}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-body">
@@ -963,22 +987,9 @@ export function ContentPage({
             </div>
 
             {/* 試算每晚價格：預設收合，只顯示價格列預覽；點標題或價格列展開 */}
-            <PriceCards tiers={dataStore.priceTiers} title="試算每晚價格" />
-
-
-            <div className="grid items-center gap-4 sm:grid-cols-12">
-              {['pricing-poster', 'payment-qr']
-                .map((id) => mediaMap.get(id))
-                .filter((m): m is MediaAsset & { url: string } => Boolean(m && m.url))
-                .map((item) => (
-                  <MediaCard
-                    key={item.id}
-                    asset={item}
-                    className={
-                      item.id === 'pricing-poster' ? 'sm:col-span-7' : 'sm:col-span-5'
-                    }
-                  />
-                ))}
+            <div className="min-w-0 lg:col-span-2">
+              <PriceCards tiers={dataStore.priceTiers} title="試算每晚價格" />
+            </div>
             </div>
           </section>
         </div>
@@ -1685,19 +1696,13 @@ export function ContentPage({
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5">
             <div>
               <p className="text-xs text-ink-muted">{dataStore.googleReviews.source}</p>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="text-3xl font-extrabold text-ink">
-                  {dataStore.googleReviews.ratingAverage.toFixed(1)}
+              <p className="mt-1 text-2xl font-extrabold text-ink">
+                Google {dataStore.googleReviews.ratingAverage.toFixed(1)}
+                <span className="text-star">★</span>
+                <span className="text-base font-semibold text-ink-body">
+                  ・{reviewCountText(dataStore.googleReviews)}評論
                 </span>
-                <div className="flex text-star">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-4 w-4 fill-current" />
-                  ))}
-                </div>
-                <span className="text-xs text-ink-muted">
-                  共 {dataStore.googleReviews.totalReviews} 則評價
-                </span>
-              </div>
+              </p>
             </div>
             <div className="flex flex-col items-start gap-2.5 sm:items-end">
               <div className="flex flex-wrap gap-2">

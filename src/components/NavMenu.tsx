@@ -17,6 +17,8 @@ interface NavMenuProps {
   onGoHome: () => void;
   /** 「資訊工具」與「優惠活動介紹」旁顯示🎁（官網預約優惠提醒） */
   promoBadge?: boolean;
+  /** 數字每增加一次就打開選單（內頁最上面的「導覽選單」用） */
+  openSignal?: number;
 }
 
 export function NavMenu({
@@ -26,6 +28,7 @@ export function NavMenu({
   onSelectPage,
   onGoHome,
   promoBadge = false,
+  openSignal = 0,
 }: NavMenuProps) {
   const [open, setOpenRaw] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -39,6 +42,9 @@ export function NavMenu({
     const id = window.setTimeout(() => setClosing(false), 180);
     return () => window.clearTimeout(id);
   }, [closing]);
+  useEffect(() => {
+    if (openSignal > 0) setOpenRaw(true);
+  }, [openSignal]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);

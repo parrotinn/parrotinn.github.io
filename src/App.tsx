@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Compass, MessageCircle } from 'lucide-react';
+import { ArrowUp, Compass, MessageCircle } from 'lucide-react';
 import { ContentPage } from './components/ContentPage';
 import { NavMenu } from './components/NavMenu';
 import { isWebPromoActive } from './utils/promoBadge';
@@ -13,7 +13,7 @@ import type {
   InteractiveObjectId,
   NavCategoryId,
 } from './types/inn';
-import { getCircularObjectIndex } from './utils/pricing';
+import { stepRoute } from './utils/stepRoute';
 import { pathToRoute, routeTitle, routeToPath, type PageRoute } from './utils/routes';
 import { trackPageView } from './analytics';
 
@@ -78,6 +78,8 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  // 內頁最上面的「導覽選單」：每點一次加一，通知 NavMenu 打開
+  const [menuSignal, setMenuSignal] = useState(0);
   const [resetViewSignal, setResetViewSignal] = useState(0);
   // 展示模式：雙擊左上 Logo 進入，隱藏物件介紹按鈕、以首頁初始俯角逆時針環繞；點其他按鈕即結束
   const [showcase, setShowcase] = useState(false);
@@ -132,20 +134,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
-  const handleStepCategory = (delta: number) => {
-    const currentIdx = activeRoute
-      ? NAV_CATEGORIES.findIndex((c) => c.id === activeRoute.categoryId)
-      : -1;
-    const nextIdx = getCircularObjectIndex(
-      currentIdx >= 0 ? currentIdx : 0,
-      delta,
-      NAV_CATEGORIES.length,
-    );
-    const nextCat = NAV_CATEGORIES[nextIdx];
-    const firstSub = nextCat.subItems.find((s) => !s.disabled);
-    if (firstSub) {
-      handleSelectPage(nextCat.id, firstSub.id);
+  // 內頁標題旁的 ← →：同分類依序換頁，到頭了才換到隔壁分類
+  const handleStepPage = (delta: 1 | -1) => {
+    if (!activeRoute) return;
+    const next = stepRoute(activeRoute, delta);
+    handleSelectPage(next.categoryId, next.subItemId);
+  };
+
+  // Logo 右邊的 ↑：內頁回到最上面；模型首頁回到初始視角
+  const handleToTop = () => {
+    if (!activeRoute) {
+      handleGoHome();
+      return;
     }
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   const isViewingPage = activeRoute !== null;
@@ -158,7 +160,8 @@ export default function App() {
       }`}
     >
       {/* Minimal Header: top-left square Parrot Inn logo (returns home) + top-right menu */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 p-4 md:p-5">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-2 p-4 md:p-5">
+        <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -183,6 +186,17 @@ export default function App() {
             referrerPolicy="no-referrer"
           />
         </button>
+        <button
+          type="button"
+          onClick={handleToTop}
+          aria-label={isViewingPage ? '回到頁面最上面' : '回到初始視角'}
+          title={isViewingPage ? '回到頁面最上面' : '回到初始視角'}
+          data-testid="to-top-btn"
+          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line-strong bg-surface/95 text-brown shadow-md transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+        </div>
 
         <div className="flex items-center gap-2">
           {isViewingPage && (
@@ -191,7 +205,7 @@ export default function App() {
               onClick={handleGoHome}
               className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border border-brown-warm bg-brown-warm px-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-brown whitespace-nowrap"
             >
-              <Compass className="h-4 w-4" />
+              <Compass className="h-4 w-4 max-[388px]:hidden" />
               <span>首頁</span>
             </button>
           )}
@@ -200,12 +214,16 @@ export default function App() {
             href={dataStore.brand.messengerUrl}
             target="_blank"
             rel="noreferrer"
+            aria-label="私訊預約"
             data-testid="header-booking-btn"
             onClick={() => setShowcase(false)}
             className="btn-p pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-md transition-colors hover:bg-accent-deep"
           >
-            <MessageCircle className="h-4 w-4" />
-            私訊預約
+            <MessageCircle className={`h-4 w-4 ${isViewingPage ? 'max-[388px]:hidden' : ''}`} />
+            {/* 內頁多一個「首頁」：優先圖示＋文字，放不下（<389px）只留文字，再放不下（<350px）才縮成「預約」 */}
+            <span>
+              <span className={isViewingPage ? 'max-[349px]:hidden' : ''}>私訊</span>預約
+            </span>
           </a>
           <NavMenu
             activeCategoryId={activeRoute?.categoryId ?? null}
@@ -214,6 +232,7 @@ export default function App() {
             onSelectPage={handleSelectPage}
             onGoHome={handleGoHome}
             promoBadge={showPromoBadge}
+            openSignal={menuSignal}
           />
         </div>
       </header>
@@ -297,9 +316,9 @@ export default function App() {
             faqCategoryId={activeRoute.faqCategoryId ?? null}
             dataStore={dataStore}
             onSelectPage={handleSelectPage}
-            onPrevCategory={() => handleStepCategory(-1)}
-            onNextCategory={() => handleStepCategory(1)}
-            onGoHome={handleGoHome}
+            onPrevPage={() => handleStepPage(-1)}
+            onNextPage={() => handleStepPage(1)}
+            onOpenMenu={() => setMenuSignal((n) => n + 1)}
           />
         </div>
       )}

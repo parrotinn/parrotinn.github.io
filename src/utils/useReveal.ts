@@ -7,6 +7,7 @@ const CARD = '.rounded-2xl.border';
  * 換頁淡入＋捲動進場。
  * - 第一屏的內容不藏，不拖慢首次顯示；只有畫面以下的卡片才淡入。
  * - 用 data-rv 屬性而不是 class，React 重畫時不會互相覆蓋；播完就移除，不留下 transform。
+ * - 包在大卡片裡的小卡片預設跟著大卡片一起出現；加上 data-rv-self 就會自己單獨進場。
  * - 沒有 JS、預先產生頁面、減少動態效果時，內容一律直接顯示。
  */
 export function useReveal(ref: RefObject<HTMLElement | null>, routeKey: string) {
@@ -20,7 +21,7 @@ export function useReveal(ref: RefObject<HTMLElement | null>, routeKey: string) 
     });
 
     const targets = [...el.querySelectorAll<HTMLElement>(CARD)].filter(
-      (n) => !n.parentElement?.closest(CARD) && !n.closest('dialog') && n.getBoundingClientRect().top > innerHeight,
+      (n) => (!n.parentElement?.closest(CARD) || n.hasAttribute('data-rv-self')) && !n.closest('dialog') && n.getBoundingClientRect().top > innerHeight,
     );
     const timers: number[] = [];
     const io = new IntersectionObserver(

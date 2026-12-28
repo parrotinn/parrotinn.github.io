@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, X } from 'lucide-react';
 import type { Promotion } from '../data/promotions';
+import { setPromoMuted } from '../utils/promoMute';
 
 /** 彈窗上只放最重要的 3 個條件；完整細則直接用優惠活動介紹的 terms（data/promotions.ts），改規則時兩邊都要看 */
 const KEY_RULES = [
@@ -57,24 +58,34 @@ export function WebPromoDialog({
       className="m-auto max-h-[calc(100dvh-24px)] w-[calc(100vw-32px)] max-w-[420px] overflow-y-auto rounded-2xl bg-surface-soft p-0 text-ink shadow-2xl backdrop:bg-ink/55"
     >
       <div className="p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-white">
-              {promo.activeLabel ?? '進行中'}
-            </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-ink-muted">
-              <CalendarDays className="h-3.5 w-3.5" />
-              {promo.period}
-            </span>
-          </div>
+        <div className="-mt-2 flex items-center justify-between gap-2">
+          <label className="-ml-1 flex min-h-11 cursor-pointer items-center gap-2.5 px-1 text-sm font-semibold text-ink-body">
+            <input
+              type="checkbox"
+              data-testid="promo-mute-today"
+              onChange={(e) => setPromoMuted(e.target.checked)}
+              className="h-5 w-5 accent-accent"
+            />
+            今日不再提示
+          </label>
           <button
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="關閉"
-            className="-my-2 -mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-body transition-colors hover:bg-accent-soft"
+            className="-mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-body transition-colors hover:bg-accent-soft"
           >
             <X className="h-5 w-5" />
           </button>
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4">
+          <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-white">
+            {promo.activeLabel ?? '進行中'}
+          </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-ink-muted">
+            <CalendarDays className="h-3.5 w-3.5" />
+            {promo.period}
+          </span>
         </div>
 
         <h2 id="web-promo-title" className="mt-4 font-bold text-ink">
