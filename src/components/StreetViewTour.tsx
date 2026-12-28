@@ -1,409 +1,496 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { LIGHTS, NODES, NODE_BY_ID, arrowBearing, bearingBetween, type Light, type TourNode } from './tourGraph';
 
 /**
- * 3D導覽：第一人稱街景漫遊（三樓住宿空間＋陽台多功能空間）
- * - 每個定點是一張 360° 全景（由實拍照片依拍攝方向投影組成，未拍到的範圍以模糊渲染補滿）
- * - 地面半透明箭頭：前進／後退到相鄰定點
- * - 拖曳（手機單指）環視；不能縮放、不能自由移動
- * - 住宿空間：白天／晚上／獨立小夜燈／半夜（目前只拍了白天）；陽台：多功能陽台／雙包廂放風／大包廂放風
- * - 全景由 iPhone 1x（主）＋0.5x（補上下與缺角）環景照片投影而成，未拍到的範圍以模糊渲染補滿
+ * 3D導覽（實景照片）：三樓住宿空間＋陽台的 360° 全景漫遊
+ * - 電腦：地面箭頭跟著滑鼠，按一下走到箭頭處；手機：按畫面下方箭頭前進一格；遠方點兩下跳到最遠點
+ * - 全景檔案：public/tour/360/點位_燈光（陽台再加 _布簾）_4k|8k.webp，照片正中央＝西方
+ * - 先顯示 4K，電腦版停下來後自動補上 8K
  */
 
-type Curtain = 'multi' | 'dual' | 'big';
+type Time = 'morning' | 'evening' | 'dim' | 'nightlight';
+type Box = 'multi' | 'single' | 'dual' | 'big';
 
-const CURTAINS: { id: Curtain; label: string; space: string }[] = [
-  { id: 'multi', label: '多功能陽台', space: '陽台多功能空間' },
-  { id: 'dual', label: '雙包廂放風', space: '雙包廂放風空間' },
-  { id: 'big', label: '大包廂放風', space: '大包廂放風空間' },
+const TIMES: { id: Time; label: string }[] = [
+  { id: 'morning', label: '早上' },
+  { id: 'evening', label: '晚上' },
+  { id: 'dim', label: '小夜燈' },
+  { id: 'nightlight', label: '獨立夜燈' },
+];
+const BALCONY_TIMES = TIMES.slice(0, 2); // 夜燈沒有拍陽台
+const BOXES: { id: Box; label: string }[] = [
+  { id: 'multi', label: '多功能陽台' },
+  { id: 'single', label: '單包廂' },
+  { id: 'dual', label: '雙包廂' },
+  { id: 'big', label: '超大包廂' },
 ];
 
-// 住宿空間已拍：白天、晚上（晚上為拍攝輔助網頁的 0.5x 照片）；陽台三種配置為白天。其他燈光尚未拍攝，先顯示白天並提示
-const SHOT_LIGHTS: Light[] = ['day', 'evening'];
+// 早上已經拍好的照片，例如 'c2-1_morning'、'a7-3_morning_single'；補拍後把檔名加進來
+const MORNING_SHOTS = new Set<string>([]);
 
-// 住宿空間依燈光；陽台依布簾配置
-const panoUrl = (node: TourNode, light: Light, curtain: Curtain) =>
-  node.space === 'balcony'
-    ? `${import.meta.env.BASE_URL}tour/${node.id}_${curtain}.jpg`
-    : `${import.meta.env.BASE_URL}tour/${node.id}_${SHOT_LIGHTS.includes(light) ? light : 'day'}.jpg`;
-
-/** 某停留點的地面箭頭：每個相連的停留點一個；方向太接近時左右分開，才點得到 */
-// 實景照片中實際可走的缺口方向（度）：依照片裡層架、推車、樹枝、側門的位置校正，覆蓋平面圖推算值
-const PHOTO_ARROW: Record<string, number> = {
-  'c1>a1': 15, // B 層架與推車之間
-  'a1>c1': 195,
-  'c6>a6': 15, // 中島籠與 F 樹枝之間
-  'a6>c6': 185,
-  'a6>a7': 78, // 東側落地門（門口開著的那一扇，不是旁邊的固定玻璃）
-  'a7>a6': 260,
+// 停留點座標（公分）：x 由西往東、z 由北往南
+const NODES: Record<string, [number, number]> = {
+  'c2-1': [143, 345], 'c3-2': [315, 345], 'c5-1': [487, 345], 'c6-1': [602, 345],
+  'a6-3': [602, 115], 'a5-3': [487, 115], 'a3-4': [315, 115], 'a2-3': [143, 115],
+  'a7-3': [720, 115], 'a8-3': [850, 115], 'b8-3': [850, 268], 'c8-1': [850, 345], 'c7-1': [720, 345], 'b7-3': [720, 268],
 };
+const LINKS = [
+  'c2-1 c3-2', 'c3-2 c5-1', 'c5-1 c6-1', 'c6-1 a6-3', 'c6-1 c7-1', 'a6-3 a5-3', 'a5-3 a3-4', 'a3-4 a2-3', 'a2-3 c2-1',
+  'a6-3 a7-3', 'a7-3 a8-3', 'a7-3 b7-3', 'a8-3 b8-3', 'b7-3 b8-3', 'b7-3 c7-1', 'b8-3 c8-1', 'c7-1 c8-1',
+].map((s) => s.split(' '));
+const DOOR_BEARING: Record<string, number> = { 'a7-3>a6-3': 260 }; // 門口實際打開的那一扇
 
-function arrowsFor(id: string): { bearing: number; target: string }[] {
-  const here = NODE_BY_ID.get(id)!;
-  const arrows = here.links.map((t) => ({
-    bearing: PHOTO_ARROW[`${id}>${t}`] ?? arrowBearing(here, NODE_BY_ID.get(t)!),
-    target: t,
-  }));
-  for (let i = 0; i < arrows.length; i++) {
-    for (let j = i + 1; j < arrows.length; j++) {
-      const diff = ((arrows[j].bearing - arrows[i].bearing + 540) % 360) - 180;
-      if (Math.abs(diff) < 45) {
-        const mid = arrows[i].bearing + diff / 2;
-        const half = (diff >= 0 ? 45 : -45) / 2;
-        arrows[i].bearing = mid - half;
-        arrows[j].bearing = mid + half;
-      }
-    }
+const isBalcony = (id: string) => NODES[id][0] > 688;
+const bearing = (a: string, b: string) =>
+  (Math.atan2(NODES[b][0] - NODES[a][0], -(NODES[b][1] - NODES[a][1])) * 180) / Math.PI;
+const meters = (a: string, b: string) => Math.hypot(NODES[b][0] - NODES[a][0], NODES[b][1] - NODES[a][1]) / 100;
+const neighbors = (id: string) => LINKS.filter((l) => l.includes(id)).map((l) => (l[0] === id ? l[1] : l[0]));
+/** 角度差，-180～180 */
+const turn = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
+/** C6-1 與 C7-1 中間隔著玻璃，只能一格一格走，不能從遠處直接跳過去 */
+const singleStep = (a: string, b: string) => [a, b].sort().join() === 'c6-1,c7-1';
+
+interface View {
+  at: string;
+  time: Time;
+  box: Box;
+}
+const keyOf = (v: View, id = v.at) => `${id}_${v.time}${isBalcony(id) ? `_${v.box}` : ''}`;
+const hasPhoto = (key: string) => !key.includes('_morning') || MORNING_SHOTS.has(key);
+const canWalk = (v: View, id: string) =>
+  (!isBalcony(id) || BALCONY_TIMES.some((t) => t.id === v.time)) && hasPhoto(keyOf(v, id));
+const urlOf = (key: string, size: '4k' | '8k') => `${import.meta.env.BASE_URL}tour/360/${key}_${size}.webp`;
+
+/** 同一個方向一路走到底會經過的點，由近到遠 */
+function lineOf(v: View, first: string): string[] {
+  const out = [first];
+  if (singleStep(v.at, first)) return out;
+  const dir = bearing(v.at, first);
+  let here = first;
+  for (;;) {
+    const next = neighbors(here).find(
+      (n) =>
+        n !== v.at && !out.includes(n) && canWalk(v, n) && !singleStep(here, n) && Math.abs(turn(bearing(here, n), dir)) < 25,
+    );
+    if (!next) return out;
+    out.push(next);
+    here = next;
   }
-  return arrows;
 }
 
-const EYE_HEIGHT = 1.65; // 鏡頭高度約成人站立視線
-// 垂直視角：75° 廣角會讓畫面兩側明顯拉扯、照片放大後變糊；64° 接近手機原生視角
+const EYE = 1.48; // 相機高度（公尺）
 const FOV = 64;
-// 全景照片實際拍到的垂直範圍約水平線 ±47°，再往上下是模糊補色
-const PHOTO_HALF_SPAN = 47;
-const ARROW_DIST = 2.6;
 const FADE_MS = 700;
+const PITCH_LIMIT = 85;
+const REACH_ANGLE = 60; // 指的方向左右 60 度內有路才能走
+const rad = THREE.MathUtils.degToRad;
+
+type Status = 'loading' | 'ready' | 'error';
+interface Aim {
+  to: string;
+  far: string;
+  way: number;
+  dir: [number, number];
+  reach: number;
+  max: number;
+  floor: boolean;
+}
 
 export function StreetViewTour() {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [nodeId, setNodeId] = useState('c1');
-  const [light, setLight] = useState<Light>('day');
-  const [curtain, setCurtain] = useState<Curtain>('multi');
-  const apiRef = useRef<{
-    show: (url: string, opts?: { travelBearing?: number }) => void;
-    setArrows: (arrows: { bearing: number; target: string }[]) => void;
-  } | null>(null);
-  const onArrowRef = useRef<(target: string) => void>(() => {});
+  const [view, setView] = useState<View>({ at: 'c2-1', time: 'evening', box: 'multi' });
+  const [status, setStatus] = useState<Status>('loading');
+  const [touch, setTouch] = useState(false);
+  const travelRef = useRef<number | undefined>(undefined);
+  const goRef = useRef<(from: View, to: string) => void>(() => {});
+  const showRef = useRef<((v: View, travel?: number) => void) | null>(null);
 
-  const node = NODE_BY_ID.get(nodeId)!;
+  goRef.current = (from, to) => {
+    travelRef.current = bearing(from.at, to); // 移動後面向行進方向
+    setView({ ...from, at: to });
+  };
 
-  // ---- 建立 three.js 場景（只建立一次，切換燈光／布簾／定點都只換貼圖） ----
+  // 場景只建立一次，切換燈光／布簾／停留點都只換貼圖
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.touchAction = 'none';
-    renderer.domElement.style.cursor = 'grab';
-    mount.appendChild(renderer.domElement);
-
+    const el = renderer.domElement;
+    el.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none';
+    mount.appendChild(el);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    const loader = new THREE.TextureLoader();
-    const cache = new Map<string, Promise<THREE.Texture>>();
-    const load = (url: string) => {
-      let p = cache.get(url);
+    const aniso = renderer.capabilities.getMaxAnisotropy();
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    const sharp = !coarse && renderer.capabilities.maxTextureSize >= 8192;
+
+    // 兩層全景球：上層淡入新畫面，下層保留舊畫面，避免黑屏
+    const sphere = new THREE.SphereGeometry(50, 128, 64);
+    sphere.scale(-1, 1, 1);
+    const makeLayer = () => {
+      const m = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      scene.add(m);
+      return m;
+    };
+    let back = makeLayer();
+    let front = makeLayer();
+
+    // 貼在地面的圖案：電腦是跟著滑鼠的圓盤，手機是畫面下方的白色箭頭
+    const paint = (draw: (g: CanvasRenderingContext2D) => void) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 512;
+      const g = c.getContext('2d')!;
+      g.lineCap = g.lineJoin = 'round';
+      draw(g);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = aniso;
+      return t;
+    };
+    const vee = (g: CanvasRenderingContext2D, width: number, color: string) => {
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.beginPath();
+      g.moveTo(146, 308);
+      g.lineTo(256, 198);
+      g.lineTo(366, 308);
+      g.stroke();
+    };
+    const discTex = paint((g) => {
+      g.beginPath();
+      g.arc(256, 256, 212, 0, 7);
+      g.fillStyle = 'rgba(225,225,222,.5)';
+      g.fill();
+      g.lineWidth = 20;
+      g.strokeStyle = 'rgba(255,255,255,.85)';
+      g.stroke();
+      vee(g, 44, 'rgba(52,50,47,.92)');
+    });
+    const arrowTex = paint((g) => {
+      g.shadowColor = 'rgba(0,0,0,.75)';
+      g.shadowBlur = 24;
+      g.shadowOffsetY = 26;
+      vee(g, 54, '#fff');
+    });
+    const plane = new THREE.PlaneGeometry(1, 1);
+    plane.rotateX(-Math.PI / 2);
+    const markMat = new THREE.MeshBasicMaterial({ map: discTex, transparent: true, depthTest: false, depthWrite: false });
+    const mark = new THREE.Mesh(plane, markMat);
+    mark.renderOrder = 10;
+    mark.visible = false;
+    scene.add(mark);
+
+    let current: View | null = null;
+    let ways: { to: string; deg: number }[] = [];
+    let yaw = 90;
+    let pitch = -6;
+    let fading = false;
+    let fadeStart = 0;
+    let fovFrom = FOV;
+    let busy = false; // 移動中不再接受點擊，點兩下的第二下才不會多走一次
+    let markOn = false;
+    let isTouch = coarse;
+    let mouse: THREE.Vector2 | null = null;
+    let aim: Aim | null = null;
+    let token = 0;
+    let disposed = false;
+    setTouch(coarse);
+
+    // 只快取下載好的檔案，貼圖用完就釋放，手機記憶體才夠
+    const blobs = new Map<string, Promise<Blob>>();
+    const grab = (url: string) => {
+      let p = blobs.get(url);
       if (!p) {
-        p = loader.loadAsync(url).then((t) => {
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.anisotropy = maxAniso; // 俯仰時地板與天花板的斜向細節保持清楚
-          return t;
+        p = fetch(url).then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.blob();
         });
-        cache.set(url, p);
+        p.catch(() => blobs.delete(url));
+        blobs.set(url, p);
+        if (blobs.size > 24) blobs.delete(blobs.keys().next().value!);
       }
       return p;
     };
-
-    // 兩層全景球：上層淡入新畫面，下層保留舊畫面，避免黑屏／白屏
-    const sphereGeo = new THREE.SphereGeometry(50, 128, 64) // 分段加倍：直線（層架、門框）不再折彎;
-    sphereGeo.scale(-1, 1, 1);
-    const makeLayer = (order: number) => {
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-      const mesh = new THREE.Mesh(sphereGeo, mat);
-      mesh.rotation.y = Math.PI / 2; // 讓全景圖左緣（北方）對準 -Z
-      mesh.renderOrder = order;
-      scene.add(mesh);
-      return mesh;
-    };
-    let back = makeLayer(0);
-    let front = makeLayer(1);
-
-    // 視角（羅盤方位、俯仰角）
-    let yaw = 90; // 從入口 C1 面向東（南側走道）
-    let pitch = -6;
-    let fadeStart = 0;
-    let fading = false;
-    let fovFrom = FOV;
-    // 俯仰上限：畫面上下緣最多只超出實拍範圍 3°，避免整片拉進模糊區
-    const pitchLimit = () => Math.max(0, PHOTO_HALF_SPAN + 3 - camera.fov / 2);
-
-    const applyCamera = () => {
-      const b = THREE.MathUtils.degToRad(yaw);
-      const p = THREE.MathUtils.degToRad(pitch);
-      camera.position.set(0, 0, 0);
-      camera.lookAt(Math.sin(b) * Math.cos(p), Math.sin(p), -Math.cos(b) * Math.cos(p));
+    const load = async (url: string) => {
+      const src = URL.createObjectURL(await grab(url));
+      try {
+        const t = await new THREE.TextureLoader().loadAsync(src);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = aniso;
+        return t;
+      } finally {
+        URL.revokeObjectURL(src);
+      }
     };
 
-    // 地面箭頭（白色半透明、貼在地板上，指向相鄰定點）
-    const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 0.42);
-    arrowShape.lineTo(0.34, 0.02);
-    arrowShape.lineTo(0.16, 0.02);
-    arrowShape.lineTo(0.16, -0.34);
-    arrowShape.lineTo(-0.16, -0.34);
-    arrowShape.lineTo(-0.16, 0.02);
-    arrowShape.lineTo(-0.34, 0.02);
-    arrowShape.closePath();
-    const arrowGeo = new THREE.ShapeGeometry(arrowShape);
-    arrowGeo.rotateX(-Math.PI / 2); // 平躺在地面，箭頭尖端朝 -Z
-    const arrowGroup = new THREE.Group();
-    scene.add(arrowGroup);
-    let arrowMeshes: THREE.Mesh[] = [];
-
-    const setArrows = (arrows: { bearing: number; target: string }[]) => {
-      arrowMeshes.forEach((m) => {
-        arrowGroup.remove(m);
-        (m.material as THREE.Material).dispose();
-      });
-      arrowMeshes = arrows.map(({ bearing, target }) => {
-        const mat = new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.55,
-          depthTest: false,
-        });
-        const m = new THREE.Mesh(arrowGeo, mat);
-        const b = THREE.MathUtils.degToRad(bearing);
-        m.position.set(Math.sin(b) * ARROW_DIST, -EYE_HEIGHT, -Math.cos(b) * ARROW_DIST);
-        m.rotation.y = -b;
-        m.renderOrder = 10;
-        m.userData.target = target;
-        m.userData.bearing = bearing;
-        arrowGroup.add(m);
-        return m;
-      });
-    };
-
-    const show = (url: string, opts?: { travelBearing?: number }) => {
-      void load(url).then((tex) => {
-        // 舊的上層變成下層，新的貼圖放上層淡入
-        const tmp = back;
-        back = front;
-        front = tmp;
+    showRef.current = async (v, travel) => {
+      const mine = ++token;
+      const key = keyOf(v);
+      current = v;
+      if (!hasPhoto(key)) {
+        ways = [];
+        busy = false;
+        return;
+      }
+      setStatus('loading');
+      busy = true;
+      try {
+        const tex = await load(urlOf(key, '4k'));
+        if (mine !== token || disposed) return tex.dispose();
+        [back, front] = [front, back];
         back.renderOrder = 0;
         front.renderOrder = 1;
-        (back.material as THREE.MeshBasicMaterial).opacity = 1;
-        const mat = front.material as THREE.MeshBasicMaterial;
-        mat.map = tex;
-        mat.needsUpdate = true;
-        mat.opacity = 0;
+        if (back.material.map) back.material.opacity = 1;
+        const setMap = (t: THREE.Texture) => {
+          front.material.map?.dispose();
+          front.material.map = t;
+          front.material.needsUpdate = true;
+        };
+        setMap(tex);
+        front.material.opacity = 0;
+        fovFrom = camera.fov;
+        if (travel !== undefined) {
+          yaw = travel;
+          pitch = -6;
+          fovFrom = 58; // 往前「走」的感覺
+        }
         fadeStart = performance.now();
         fading = true;
-        if (opts?.travelBearing !== undefined) {
-          // 換定點：往前「走」的感覺（視角收窄後回復），並轉向行進方向
-          fovFrom = 58;
-          yaw = opts.travelBearing;
-          pitch = -6;
-        } else {
-          fovFrom = camera.fov;
+        ways = neighbors(v.at)
+          .filter((id) => canWalk(v, id))
+          .map((to) => ({ to, deg: DOOR_BEARING[`${v.at}>${to}`] ?? bearing(v.at, to) }));
+        setStatus('ready');
+        // 先把隔壁停留點抓好，走過去才不用等
+        ways.forEach((w) => void grab(urlOf(keyOf(v, w.to), '4k')).catch(() => {}));
+        if (!sharp) return;
+        await new Promise((r) => setTimeout(r, FADE_MS + 200));
+        if (mine !== token || disposed) return;
+        const fine = await load(urlOf(key, '8k')).catch(() => null); // 補不到 8K 就維持 4K
+        if (!fine) return;
+        if (mine !== token || disposed) return fine.dispose();
+        setMap(fine);
+      } catch {
+        if (mine === token && !disposed) {
+          busy = false;
+          setStatus('error');
         }
-      });
+      }
     };
-    apiRef.current = { show, setArrows };
 
-    // 拖曳環視（滑鼠左鍵／手機單指）；不提供縮放
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let downX = 0;
-    let downY = 0;
+    /** 畫面上某一點指到哪裡：floor＝指到走得到的地面，否則算遠方（最遠的點） */
     const raycaster = new THREE.Raycaster();
-    const ndc = new THREE.Vector2();
+    const pick = (p: THREE.Vector2): Aim | null => {
+      if (!current || !ways.length) return null;
+      raycaster.setFromCamera(p, camera);
+      const d = raycaster.ray.direction;
+      const flat = Math.hypot(d.x, d.z) || 1e-6;
+      const deg = (Math.atan2(d.x, -d.z) * 180) / Math.PI;
+      const way = ways.reduce((a, b) => (Math.abs(turn(b.deg, deg)) < Math.abs(turn(a.deg, deg)) ? b : a));
+      const off = Math.abs(turn(way.deg, deg));
+      if (off > REACH_ANGLE) return null;
+      const v = current;
+      const reach = d.y < -0.01 ? (EYE * flat) / -d.y : Infinity;
+      const line = lineOf(v, way.to);
+      const far = line[line.length - 1];
+      const max = Math.max(3, meters(v.at, far));
+      const along = reach * Math.cos(rad(off));
+      const passed = line.filter((id) => meters(v.at, id) <= along + 0.4);
+      const to = reach > max + 1 ? far : (passed[passed.length - 1] ?? line[0]);
+      return { to, far, way: way.deg, dir: [d.x / flat, d.z / flat], reach, max, floor: reach <= max + 1 };
+    };
+    const below = new THREE.Vector2(0, -0.62);
+    const placeMark = () => {
+      const p = isTouch ? below : mouse;
+      aim = p && !busy ? pick(p) : null; // 沒路的方向不顯示圖案
+      mark.visible = !!aim;
+      if (!aim) {
+        markOn = false;
+        return;
+      }
+      if (isTouch) {
+        const { way } = aim;
+        aim.to = ways.find((w) => w.deg === way)!.to;
+      }
+      const r = THREE.MathUtils.clamp(aim.reach, isTouch ? 1.2 : 0.5, isTouch ? 3.4 : aim.max);
+      mark.position.set(aim.dir[0] * r, -EYE, aim.dir[1] * r);
+      const want = -rad(aim.way) - mark.rotation.y;
+      mark.rotation.y += Math.atan2(Math.sin(want), Math.cos(want)) * (markOn ? 0.25 : 1);
+      markOn = true;
+      mark.scale.setScalar(isTouch ? 0.62 : 0.8 * Math.max(1, r / 4));
+      markMat.map = isTouch ? arrowTex : discTex;
+    };
+
+    // 拖曳環視（滑鼠／手機單指）；不提供縮放
+    const toNdc = (e: MouseEvent) => {
+      const r = el.getBoundingClientRect();
+      return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    };
+    /** 手機：手指有沒有按在箭頭上（範圍放寬，比較好按） */
+    const onMark = (e: MouseEvent) => {
+      if (!mark.visible) return false;
+      const v = mark.position.clone().project(camera);
+      const r = el.getBoundingClientRect();
+      return (
+        Math.abs(((v.x + 1) / 2) * r.width + r.left - e.clientX) < 64 &&
+        Math.abs(((1 - v.y) / 2) * r.height + r.top - e.clientY) < 44
+      );
+    };
+    const track = (e: PointerEvent) => {
+      const t = e.pointerType === 'touch';
+      if (t !== isTouch) setTouch(t);
+      isTouch = t;
+      mouse = t ? null : toNdc(e);
+    };
+    let drag: { id: number; x: number; y: number; x0: number; y0: number } | null = null;
+    let tap = { t: 0, x: 0, y: 0 };
     const onDown = (e: PointerEvent) => {
-      dragging = true;
-      lastX = downX = e.clientX;
-      lastY = downY = e.clientY;
-      renderer.domElement.setPointerCapture(e.pointerId);
-      renderer.domElement.style.cursor = 'grabbing';
+      track(e);
+      if (drag) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+      el.setPointerCapture(e.pointerId);
+      el.style.cursor = 'grabbing';
     };
     const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      const k = camera.fov / Math.max(1, renderer.domElement.clientHeight);
-      yaw -= (e.clientX - lastX) * k;
-      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * k, -pitchLimit(), pitchLimit());
-      lastX = e.clientX;
-      lastY = e.clientY;
+      track(e);
+      if (drag?.id !== e.pointerId) return;
+      const k = camera.fov / Math.max(1, el.clientHeight);
+      yaw -= (e.clientX - drag.x) * k;
+      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag.y) * k, -PITCH_LIMIT, PITCH_LIMIT);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
     };
-    let lastTap = 0;
-    let lastTapX = 0;
-    let lastTapY = 0;
-    const goForward = () => {
-      let best: THREE.Mesh | null = null;
-      let bestDiff = 60;
-      for (const m of arrowMeshes) {
-        const diff = Math.abs(((((m.userData.bearing as number) - yaw) % 360) + 540) % 360 - 180);
-        if (diff <= bestDiff) {
-          bestDiff = diff;
-          best = m;
-        }
-      }
-      if (best) onArrowRef.current(best.userData.target as string);
+    const onCancel = (e: PointerEvent) => {
+      if (drag?.id !== e.pointerId) return;
+      drag = null;
+      el.style.cursor = 'grab';
+    };
+    const onLeave = () => {
+      mouse = null;
+    };
+    const go = (to: string) => {
+      busy = true;
+      tap.t = 0;
+      goRef.current(current!, to);
     };
     const onUp = (e: PointerEvent) => {
-      dragging = false;
-      renderer.domElement.style.cursor = 'grab';
-      // 幾乎沒拖動 → 視為點擊，檢查是否點到地面箭頭
-      if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
-        const r = renderer.domElement.getBoundingClientRect();
-        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-        raycaster.setFromCamera(ndc, camera);
-        const hit = raycaster.intersectObjects(arrowMeshes, false)[0];
-        if (hit) {
-          onArrowRef.current(hit.object.userData.target as string);
-          lastTap = 0;
-          return;
-        }
-        // 點畫面兩下（300ms 內、位置相近）＝往前走：走向最接近目前視線方向的箭頭（±60° 內）
-        const now = performance.now();
-        if (now - lastTap < 300 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
-          lastTap = 0;
-          goForward();
-        } else {
-          lastTap = now;
-          lastTapX = e.clientX;
-          lastTapY = e.clientY;
-        }
-      }
+      if (drag?.id !== e.pointerId) return;
+      const d = drag;
+      onCancel(e);
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) >= 6 || busy) return;
+      placeMark();
+      if (aim && (isTouch ? onMark(e) : aim.floor)) return go(aim.to);
+      const now = performance.now();
+      if (now - tap.t < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 40) {
+        tap.t = 0;
+        const k = pick(toNdc(e));
+        if (k) go(k.to);
+      } else tap = { t: now, x: e.clientX, y: e.clientY };
     };
-    const onWheel = (e: WheelEvent) => e.preventDefault(); // 禁止滾輪縮放
-    renderer.domElement.addEventListener('pointerdown', onDown);
-    renderer.domElement.addEventListener('pointermove', onMove);
-    renderer.domElement.addEventListener('pointerup', onUp);
-    renderer.domElement.addEventListener('pointercancel', onUp);
-    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+    const onWheel = (e: WheelEvent) => e.preventDefault();
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onCancel);
+    el.addEventListener('pointerleave', onLeave);
+    el.addEventListener('wheel', onWheel, { passive: false });
 
-    const resize = () => {
+    const ro = new ResizeObserver(() => {
       const w = mount.clientWidth;
-      const h = mount.clientHeight;
+      const h = Math.max(1, mount.clientHeight);
       renderer.setSize(w, h, false);
-      camera.aspect = w / Math.max(1, h);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-    };
-    const ro = new ResizeObserver(resize);
+    });
     ro.observe(mount);
-    resize();
 
-    let raf = 0;
-    const tick = () => {
+    renderer.setAnimationLoop(() => {
       if (fading) {
         const t = Math.min(1, (performance.now() - fadeStart) / FADE_MS);
         const ease = t * t * (3 - 2 * t);
-        (front.material as THREE.MeshBasicMaterial).opacity = ease;
+        front.material.opacity = ease;
         camera.fov = fovFrom + (FOV - fovFrom) * ease;
         camera.updateProjectionMatrix();
         if (t >= 1) {
           fading = false;
-          (back.material as THREE.MeshBasicMaterial).opacity = 0;
+          busy = false;
+          back.material.opacity = 0;
         }
       }
-      // 箭頭隨視角略為呼吸閃爍，提示可以點
-      arrowMeshes.forEach((m) => {
-        (m.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(performance.now() / 500) * 0.08;
-      });
-      applyCamera();
+      const b = rad(yaw);
+      const p = rad(pitch);
+      camera.lookAt(Math.sin(b) * Math.cos(p), Math.sin(p), -Math.cos(b) * Math.cos(p));
+      camera.updateMatrixWorld();
+      placeMark();
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-
-    // 預先載入住宿空間的白天全景，換定點時不需等待
-    NODES.filter((n) => n.space === 'room').forEach((n) => void load(panoUrl(n, 'day', 'multi')));
+    });
 
     return () => {
-      cancelAnimationFrame(raf);
+      disposed = true;
+      showRef.current = null;
+      renderer.setAnimationLoop(null);
       ro.disconnect();
-      renderer.domElement.removeEventListener('pointerdown', onDown);
-      renderer.domElement.removeEventListener('pointermove', onMove);
-      renderer.domElement.removeEventListener('pointerup', onUp);
-      renderer.domElement.removeEventListener('pointercancel', onUp);
-      renderer.domElement.removeEventListener('wheel', onWheel);
-      cache.forEach((p) => void p.then((t) => t.dispose()));
-      sphereGeo.dispose();
-      arrowGeo.dispose();
-      renderer.dispose();
-      mount.removeChild(renderer.domElement);
-      apiRef.current = null;
+      [back, front].forEach((m) => {
+        m.material.map?.dispose();
+        m.material.dispose();
+      });
+      [discTex, arrowTex, markMat, plane, sphere, renderer].forEach((x) => x.dispose());
+      el.remove();
     };
   }, []);
 
-  // ---- 箭頭：只連到有實際通道的停留點 ----
   useEffect(() => {
-    apiRef.current?.setArrows(arrowsFor(nodeId));
-  }, [nodeId]);
-
-  // ---- 顯示目前停留點＋燈光（住宿空間）／布簾配置（陽台）的全景 ----
-  const travelRef = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    apiRef.current?.show(panoUrl(node, light, curtain), { travelBearing: travelRef.current });
+    showRef.current?.(view, travelRef.current);
     travelRef.current = undefined;
-  }, [node, light, curtain]);
+  }, [view]);
 
-  onArrowRef.current = (target: string) => {
-    // 移動後一律維持行進方向（往東走就繼續面東），不自動轉向；走到底就看不到箭頭，需自己轉身
-    travelRef.current = bearingBetween(node, NODE_BY_ID.get(target)!);
-    setNodeId(target);
-  };
-
-  const inBalcony = node.space === 'balcony';
-  const notShot = !inBalcony && !SHOT_LIGHTS.includes(light);
-  const lightLabel = LIGHTS.find((l) => l.id === light)!.label;
+  const balcony = isBalcony(view.at);
+  const missing = !hasPhoto(keyOf(view));
+  const group = <T extends string>(label: string, items: { id: T; label: string }[], now: T, pickItem: (id: T) => void) => (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5 sm:justify-end">
+      {items.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          aria-pressed={i.id === now}
+          onClick={() => pickItem(i.id)}
+          className={`pointer-events-auto min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
+            i.id === now ? 'bg-white text-ink shadow' : 'bg-black/45 text-white hover:bg-black/60'
+          }`}
+        >
+          {i.label}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div
       data-no-swipe
-      className="relative h-[70vh] min-h-[420px] w-full overflow-hidden rounded-2xl border border-line bg-[#2a2622]"
+      data-tour={`${keyOf(view)} ${missing ? 'missing' : status}`}
+      className="relative h-[70vh] min-h-[420px] w-full select-none overflow-hidden rounded-2xl border border-line bg-[#2a2622]"
     >
       <div ref={mountRef} className="absolute inset-0" />
-
-      {/* 左上：目前位置 */}
-      <div className={`pointer-events-none absolute left-3 rounded-xl bg-black/45 top-14 sm:top-3 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm`}>
-        {inBalcony ? CURTAINS.find((c) => c.id === curtain)!.space : '住宿空間'}・{node.name}
+      {missing && (
+        <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center bg-[#2a2622] px-6 text-center text-white/85">
+          早上的照片準備中
+        </p>
+      )}
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-start gap-1.5 sm:items-end">
+        {group('切換時間或燈光', balcony ? BALCONY_TIMES : TIMES, view.time, (time) => setView({ ...view, time }))}
+        {balcony && group('切換包廂', BOXES, view.box, (box) => setView({ ...view, box }))}
       </div>
-
-      {/* 右上：住宿空間切換燈光；陽台切換布簾配置 */}
-      <div className="absolute left-3 right-3 top-3 flex flex-wrap justify-end gap-1.5 sm:left-auto">
-        {inBalcony
-          ? CURTAINS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setCurtain(c.id)}
-                className={`min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
-                  curtain === c.id ? 'bg-white text-ink shadow' : 'bg-black/40 text-white hover:bg-black/55'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))
-          : LIGHTS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => setLight(l.id)}
-                className={`min-h-9 rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
-                  light === l.id ? 'bg-white text-ink shadow' : 'bg-black/40 text-white hover:bg-black/55'
-                }`}
-              >
-                {l.label}
-              </button>
-            ))}
-      </div>
-
-      {/* 說明：模糊區域＝待補拍 */}
-      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[70%] rounded-lg bg-black/40 px-2.5 py-1.5 text-xs leading-4 text-white/85 sm:max-w-xs">
-        {notShot
-          ? `「${lightLabel}」環景尚未拍攝，目前顯示白天`
-          : '拖曳環視・點箭頭或點兩下畫面前進・模糊區域為未拍到的範圍'}
-      </div>
-
+      {!missing && (
+        <div className="pointer-events-none absolute bottom-3 left-3 max-w-[80%] rounded-lg bg-black/45 px-2.5 py-1.5 text-xs leading-4 text-white">
+          {status === 'loading'
+            ? '載入中…'
+            : status === 'error'
+              ? '這張照片載入失敗，請重新整理'
+              : touch
+                ? '滑動環視・按箭頭前進一格，遠方點兩下直接過去'
+                : '拖曳環視・按地上的箭頭走過去，遠方點兩下直接過去'}
+        </div>
+      )}
     </div>
   );
 }
