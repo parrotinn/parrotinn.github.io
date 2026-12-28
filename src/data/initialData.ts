@@ -437,6 +437,16 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       description: '由專人協助餵食兩種或兩種以上之藥品／奶粉。（需自備備品）',
       active: true,
     },
+    {
+      id: 'svc-paid-flight',
+      name: '7. 收費放風',
+      category: '放風服務',
+      price: 150,
+      unit: 'per_bird_time',
+      unitLabel: '一隻一次',
+      description: '一定會安排 15 分鐘放風，並提供 1 分鐘內的縮時影片。鳥寶喜歡的話，還有水霧洗澡（秋冬太冷不洗）。',
+      active: true,
+    },
   ],
   shuttleRates: [
     {
@@ -567,9 +577,9 @@ export const INITIAL_DATA_STORE: InnDataStore = {
   announcements: [
     {
       id: 'ann-1',
-      title: '試營運期間陽台放風服務不額外收費',
+      title: '陽台放風服務：免費與收費兩種',
       date: '2026-12-01',
-      content: '預約住宿時備註是否參加放風，我們會依鳥寶狀況與安全考量參酌安排，並依安全分批原則獨立放風。',
+      content: '免費放風於工作人員有空時安排；收費放風一隻一次 150 元，一定會安排。',
       active: true,
     },
     {
@@ -1653,12 +1663,13 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       id: 'cb-free-flight',
       categoryId: 'custom',
       subItemId: 'free-flight',
-      title: '放風服務（試營運不收費）',
+      title: '放風服務',
       paragraphs: [
-        '多功能陽台區域日常作為清洗鳥籠的空間，有放風需求時會調整成棲木放風區，作為鳥寶放風的空間使用。',
-        '陽台部分可靈活調整成圍幕、大包廂或雙包廂，無論是單隻還是多隻鳥寶，都能在這裡盡情享受放風的樂趣。如果天氣晴朗，您的鳥寶還可以在陽光下沐浴或洗澡呢！',
-        '目前陽台放風服務處於試營運階段，暫不額外收費；預約住宿時可備註是否參加放風，我們會依鳥寶狀況與安全考量參酌安排，並依安全分批原則獨立放風，因此不一定每隻鳥寶都會安排放風。',
+        '多功能陽台區域平時作為清洗鳥籠的空間，有放風需求時則會調整為棲木放風區，提供鳥寶活動使用。',
+        '陽台空間可依需求靈活調整為單包廂、雙包廂或超大包廂，無論單隻或多隻鳥寶，都能依空間配置安排放風。如果天氣晴朗，鳥寶還有機會在陽光下沐浴或洗澡！',
+        '目前陽台放風服務提供收費放風與免費放風兩種選擇。預約住宿時可備註是否參加放風，我們會依鳥寶狀況與安全考量參酌安排，並依安全分批原則獨立放風，因此不一定每隻鳥寶都會安排放風。',
       ],
+      specialWidget: 'flight-compare',
       mediaIds: [
         'flight-day-pano',
         'flight-day-cockatoo1',

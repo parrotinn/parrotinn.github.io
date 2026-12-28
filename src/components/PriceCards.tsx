@@ -4,6 +4,7 @@ import type { BirdPriceTier } from '../types/inn';
 import {
   MAX_DISCOUNT,
   roundToNearestTen,
+  SIMPLE_STAY_OFF,
   stayTierPct,
   WEB_PROMO_MAX_NIGHTS,
   WEB_PROMO_PCT,
@@ -17,7 +18,7 @@ const STAY_OPTIONS = [
   { id: '28+', label: '28 天以上', nights: 28 },
 ];
 
-type PromoKind = 'web' | 'task' | 'multi' | 'pair';
+type PromoKind = 'web' | 'simple' | 'task' | 'multi' | 'pair';
 
 interface PromoOption {
   id: string;
@@ -33,13 +34,19 @@ interface PromoOption {
 /** 其他優惠按鈕：同一排，每種優惠之間用直線分開（label 只是程式內的分類名稱，不顯示） */
 const PROMO_GROUPS: { label: string; options: PromoOption[] }[] = [
   {
-    label: '官網活動',
+    label: '官網活動與住宿方案',
     options: [
       {
         id: 'web',
         kind: 'web',
         title: '官網活動',
         detail: `首次住宿出示官網活動截圖 9 折（12/1–3/31 入住、住 ${WEB_PROMO_MAX_NIGHTS} 晚內）`,
+      },
+      {
+        id: 'simple',
+        kind: 'simple',
+        title: '純住宿',
+        detail: `不餵水果、不拍照片影片，每隻每晚減 ${SIMPLE_STAY_OFF} 元；不能與任何優惠合併（包含天數優惠）`,
       },
     ],
   },
@@ -68,7 +75,7 @@ const PROMO_GROUPS: { label: string; options: PromoOption[] }[] = [
       {
         id: 'google-review',
         kind: 'task',
-        title: 'Google 好評',
+        title: '地圖好評',
         detail: '在 Google 地圖留下好評 95 折',
       },
       {
@@ -223,7 +230,7 @@ function ScrollRow({
  */
 export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: string }) {
   const [open, setOpen] = useState(false);
-  // 預設：中小型鳥、6 天以下、官網活動＋Google 好評＋FB 分享＋FB 打卡（剛好折到 75 折）
+  // 預設：中小型鳥、6 天以下、官網活動＋地圖好評＋FB 分享＋FB 打卡（剛好折到 75 折）；純住宿不能與優惠合併，所以不預選
   const [tierId, setTierId] = useState(tiers.find((t) => t.id === 'tier-350')?.id ?? tiers[0]?.id);
   const [stayId, setStayId] = useState('1-6');
   const [promos, setPromos] = useState<string[]>(['web', 'google-review', 'fb-share', 'fb-checkin']);
@@ -235,20 +242,22 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
   const pair = selected.find((o) => o.kind === 'pair');
   const webOn = selected.some((o) => o.kind === 'web');
   const tasks = selected.filter((o) => o.kind === 'task').length;
+  const off = selected.some((o) => o.kind === 'simple') ? SIMPLE_STAY_OFF : 0;
   const multiOn = selected.some((o) => o.kind === 'multi');
 
   const extraPct = 5 * tasks + (webOn ? WEB_PROMO_PCT : 0) + (multiOn ? 5 : 0);
+  /** 純住宿不能與任何優惠合併，折數一律 0 */
   const pctFor = (nights: number) =>
-    Math.min(MAX_DISCOUNT, (pair ? PAIR_DISCOUNT : 0) + stayTierPct(nights, false) + extraPct);
+    off > 0 ? 0 : Math.min(MAX_DISCOUNT, (pair ? PAIR_DISCOUNT : 0) + stayTierPct(nights, false) + extraPct);
   const stayPct = stayTierPct(stay.nights, false);
   const pct = pctFor(stay.nights);
   /** 已經折到上限（75 折）：按鈕都還能選，但合計最多 75 折，金額前面顯示「最低只要」 */
   const atMax = pct >= MAX_DISCOUNT;
 
   const rate = tier.nightlyRate;
-  const price = priceAt(rate, pct);
-  const hasDiscount = pct > 0;
-  const [cr, cg, cb] = priceColor(pct);
+  const price = priceAt(rate, pct) - off;
+  const hasDiscount = pct > 0 || off > 0;
+  const [cr, cg, cb] = priceColor(off > 0 ? (off / rate) * 100 : pct);
   const tone = `rgb(${cr}, ${cg}, ${cb})`;
   const toneBg = `rgba(${cr}, ${cg}, ${cb}, 0.12)`;
   const nextStay = STAY_OPTIONS[STAY_OPTIONS.indexOf(stay) + 1];
@@ -257,8 +266,10 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
   const togglePromo = (opt: PromoOption) => {
     setPromos((cur) => {
       if (cur.includes(opt.id)) return cur.filter((id) => id !== opt.id);
+      // 純住宿不能與任何優惠合併：選它就清掉其他，選其他就取消它
+      if (opt.kind === 'simple') return [opt.id];
       // 多鳥・同籠二選一；其他優惠可以複選，互不影響（合計最多 75 折）
-      let next = cur;
+      let next = cur.filter((id) => PROMO_BY_ID[id].kind !== 'simple');
       if (CAGE_KINDS.includes(opt.kind))
         next = next.filter((id) => !CAGE_KINDS.includes(PROMO_BY_ID[id].kind));
       return [...next, opt.id];
@@ -387,7 +398,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                 className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold transition-colors duration-500"
                 style={{ color: tone, backgroundColor: toneBg }}
               >
-                {zhe(pct)}
+                {off > 0 ? '純住宿' : zhe(pct)}
               </span>
             )}
             {hasDiscount && (

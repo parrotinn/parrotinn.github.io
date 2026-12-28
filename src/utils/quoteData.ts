@@ -129,7 +129,7 @@ export interface ServiceOption {
   note?: string;
 }
 
-/** 服務與規定.md 第 1–6 項（第 7 項指甲修剪金額不固定，另外處理） */
+/** 服務與規定.md 第 1–6 項（指甲修剪金額不固定，另外處理），以及官網的收費放風 */
 export const QUOTE_SERVICES: ServiceOption[] = [
   {
     id: 'incubator-temp',
@@ -183,6 +183,15 @@ export const QUOTE_SERVICES: ServiceOption[] = [
     priceLabel: '150 元／每隻每次',
     frequency: 'either',
     note: '兩種以上（含餵奶），需自備備品',
+  },
+  {
+    id: 'paid-flight',
+    name: '收費放風',
+    unitPrice: 150,
+    countUnit: '隻',
+    priceLabel: '150 元／每隻每次',
+    frequency: 'times',
+    note: '15 分鐘，附縮時影片',
   },
 ];
 

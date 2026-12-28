@@ -14,14 +14,24 @@ export const CNY_EARLIEST_CHECKOUT = '2027-02-10'; // 店內鳥籠最早離宿�
 export const CNY_SURCHARGE = 50; // 過年中每隻每晚加價
 export const MAX_DISCOUNT = 25; // 每隻鳥最多折 25%（75 折封頂）
 
-// ── 2027 官網預約優惠（首次住宿，出示活動截圖享 9 折）──────────
+// ── 2027 官網新客優惠（首次住宿，出示活動截圖享 9 折）──────────
 // 按活動任務計算：折扣加進任務折扣（與條件、活動優惠並用，仍受 75 折封頂），
 // 過年中不適用、同籠優惠的鳥不再加折；只折住宿費，客製化服務不打折。
 export const WEB_PROMO_PCT = 10;
 export const WEB_PROMO_START = '2026-12-01'; // 入住日在這段期間內才適用
 export const WEB_PROMO_END = '2027-03-31';
 export const WEB_PROMO_MAX_NIGHTS = 31; // 住宿一個月（含）以內
-export const WEB_PROMO_LABEL = '官網預約優惠9折';
+export const WEB_PROMO_LABEL = '官網新客9折';
+
+// ── 住宿方案：不餵水果、不拍照片影片 ────────────────────
+export const SIMPLE_STAY_NAME = '純住宿方案';
+export const SIMPLE_STAY_OFF = 50; // 每隻每晚減；不能和任何優惠合併（報價時要一起設 noDiscount）
+
+/** 純住宿方案折抵：過年中的晚上不減；沒有可減的晚上回傳 null */
+export function simpleStayDiscount(checkin: string, checkout: string, birds: number): QuoteService | null {
+  const times = getStayNightDates(checkin, checkout).filter((n) => !isCnyNight(n)).length;
+  return times > 0 && birds > 0 ? { name: SIMPLE_STAY_NAME, unitPrice: SIMPLE_STAY_OFF, count: birds, times } : null;
+}
 
 export interface QuoteBird {
   name: string;
@@ -51,9 +61,11 @@ export interface QuoteInput {
   checkout: string;
   selfCage?: boolean;
   tasks?: number;
-  /** 2027 官網預約優惠（首次住宿 9 折） */
+  /** 2027 官網新客優惠（首次住宿 9 折） */
   webPromo?: boolean;
   earlyBirdPaid?: boolean;
+  /** 選純住宿方案：天數、同籠、多鳥、早鳥、任務、官網新客全部不適用 */
+  noDiscount?: boolean;
   birds: QuoteBird[];
   services?: QuoteService[];
   /** 其他優惠（自訂名稱、單價、數量、次數），從總金額扣除 */
@@ -102,9 +114,10 @@ export interface QuoteSuccess {
   coversCny: boolean;
   cnyNights: number;
   earlyBirdPct: number;
+  noDiscount: boolean;
   stayTierPct: number;
   taskPct: number;
-  /** 官網預約優惠是否有算進去（有勾但不符資格時為 false，原因寫在 notes） */
+  /** 官網新客優惠是否有算進去（有勾但不符資格時為 false，原因寫在 notes） */
   webPromoApplied: boolean;
   cnyFactorPct: number;
   roles: BirdRole[];
@@ -271,8 +284,9 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
   }
 
   const selfCage = Boolean(input.selfCage);
-  const tasks = Math.max(0, Math.floor(input.tasks ?? 0));
-  const earlyPaid = input.earlyBirdPaid ?? true;
+  const noDiscount = Boolean(input.noDiscount);
+  const tasks = noDiscount ? 0 : Math.max(0, Math.floor(input.tasks ?? 0));
+  const earlyPaid = !noDiscount && (input.earlyBirdPaid ?? true);
   const notes: string[] = [];
 
   const nights = countNights(cin, cout);
@@ -297,13 +311,13 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
 
 
   const early = touches && covers && earlyPaid ? 5 : 0;
-  const stay = stayTierPct(nights, touches);
+  const stay = noDiscount ? 0 : stayTierPct(nights, touches);
   let webPromoApplied = false;
-  if (input.webPromo) {
+  if (input.webPromo && !noDiscount) {
     if (cin < WEB_PROMO_START || cin > WEB_PROMO_END) {
-      notes.push(`官網預約優惠只適用 ${shortDate(WEB_PROMO_START)}–${shortDate(WEB_PROMO_END)} 入住，這筆訂單不適用。`);
+      notes.push(`官網新客優惠只適用 ${shortDate(WEB_PROMO_START)}–${shortDate(WEB_PROMO_END)} 入住，這筆訂單不適用。`);
     } else if (nights > WEB_PROMO_MAX_NIGHTS) {
-      notes.push(`官網預約優惠限住宿一個月（${WEB_PROMO_MAX_NIGHTS} 晚）以內，這筆訂單 ${nights} 晚不適用。`);
+      notes.push(`官網新客優惠限住宿一個月（${WEB_PROMO_MAX_NIGHTS} 晚）以內，這筆訂單 ${nights} 晚不適用。`);
     } else {
       webPromoApplied = true;
     }
@@ -313,7 +327,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
   // ── 分籠 / 同籠 ──
   const cages = new Map<string, number[]>();
   birds.forEach((b, i) => {
-    const key = b.cage ? `cage:${b.cage}` : `_solo${i}`;
+    const key = b.cage && !noDiscount ? `cage:${b.cage}` : `_solo${i}`;
     const list = cages.get(key) ?? [];
     list.push(i);
     cages.set(key, list);
@@ -373,7 +387,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
   const soloSorted = [...solo].sort((a, b) => birds[b].price - birds[a].price);
   const multiOk = new Set(soloSorted.slice(0, Math.floor(solo.length / 3) * 3));
   for (const i of solo) {
-    const multi = multiOk.has(i) ? 5 : 0;
+    const multi = multiOk.has(i) && !noDiscount ? 5 : 0;
     const pct = Math.min(MAX_DISCOUNT, early + stay + taskPct + multi);
     normalFactor[i] = 100 - pct;
     Object.assign(roles[i], {
@@ -525,6 +539,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     coversCny: covers,
     cnyNights: nightDates.filter(isCnyNight).length,
     earlyBirdPct: early,
+    noDiscount,
     stayTierPct: stay,
     taskPct,
     webPromoApplied,
@@ -682,7 +697,7 @@ export function describeDiscounts(r: QuoteSuccess): { conditions: string[]; summ
       r.cnyFactorPct < 100 ? `享${zhe(100 - r.cnyFactorPct)}（早鳥＋過年天數優惠）` : '原價計算'
     }，不適用同籠、多鳥及任務優惠`;
   }
-  summary += '（優惠採用加法計算）';
+  summary += r.noDiscount ? `（${SIMPLE_STAY_NAME}不能與其他優惠合併）` : '（優惠採用加法計算）';
   return { conditions, summary };
 }
 

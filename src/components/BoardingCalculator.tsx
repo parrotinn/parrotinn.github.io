@@ -11,6 +11,9 @@ import {
   type ManualReception,
   type QuoteInput,
   type QuoteService,
+  SIMPLE_STAY_NAME,
+  SIMPLE_STAY_OFF,
+  simpleStayDiscount,
 } from '../utils/pricing';
 import {
   CAGE_CODES,
@@ -197,8 +200,10 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const [defaultSolo, setDefaultSolo] = useState(false);
   const [birds, setBirds] = useState<BirdRow[]>([{ id: 'bird-1', speciesId: 'quaker', count: 1, cage: '' }]);
   const [taskIds, setTaskIds] = useState<string[]>([]);
-  // 官網預約優惠（首次住宿 9 折）：從網址 ?promo=web 進來（例如首頁優惠小卡）就預先勾選
+  // 官網新客優惠（首次住宿 9 折）：從網址 ?promo=web 進來（例如首頁優惠小卡）就預先勾選
   const [webPromo, setWebPromo] = useState(() => /[?&]promo=web\b/.test(window.location.search));
+  // 純住宿方案：不餵水果、不拍照片影片，每隻每晚減 50 元；不能和任何優惠合併，和其他優惠互斥
+  const [simpleStay, setSimpleStay] = useState(false);
   const [services, setServices] = useState<Record<string, ServiceState>>({});
   const [nail, setNail] = useState({ count: 0, amount: 350 });
   const [other, setOther] = useState({ count: 0, name: '', price: 0, daily: false, times: 1 });
@@ -243,6 +248,9 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
     if (reception.checkout !== 'none') {
       manual.push({ date: checkout, fraction: reception.checkout === '0.5' ? 0.5 : 1 });
     }
+    const simple = simpleStay
+      ? simpleStayDiscount(checkin, checkout, birds.reduce((n, b) => n + Math.max(1, b.count || 1), 0))
+      : null;
     return {
       checkin,
       checkout,
@@ -250,6 +258,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       tasks: taskIds.length,
       webPromo,
       earlyBirdPaid: earlyBird,
+      noDiscount: simple !== null,
       birds: birds.flatMap((b) => {
         const custom = b.speciesId === CUSTOM_SPECIES;
         const s = SPECIES_BY_ID[b.speciesId];
@@ -260,8 +269,9 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
         }));
       }),
       services: svc,
-      discounts:
-        disc.count > 0
+      discounts: [
+        ...(simple ? [simple] : []),
+        ...(disc.count > 0
           ? [
               {
                 name: disc.name.trim() || '其他優惠',
@@ -270,10 +280,11 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
                 ...(disc.daily ? { daily: true } : { times: Math.max(1, disc.times) }),
               },
             ]
-          : [],
+          : []),
+      ],
       manualReception: manual,
     };
-  }, [checkin, checkout, selfCage, earlyBird, birds, taskIds, webPromo, services, nail, other, disc, reception]);
+  }, [checkin, checkout, selfCage, earlyBird, birds, taskIds, webPromo, simpleStay, services, nail, other, disc, reception]);
 
   const missingPrice = birds.some((b) => b.speciesId === CUSTOM_SPECIES && !((b.customPrice ?? 0) > 0));
   const missingDisc = disc.count > 0 && !(disc.price > 0);
@@ -314,8 +325,23 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
   const updateBird = (id: string, patch: Partial<BirdRow>) =>
     setBirds((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
 
-  const toggleTask = (id: string) =>
+  const toggleTask = (id: string) => {
+    setSimpleStay(false);
     setTaskIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+  // 選純住宿就清掉其他優惠；選其他優惠就取消純住宿
+  const toggleSimpleStay = (on: boolean) => {
+    setSimpleStay(on);
+    if (!on) return;
+    setTaskIds([]);
+    setWebPromo(false);
+    setEarlyBird(false);
+    setDisc(emptyDisc);
+  };
+  const withoutSimple = (set: (on: boolean) => void) => (on: boolean) => {
+    if (on) setSimpleStay(false);
+    set(on);
+  };
 
   const getService = (id: string): ServiceState => services[id] ?? { count: 0, daily: true, times: 1 };
   const patchService = (id: string, patch: Partial<ServiceState>) =>
@@ -433,25 +459,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             共 {stayDays.nights} 晚，日曆天 {stayDays.days} 天
           </p>
         )}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
-          <label
-            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
-              earlyBird ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={earlyBird}
-              onChange={(e) => setEarlyBird(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
-            />
-            <span className="min-w-0">
-              <span className={`block ${sectionTitle}`}>過年早鳥優惠</span>
-              <span className="mt-0.5 block text-xs text-ink-muted">
-                含1/4以前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。
-              </span>
-            </span>
-          </label>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
           <label
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${
               selfCage ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
@@ -636,31 +644,55 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
 
       </FoldSection>
 
-      {/* 4-1. 其他優惠：官網預約優惠、其他自選 */}
+      {/* 4-1. 其他優惠：過年早鳥、官網新客、純住宿方案、其他自選 */}
       <FoldSection
         id="other-discounts"
         title="其他優惠"
-        hint="按活動計算折扣，過年中不適用"
-        summary={[webPromo ? '官網預約9折' : '', disc.count > 0 ? '其他自選' : ''].filter(Boolean).join('・') || undefined}
+        hint="純住宿不能與其他優惠合併"
+        summary={
+          [earlyBird ? '早鳥' : '', webPromo ? '新客9折' : '', simpleStay ? '純住宿' : '', disc.count > 0 ? '自選' : '']
+            .filter(Boolean)
+            .join('・') || undefined
+        }
       >
-        <label
-          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
-            webPromo ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
-          }`}
-        >
-          <input
-            type="checkbox"
-            checked={webPromo}
-            onChange={() => setWebPromo((v) => !v)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
-          />
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-ink">官網預約優惠 9 折</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">
-              首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 31 晚以內，只折住宿費
+        {[
+          {
+            title: '過年早鳥優惠',
+            detail: '含 1/4 以前預約並付清，住宿涵蓋 2/4–2/10 享 95 折。',
+            checked: earlyBird,
+            onChange: withoutSimple(setEarlyBird),
+          },
+          {
+            title: '官網新客 9 折',
+            detail: '首次住宿出示活動截圖；限 12/1–3/31 入住、住宿 31 晚以內，只折住宿費，過年中不適用。',
+            checked: webPromo,
+            onChange: withoutSimple(setWebPromo),
+          },
+          {
+            title: SIMPLE_STAY_NAME,
+            detail: `不餵水果、不拍照片影片，每隻每晚減 ${SIMPLE_STAY_OFF} 元。不能與任何優惠合併（包含天數、同籠、多鳥），過年中不適用。`,
+            checked: simpleStay,
+            onChange: toggleSimpleStay,
+          },
+        ].map((o) => (
+          <label
+            key={o.title}
+            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
+              o.checked ? 'border-accent bg-surface-soft' : 'border-line bg-surface'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={o.checked}
+              onChange={(e) => o.onChange(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
+            />
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-ink">{o.title}</span>
+              <span className="mt-0.5 block text-xs text-ink-muted">{o.detail}</span>
             </span>
-          </span>
-        </label>
+          </label>
+        ))}
 
         <div className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3">
           <div className="flex items-start justify-between gap-2">
@@ -671,7 +703,10 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
             <div className="flex shrink-0 flex-col items-end gap-0.5">
               <Stepper
                 value={disc.count}
-                onChange={(v) => setDisc((d) => (v > 0 ? { ...d, count: v } : emptyDisc))}
+                onChange={(v) => {
+                  if (v > 0) setSimpleStay(false);
+                  setDisc((d) => (v > 0 ? { ...d, count: v } : emptyDisc));
+                }}
                 label="其他優惠數量"
               />
               <span className="text-xs text-ink-muted">數量</span>

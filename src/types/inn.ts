@@ -90,6 +90,7 @@ export interface ContentBlock {
     | 'faq'
     | 'custom-services'
     | 'overtime-reception'
+    | 'flight-compare'
     | 'shuttle-rates'
     | 'shops'
     | 'google-reviews'

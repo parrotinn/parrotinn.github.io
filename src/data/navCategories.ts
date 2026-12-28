@@ -33,9 +33,9 @@ export const NAV_CATEGORIES: NavCategory[] = [
     id: 'custom',
     label: '客製化服務',
     objectId: 'obj-03-balcony',
-    description: '陽台放風（試營運不收費）、超時接待、免費客製化、加價客製化與春節調整。',
+    description: '免費與收費放風、超時接待、免費客製化、加價客製化與春節調整。',
     subItems: [
-      { id: 'free-flight', label: '放風服務（試營運不收費）' },
+      { id: 'free-flight', label: '放風服務' },
       { id: 'overtime-reception', label: '超時接待' },
       { id: 'custom-general', label: '免費客製化服務' },
       { id: 'custom-paid', label: '加價客製化服務' },

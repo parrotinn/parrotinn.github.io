@@ -8,6 +8,7 @@ import {
   formatQuoteText,
   getCircularObjectIndex,
   roundToNearestTen,
+  simpleStayDiscount,
   stayTierPct,
   type QuoteInput,
   type QuoteSuccess,
@@ -288,7 +289,7 @@ test('navigation helpers wrap cleanly and classify swipe correctly', () => {
   assert.equal(classifySwipeGesture(-40, 80), 'none');
 });
 
-test('官網預約優惠：按活動加 10%，與條件、任務並用，75 折封頂', () => {
+test('官網新客優惠：按活動加 10%，與條件、任務並用，75 折封頂', () => {
   // 7 晚（住宿滿 7 天 5%）＋1 任務（5%）＋官網 10% = 20% → 8 折
   const r = ok({
     checkin: '2026-12-24',
@@ -311,7 +312,7 @@ test('官網預約優惠：按活動加 10%，與條件、任務並用，75 折�
   assert.equal(capped.roles[0].discountPct, 25);
 });
 
-test('官網預約優惠：超過 31 晚或入住日不在活動期間不適用', () => {
+test('官網新客優惠：超過 31 晚或入住日不在活動期間不適用', () => {
   const ok31 = ok({
     checkin: '2027-01-01',
     checkout: '2027-02-01',
@@ -337,7 +338,7 @@ test('官網預約優惠：超過 31 晚或入住日不在活動期間不適用'
   assert.equal(late.taskPct, 0);
 });
 
-test('官網預約優惠：過年中不適用（過年中只算早鳥＋天數）', () => {
+test('官網新客優惠：過年中不適用（過年中只算早鳥＋天數）', () => {
   const r = ok({
     checkin: '2027-02-03',
     checkout: '2027-02-11',
@@ -349,4 +350,23 @@ test('官網預約優惠：過年中不適用（過年中只算早鳥＋天數�
   // 8 晚含過年 → 天數 5%；非過年晚：5%+10%=15%；過年晚：只有 5%
   assert.equal(r.roles[0].discountPct, 15);
   assert.equal(r.cnyFactorPct, 95);
+});
+
+test('純住宿方案：每隻每晚減 50 元，不能與任何優惠合併，過年中不減', () => {
+  const quaker = { name: '和尚', price: 350, cage: 'A' };
+  const base: QuoteInput = { checkin: '2027-03-01', checkout: '2027-03-08', birds: [quaker, quaker], tasks: 3, webPromo: true, noDiscount: true };
+  const d = simpleStayDiscount(base.checkin, base.checkout, 2);
+  assert.deepEqual(d, { name: '純住宿方案', unitPrice: 50, count: 2, times: 7 });
+  // 同籠、滿 7 天、任務、官網新客都不算：(350 − 50)×2×7 = 4200；加收費放風 150×2 → 4500
+  const r = ok({ ...base, discounts: [d!] });
+  assert.equal(r.final, 4200);
+  assert.equal(r.webPromoApplied, false);
+  assert.equal(ok({ ...base, discounts: [d!], services: [{ name: '收費放風', unitPrice: 150, count: 2, times: 1 }] }).final, 4500);
+  // 分籠 3 隻也沒有多鳥 95 折；含過年時早鳥與天數都不算
+  const solo = { name: '和尚', price: 350 };
+  assert.equal(ok({ ...base, birds: [solo, solo, solo] }).lodging, 350 * 3 * 7);
+  const cny = ok({ checkin: '2027-02-04', checkout: '2027-02-12', birds: [solo], earlyBirdPaid: true, noDiscount: true });
+  assert.equal(cny.lodging, 350 * 8 + 50 * 5);
+  assert.equal(simpleStayDiscount('2027-02-04', '2027-02-10', 1)?.times, 1);
+  assert.equal(simpleStayDiscount('2027-02-05', '2027-02-10', 1), null);
 });

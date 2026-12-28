@@ -34,6 +34,9 @@ import { RefundTimeline } from './RefundTimeline';
 import { Lightbox, LightboxContext, type LightboxState } from './Lightbox';
 import { FlowTimeline } from './FlowTimeline';
 import { ReceptionCompare } from './ReceptionCompare';
+import { SIMPLE_STAY_NAME, SIMPLE_STAY_OFF } from '../utils/pricing';
+import { FlightCompare } from './FlightCompare';
+import { LoopVideo } from './LoopVideo';
 import { useReveal } from '../utils/useReveal';
 import { isPrerender } from '../utils/motion';
 
@@ -719,6 +722,12 @@ export function ContentPage({
         </div>
       )}
 
+      {block.specialWidget === 'flight-compare' && (
+        <div className="mb-6">
+          <FlightCompare />
+        </div>
+      )}
+
       {/* Main Intro: Balanced layout minimizing whitespace without cropping any image */}
       {(hasMedia || hasParagraphs || Boolean(block.cards?.length)) && (
         <div className="mb-6 space-y-4">
@@ -937,6 +946,20 @@ export function ContentPage({
                   </p>
                 </div>
               ))}
+            </div>
+
+            {/* 住宿方案：規則與 pricing.ts 的 simpleStayDiscount 一致 */}
+            <div className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h3 className="text-base font-bold text-ink">{SIMPLE_STAY_NAME}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-body">
+                  住宿期間用訊息回報鳥寶狀況，不餵食水果、不拍照片和影片。不能與任何優惠合併使用，過年期間（2/5–2/9）不適用。
+                </p>
+              </div>
+              <p className="shrink-0 text-2xl font-extrabold text-accent">
+                減 {SIMPLE_STAY_OFF} 元
+                <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
+              </p>
             </div>
 
             {/* 試算每晚價格：預設收合，只顯示價格列預覽；點標題或價格列展開 */}
@@ -1273,18 +1296,38 @@ export function ContentPage({
               .map((svc) => (
                 <article
                   key={svc.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-line bg-white p-5"
+                  className={`flex overflow-hidden rounded-2xl border border-line bg-white ${
+                    svc.id === 'svc-paid-flight' ? 'sm:col-span-2' : ''
+                  }`}
                 >
+                  {/* 影片放卡片右側、與卡片等高，四周留白邊並做圓角，像一張裱框照片 */}
+                  {svc.id === 'svc-single-med-milk' && (
+                    <LoopVideo
+                      src={import.meta.env.BASE_URL + 'assets/videos/monk_eating.mp4'}
+                      poster={import.meta.env.BASE_URL + 'assets/videos/monk_eating.webp'}
+                      label="和尚鸚鵡站在木台上，吃白色小碗裡的食物"
+                      className="order-last my-3 mr-3 min-h-40 w-[7.5rem] shrink-0 self-stretch rounded-xl sm:min-h-48 sm:w-36"
+                    />
+                  )}
+                  <div className={`flex min-w-0 flex-1 flex-col justify-between gap-4 p-5 ${svc.id === 'svc-single-med-milk' ? 'pr-4' : ''}`}>
                   <div>
                     <h3 className="text-base font-bold text-ink">{svc.name}</h3>
-                    <p className="mt-2 text-sm leading-6 text-ink-body">
-                      {svc.description}
-                    </p>
+                    <p className="mt-2 text-sm leading-6 text-ink-body">{svc.description}</p>
                   </div>
-                  <div className="border-t border-line pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                     <p className="text-sm font-bold text-accent">
                       {svc.unitLabel}加收 {svc.price} 元
                     </p>
+                    {svc.id === 'svc-paid-flight' && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectPage('custom', 'free-flight')}
+                        className="btn-s inline-flex items-center rounded-xl border border-line-strong bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-deep"
+                      >
+                        看免費與收費的差別
+                      </button>
+                    )}
+                  </div>
                   </div>
                 </article>
               ))}

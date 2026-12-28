@@ -81,6 +81,7 @@ accent 只點綴；同色卡片不要直接疊在一起（淺米外框裡放白�
 - 常見問題：答案一直在頁面裡，收合時加 `inert`，鍵盤不會跑進去。
 - 住宿流程（`FlowTimeline`）：左邊鳥寶照片、右邊直向六步；手機照片在上。照片是 `boarding_flow.webp`。捲到哪一步才亮哪一步，每步間隔 550ms，六步約 3.5 秒。
 - 點照片放大（`Lightbox`）：用 `MediaCard` 的照片自動支援；左右鍵、滑動切換，Esc 只關照片。
+- 兩種方案的比較表共用 `CompareTable`；免費／收費放風用 `FlightCompare`。
 - 自助／人工接待比較表（`ReceptionCompare`）：一般格子白底、標題列 `#F8F3EB`；人工接待主打欄 accent-soft 底、木色外框、accent 標籤與木色圓底勾選圖示（主打欄雙層、「免費」單層），文字用 ink／ink-body；下方兩個接待服務預設收合；文字整理自同一頁下方說明，改規則時兩邊要一起改。
 
 ## Do's and Don'ts
