@@ -19,6 +19,7 @@ import { NAV_CATEGORIES } from '../data/initialData';
 import type {
   FaqCategoryId,
   InnDataStore,
+  InteractiveObjectId,
   MediaAsset,
   NavCategoryId,
   ProductCategory,
@@ -57,6 +58,8 @@ interface ContentPageProps {
     subItemId: string,
     faqCategoryId?: FaqCategoryId | null,
   ) => void;
+  /** 點 3D 模型上的標籤（跟首頁一樣進到介紹頁） */
+  onSelectObject: (id: InteractiveObjectId) => void;
   onPrevPage: () => void;
   onNextPage: () => void;
   /** 打開右上角的導覽選單 */
@@ -252,6 +255,7 @@ export function ContentPage({
   faqCategoryId = null,
   dataStore,
   onSelectPage,
+  onSelectObject,
   onPrevPage,
   onNextPage,
   onOpenMenu,
@@ -1834,7 +1838,7 @@ export function ContentPage({
 
       {block.specialWidget === 'env-disabled-tour' && (
         <Suspense fallback={<p className="text-sm text-ink-muted">正在載入 3D導覽...</p>}>
-          <Tour3D />
+          <Tour3D onSelectObject={onSelectObject} />
         </Suspense>
       )}
     </section>

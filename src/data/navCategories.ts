@@ -96,7 +96,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     id: 'environment',
     label: '環境設備',
     objectId: 'obj-08-ac',
-    description: '園區一樓與三樓住宿空間導覽，以及三樓的 3D 實景導覽。',
+    description: '園區一樓與三樓住宿空間導覽，以及鳥籠內視角與三樓的 3D 實景導覽。',
     subItems: [
       { id: 'park-tour', label: '園區導覽' },
       { id: 'env-3d-tour', label: '3D導覽' },

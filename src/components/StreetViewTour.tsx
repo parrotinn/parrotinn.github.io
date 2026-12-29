@@ -1,33 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
 import * as THREE from 'three';
+import { levelOf } from '../utils/tourLevel';
+import { useTourFullscreen } from '../utils/useTourFullscreen';
 
 /**
  * 3D導覽（實景照片）：三樓住宿空間＋陽台的 360° 全景漫遊
  * - 電腦：地面箭頭跟著滑鼠，按一下走到箭頭處；手機：按畫面下方箭頭前進一格；遠方點兩下跳到最遠點
  * - 全景檔案：public/tour/360/點位_燈光（陽台再加 _布簾）_4k|8k.webp，照片正中央＝西方
- * - 先顯示 4K，電腦版停下來後自動補上 8K
+ * - 先顯示 4K，停下來後自動補上清楚版：電腦 8K、手機 6K（撐不住的手機自動維持 4K）
  */
 
-type Time = 'morning' | 'evening' | 'dim' | 'nightlight';
+type Time = 'morning' | 'nap' | 'evening' | 'dim' | 'nightlight';
 type Box = 'multi' | 'single' | 'dual' | 'big';
 
 const TIMES: { id: Time; label: string }[] = [
   { id: 'morning', label: '早上' },
+  { id: 'nap', label: '午睡' },
   { id: 'evening', label: '晚上' },
   { id: 'dim', label: '小夜燈' },
   { id: 'nightlight', label: '獨立夜燈' },
 ];
-const BALCONY_TIMES = TIMES.slice(0, 2); // 夜燈沒有拍陽台
+const BALCONY_TIMES = TIMES.filter((t) => t.id === 'morning' || t.id === 'evening'); // 午睡、夜燈沒有拍陽台
 const BOXES: { id: Box; label: string }[] = [
   { id: 'multi', label: '多功能陽台' },
   { id: 'single', label: '單包廂' },
   { id: 'dual', label: '雙包廂' },
   { id: 'big', label: '超大包廂' },
 ];
-
-// 早上已經拍好的照片，例如 'c2-1_morning'、'a7-3_morning_single'；補拍後把檔名加進來
-const MORNING_SHOTS = new Set<string>([]);
 
 // 停留點座標（公分）：x 由西往東、z 由北往南
 const NODES: Record<string, [number, number]> = {
@@ -57,9 +57,7 @@ interface View {
   box: Box;
 }
 const keyOf = (v: View, id = v.at) => `${id}_${v.time}${isBalcony(id) ? `_${v.box}` : ''}`;
-const hasPhoto = (key: string) => !key.includes('_morning') || MORNING_SHOTS.has(key);
-const canWalk = (v: View, id: string) =>
-  (!isBalcony(id) || BALCONY_TIMES.some((t) => t.id === v.time)) && hasPhoto(keyOf(v, id));
+const canWalk = (v: View, id: string) => !isBalcony(id) || BALCONY_TIMES.some((t) => t.id === v.time);
 const urlOf = (key: string, size: '4k' | '8k') => `${import.meta.env.BASE_URL}tour/360/${key}_${size}.webp`;
 
 /** 同一個方向一路走到底會經過的點，由近到遠 */
@@ -89,6 +87,21 @@ const PITCH_LIMIT = 85;
 const REACH_ANGLE = 60; // 指的方向左右 60 度內有路才能走
 const rad = THREE.MathUtils.degToRad;
 
+// 手機停下來看時換成 6K。載入前先記一筆，成功後清掉；下次打開還留著就代表上次撐不住當掉，這支手機改回只用 4K
+const PHONE_WIDTH = 6144;
+const PHONE_WAIT_MS = 1200;
+const SHARP_KEY = 'tour-phone-sharp';
+const sharpMark = (v?: 'try' | 'off' | null) => {
+  try {
+    if (v === undefined) return localStorage.getItem(SHARP_KEY);
+    if (v === null) localStorage.removeItem(SHARP_KEY);
+    else localStorage.setItem(SHARP_KEY, v);
+    return v;
+  } catch {
+    return 'off'; // 不能記錄就不冒險
+  }
+};
+
 type Status = 'loading' | 'ready' | 'error';
 interface Aim {
   to: string;
@@ -101,10 +114,9 @@ interface Aim {
 }
 
 export function StreetViewTour() {
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [full, setFull] = useState(false);
-  const [view, setView] = useState<View>({ at: 'c2-1', time: 'evening', box: 'multi' });
+  const { rootRef, full, setFull } = useTourFullscreen();
+  const [view, setView] = useState<View>({ at: 'c2-1', time: 'morning', box: 'multi' });
   const [status, setStatus] = useState<Status>('loading');
   const [touch, setTouch] = useState(false);
   const travelRef = useRef<number | undefined>(undefined);
@@ -131,6 +143,14 @@ export function StreetViewTour() {
     const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 200);
     const aniso = renderer.capabilities.getMaxAnisotropy();
     const sharp = !coarse && renderer.capabilities.maxTextureSize >= 8192;
+    if (coarse && sharpMark() === 'try') sharpMark('off');
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    let phoneSharp =
+      coarse && !saveData && renderer.capabilities.maxTextureSize >= PHONE_WIDTH && 'createImageBitmap' in window && sharpMark() !== 'off';
+    const clearTry = () => {
+      if (sharpMark() === 'try') sharpMark(null);
+    };
+    window.addEventListener('pagehide', clearTry);
 
     // 兩層全景球：上層淡入新畫面，下層保留舊畫面，避免黑屏
     const sphere = new THREE.SphereGeometry(50, 128, 64);
@@ -231,15 +251,31 @@ export function StreetViewTour() {
       }
     };
 
+    const loadPhone = async (url: string) => {
+      const img = await createImageBitmap(await grab(url), {
+        resizeWidth: PHONE_WIDTH,
+        resizeHeight: PHONE_WIDTH / 2,
+        resizeQuality: 'high',
+      });
+      if (img.width !== PHONE_WIDTH) {
+        img.close();
+        throw new Error('resize'); // 舊瀏覽器不支援縮圖
+      }
+      const t = new THREE.Texture(img);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = aniso;
+      t.flipY = false; // ImageBitmap 不會自動上下翻，改用貼圖座標翻
+      t.repeat.y = -1;
+      t.offset.y = 1;
+      t.addEventListener('dispose', () => img.close());
+      t.needsUpdate = true;
+      return t;
+    };
+
     showRef.current = async (v, travel) => {
       const mine = ++token;
       const key = keyOf(v);
       current = v;
-      if (!hasPhoto(key)) {
-        ways = [];
-        busy = false;
-        return;
-      }
       setStatus('loading');
       busy = true;
       try {
@@ -255,6 +291,7 @@ export function StreetViewTour() {
           front.material.needsUpdate = true;
         };
         setMap(tex);
+        front.quaternion.copy(levelOf(key));
         front.material.opacity = 0;
         fovFrom = camera.fov;
         if (travel !== undefined) {
@@ -270,9 +307,22 @@ export function StreetViewTour() {
         setStatus('ready');
         // 先把隔壁停留點抓好，走過去才不用等
         ways.forEach((w) => void grab(urlOf(keyOf(v, w.to), '4k')).catch(() => {}));
-        if (!sharp) return;
-        await new Promise((r) => setTimeout(r, FADE_MS + 200));
+        if (!sharp && !phoneSharp) return;
+        await new Promise((r) => setTimeout(r, FADE_MS + (sharp ? 200 : PHONE_WAIT_MS)));
         if (mine !== token || disposed) return;
+        if (phoneSharp) {
+          sharpMark('try');
+          const fine = await loadPhone(urlOf(key, '8k')).catch(() => null);
+          if (!fine || mine !== token || disposed) {
+            fine?.dispose();
+            if (!fine) phoneSharp = false;
+            clearTry();
+            return;
+          }
+          setMap(fine);
+          setTimeout(clearTry, 3000);
+          return;
+        }
         const fine = await load(urlOf(key, '8k')).catch(() => null); // 補不到 8K 就維持 4K
         if (!fine) return;
         if (mine !== token || disposed) return fine.dispose();
@@ -436,6 +486,8 @@ export function StreetViewTour() {
 
     return () => {
       disposed = true;
+      window.removeEventListener('pagehide', clearTry);
+      clearTry();
       showRef.current = null;
       renderer.setAnimationLoop(null);
       ro.disconnect();
@@ -453,49 +505,7 @@ export function StreetViewTour() {
     travelRef.current = undefined;
   }, [view]);
 
-  // 全螢幕：畫面蓋滿網頁，能用真正全螢幕的瀏覽器再把網址列藏起來；縮小鈕、返回鍵、Esc 都能退出
-  useEffect(() => {
-    if (!full) return;
-    const root = rootRef.current!;
-    const html = document.documentElement;
-    const overflow = html.style.overflow;
-    html.style.overflow = 'hidden';
-    let byBack = false;
-    window.history.pushState({ tourFull: true }, '');
-    void root.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
-    const close = () => setFull(false);
-    // 在官網換頁之前攔下來，只退出全螢幕、不離開這一頁
-    const onPop = (e: PopStateEvent) => {
-      e.stopImmediatePropagation();
-      byBack = true;
-      close();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopImmediatePropagation();
-      close();
-    };
-    const onNative = () => {
-      if (!document.fullscreenElement) close();
-    };
-    window.addEventListener('popstate', onPop, true);
-    window.addEventListener('keydown', onKey, true);
-    document.addEventListener('fullscreenchange', onNative);
-    return () => {
-      window.removeEventListener('popstate', onPop, true);
-      window.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('fullscreenchange', onNative);
-      html.style.overflow = overflow;
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-      if (!byBack && window.history.state?.tourFull) {
-        window.addEventListener('popstate', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
-        window.history.back();
-      }
-    };
-  }, [full]);
-
   const balcony = isBalcony(view.at);
-  const missing = !hasPhoto(keyOf(view));
   const group = <T extends string>(label: string, items: { id: T; label: string }[], now: T, pickItem: (id: T) => void) => (
     <div role="group" aria-label={label} className="flex flex-wrap gap-1.5 sm:justify-end">
       {items.map((i) => (
@@ -518,32 +528,25 @@ export function StreetViewTour() {
     <div
       ref={rootRef}
       data-no-swipe
-      data-tour={`${keyOf(view)} ${missing ? 'missing' : status}`}
+      data-tour={`${keyOf(view)} ${status}`}
       className={`select-none overflow-hidden bg-[#2a2622] ${
         full ? 'fixed inset-0 z-[200] h-dvh w-full' : 'relative h-[70vh] min-h-[420px] w-full rounded-2xl border border-line'
       }`}
     >
       <div ref={mountRef} className="absolute inset-0" />
-      {missing && (
-        <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center bg-[#2a2622] px-6 text-center text-white/85">
-          早上的照片準備中
-        </p>
-      )}
       <div className="pointer-events-none absolute left-[max(12px,env(safe-area-inset-left))] right-[max(12px,env(safe-area-inset-right))] top-[max(12px,env(safe-area-inset-top))] flex flex-col items-start gap-1.5 sm:items-end">
         {group('切換時間或燈光', balcony ? BALCONY_TIMES : TIMES, view.time, (time) => setView({ ...view, time }))}
         {balcony && group('切換包廂', BOXES, view.box, (box) => setView({ ...view, box }))}
       </div>
-      {!missing && (
-        <div className="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] max-w-[calc(100%-80px)] rounded-lg bg-black/45 px-2.5 py-1.5 text-xs leading-4 text-white">
-          {status === 'loading'
-            ? '載入中…'
-            : status === 'error'
-              ? '這張照片載入失敗，請重新整理'
-              : touch
-                ? '按箭頭前進・點兩下到遠方'
-                : '拖曳環視・按地上的箭頭走過去，遠方點兩下直接過去'}
-        </div>
-      )}
+      <div className="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] max-w-[calc(100%-80px)] rounded-lg bg-black/45 px-2.5 py-1.5 text-xs leading-4 text-white">
+        {status === 'loading'
+          ? '載入中…'
+          : status === 'error'
+            ? '這張照片載入失敗，請重新整理'
+            : touch
+              ? '按箭頭前進・點兩下到遠方'
+              : '拖曳環視・按地上的箭頭走過去，遠方點兩下直接過去'}
+      </div>
       <button
         type="button"
         aria-label={full ? '離開全螢幕' : '全螢幕'}

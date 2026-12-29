@@ -316,6 +316,10 @@ export default function App() {
             faqCategoryId={activeRoute.faqCategoryId ?? null}
             dataStore={dataStore}
             onSelectPage={handleSelectPage}
+            onSelectObject={(id) => {
+              handleSelectObject(id);
+              window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            }}
             onPrevPage={() => handleStepPage(-1)}
             onNextPage={() => handleStepPage(1)}
             onOpenMenu={() => setMenuSignal((n) => n + 1)}
