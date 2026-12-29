@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize, Minimize } from 'lucide-react';
+import { DoorOpen, Maximize, Minimize } from 'lucide-react';
 import * as THREE from 'three';
 import { levelOf } from '../utils/tourLevel';
 import { useTourFullscreen } from '../utils/useTourFullscreen';
@@ -21,7 +21,9 @@ const TIMES: { id: Time; label: string }[] = [
   { id: 'dim', label: '小夜燈' },
   { id: 'nightlight', label: '獨立夜燈' },
 ];
-const BALCONY_TIMES = TIMES.filter((t) => t.id === 'morning' || t.id === 'evening'); // 午睡、夜燈沒有拍陽台
+/** 可以進陽台的時段；午睡、夜燈沒有拍陽台，選了只跳提醒 */
+const opensBalcony = (time: Time) => time === 'morning' || time === 'evening';
+const NOTICE_MS = 3500;
 const BOXES: { id: Box; label: string }[] = [
   { id: 'multi', label: '多功能陽台' },
   { id: 'single', label: '單包廂' },
@@ -57,7 +59,7 @@ interface View {
   box: Box;
 }
 const keyOf = (v: View, id = v.at) => `${id}_${v.time}${isBalcony(id) ? `_${v.box}` : ''}`;
-const canWalk = (v: View, id: string) => !isBalcony(id) || BALCONY_TIMES.some((t) => t.id === v.time);
+const canWalk = (v: View, id: string) => !isBalcony(id) || opensBalcony(v.time);
 const urlOf = (key: string, size: '4k' | '8k') => `${import.meta.env.BASE_URL}tour/360/${key}_${size}.webp`;
 
 /** 同一個方向一路走到底會經過的點，由近到遠 */
@@ -119,11 +121,26 @@ export function StreetViewTour() {
   const [view, setView] = useState<View>({ at: 'c2-1', time: 'morning', box: 'multi' });
   const [status, setStatus] = useState<Status>('loading');
   const [touch, setTouch] = useState(false);
+  const [notice, setNotice] = useState<{ time: Time; inside: boolean; n: number } | null>(null);
+  const [noticeOn, setNoticeOn] = useState(false);
   const travelRef = useRef<number | undefined>(undefined);
   const goRef = useRef<(from: View, to: string) => void>(() => {});
   const showRef = useRef<((v: View, travel?: number) => void) | null>(null);
 
+  /** 午睡、夜燈不能進陽台：畫面中間跳提醒，幾秒後自動消失。inside＝人已經在陽台 */
+  const warn = (time: Time, inside: boolean) => {
+    setNotice((o) => ({ time, inside, n: (o?.n ?? 0) + 1 }));
+    setNoticeOn(true);
+  };
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNoticeOn(false), NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
+  useEffect(() => setNoticeOn(false), [view]);
+
   goRef.current = (from, to) => {
+    if (!canWalk(from, to)) return warn(from.time, false);
     travelRef.current = bearing(from.at, to); // 移動後面向行進方向
     setView({ ...from, at: to });
   };
@@ -301,12 +318,12 @@ export function StreetViewTour() {
         }
         fadeStart = performance.now();
         fading = true;
+        // 陽台方向一律留著箭頭；時段不能進的，按了會跳提醒
         ways = neighbors(v.at)
-          .filter((id) => canWalk(v, id))
           .map((to) => ({ to, deg: DOOR_BEARING[`${v.at}>${to}`] ?? bearing(v.at, to) }));
         setStatus('ready');
         // 先把隔壁停留點抓好，走過去才不用等
-        ways.forEach((w) => void grab(urlOf(keyOf(v, w.to), '4k')).catch(() => {}));
+        ways.filter((w) => canWalk(v, w.to)).forEach((w) => void grab(urlOf(keyOf(v, w.to), '4k')).catch(() => {}));
         if (!sharp && !phoneSharp) return;
         await new Promise((r) => setTimeout(r, FADE_MS + (sharp ? 200 : PHONE_WAIT_MS)));
         if (mine !== token || disposed) return;
@@ -426,7 +443,7 @@ export function StreetViewTour() {
       mouse = null;
     };
     const go = (to: string) => {
-      busy = true;
+      busy = canWalk(current!, to);
       tap.t = 0;
       goRef.current(current!, to);
     };
@@ -506,18 +523,19 @@ export function StreetViewTour() {
   }, [view]);
 
   const balcony = isBalcony(view.at);
-  const group = <T extends string>(label: string, items: { id: T; label: string }[], now: T, pickItem: (id: T) => void) => (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5 sm:justify-end">
+  const group = <T extends string>(label: string, items: { id: T; label: string }[], now: T, pickItem: (id: T) => void, door?: (id: T) => boolean) => (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1 sm:justify-end sm:gap-1.5">
       {items.map((i) => (
         <button
           key={i.id}
           type="button"
           aria-pressed={i.id === now}
           onClick={() => pickItem(i.id)}
-          className={`pointer-events-auto min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
-            i.id === now ? 'bg-white text-ink shadow' : 'bg-black/45 text-white hover:bg-black/60'
-          }`}
+          className={`pointer-events-auto inline-flex min-h-9 items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold backdrop-blur-sm transition-colors ${
+            i.id === now ? `bg-white text-ink ${door?.(i.id) ? '' : 'shadow'}` : 'bg-black/45 text-white hover:bg-black/60'
+          } ${door?.(i.id) ? 'mx-[3px] shadow-[0_0_0_1.5px_rgba(42,38,34,.55),0_0_0_3.5px_#F2C14E,0_0_12px_rgba(242,193,78,.45)]' : ''}`}
         >
+          {door?.(i.id) && <DoorOpen aria-hidden className={`h-3.5 w-3.5 ${i.id === now ? 'text-[#A86A00]' : 'text-[#F2C14E]'}`} />}
           {i.label}
         </button>
       ))}
@@ -535,8 +553,33 @@ export function StreetViewTour() {
     >
       <div ref={mountRef} className="absolute inset-0" />
       <div className="pointer-events-none absolute left-[max(12px,env(safe-area-inset-left))] right-[max(12px,env(safe-area-inset-right))] top-[max(12px,env(safe-area-inset-top))] flex flex-col items-start gap-1.5 sm:items-end">
-        {group('切換時間或燈光', balcony ? BALCONY_TIMES : TIMES, view.time, (time) => setView({ ...view, time }))}
+        {group(
+          '切換時間或燈光（有門的時段可以進陽台）',
+          TIMES,
+          view.time,
+          (time) => (balcony && !opensBalcony(time) ? warn(time, true) : setView({ ...view, time })),
+          opensBalcony,
+        )}
         {balcony && group('切換包廂', BOXES, view.box, (box) => setView({ ...view, box }))}
+      </div>
+      <div
+        role="status"
+        className={`pointer-events-none absolute left-1/2 top-1/2 w-max max-w-[min(340px,calc(100%-48px))] -translate-x-1/2 -translate-y-1/2 text-balance rounded-2xl bg-[#1e1a16]/90 px-6 py-5 text-center text-white transition-[opacity,visibility] duration-300 motion-reduce:transition-none ${
+          noticeOn ? 'visible opacity-100' : 'invisible opacity-0'
+        }`}
+      >
+        {notice && (
+          <>
+            <b className="block text-lg leading-normal">「{TIMES.find((t) => t.id === notice.time)!.label}」時段不能進入陽台</b>
+            <span className="mt-1.5 block text-sm leading-relaxed text-white/90">
+              陽台光線太亮，
+              <br />
+              突然切換會讓你的眼睛不舒服。
+              <br />
+              {notice.inside ? '請先回到室內，再切換到這個時段。' : '請先切換到「早上」或「晚上」再進入。'}
+            </span>
+          </>
+        )}
       </div>
       <div className="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] max-w-[calc(100%-80px)] rounded-lg bg-black/45 px-2.5 py-1.5 text-xs leading-4 text-white">
         {status === 'loading'
