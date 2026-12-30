@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Home, Menu, X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { NAV_CATEGORIES } from '../data/initialData';
 import type { FaqCategoryId, NavCategoryId } from '../types/inn';
 import { reducedMotion } from '../utils/motion';
@@ -14,7 +14,6 @@ interface NavMenuProps {
     subItemId: string,
     faqCategoryId?: FaqCategoryId | null,
   ) => void;
-  onGoHome: () => void;
   /** 「資訊工具」與「優惠活動介紹」旁顯示🎁（官網預約優惠提醒） */
   promoBadge?: boolean;
   /** 數字每增加一次就打開選單（內頁最上面的「導覽選單」用） */
@@ -26,7 +25,6 @@ export function NavMenu({
   activeSubItemId,
   activeFaqCategoryId,
   onSelectPage,
-  onGoHome,
   promoBadge = false,
   openSignal = 0,
 }: NavMenuProps) {
@@ -95,11 +93,6 @@ export function NavMenu({
     setOpen(false);
   };
 
-  const handleHomeClick = () => {
-    onGoHome();
-    setOpen(false);
-  };
-
   const drawer = open || closing
     ? createPortal(
         <div
@@ -133,22 +126,6 @@ export function NavMenu({
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 text-white transition-colors hover:bg-brown-warm"
               >
                 <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Return to 3D Home */}
-            <div className="border-b border-line px-4 py-3">
-              <button
-                type="button"
-                onClick={handleHomeClick}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                  !activeCategoryId
-                    ? 'bg-brown-warm text-white'
-                    : 'bg-accent-soft text-brown hover:bg-accent/15'
-                }`}
-              >
-                <Home className="h-4 w-4" />
-                <span>返回模型首頁</span>
               </button>
             </div>
 
@@ -316,9 +293,9 @@ export function NavMenu({
         aria-label="開啟導覽選單"
         aria-expanded={open}
         data-testid="hamburger-menu-btn"
-        className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line-strong bg-surface-soft/95 text-brown shadow-md transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
+        className="pointer-events-auto inline-flex h-11 items-center justify-center rounded-full border border-line-strong bg-surface-soft/95 px-4 text-base text-brown shadow-md transition-colors hover:border-brown"
       >
-        <Menu className="h-5 w-5" />
+        選單
       </button>
       {drawer}
     </>

@@ -70,7 +70,7 @@ async function main() {
     headless: true,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'],
   });
-  const paths = ['/', ...allRoutes().map(routeToPath)];
+  const paths = allRoutes().map(routeToPath); // 首頁本身就是靜態頁，不用預先產生
   let done = 0;
   try {
     const newPage = async () => {
@@ -95,15 +95,10 @@ async function main() {
     for (const path of paths) {
       try {
       await page.goto(`http://127.0.0.1:${port}${path}`, { waitUntil: 'domcontentloaded' });
-      // 首頁等標頭出現；內頁等內容區塊出現
+      // 等內容區塊出現
       await page.waitForFunction(
-        (isHome: boolean) =>
-          isHome
-            ? !!document.querySelector('#root header')
-            : !!document.querySelector('#root [data-mode="page"]') &&
-              (document.querySelector('#root [data-mode="page"]')?.textContent?.length ?? 0) > 60,
+        () => (document.querySelector('#root [data-mode="page"]')?.textContent?.length ?? 0) > 60,
         { timeout: 20000 },
-        path === '/',
       );
       await new Promise((r) => setTimeout(r, 300));
       const html = await page.evaluate(() => {

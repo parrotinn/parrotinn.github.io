@@ -2,7 +2,7 @@
 //   1. 每個內頁產生自己的 HTML（dist/boarding/boarding-calculator/index.html …），
 //      標題、說明、canonical、分享網址都換成那一頁的。
 //      GitHub Pages 是靜態主機，沒有這些檔案的話，直接打開內頁網址會是 404。
-//   2. 404.html：打錯網址時還是打開網站（回到首頁）。
+//   2. 首頁（dist/index.html）換成 home/index.html：首頁是獨立的靜態頁，照片在 public/home/；404.html 也用首頁。
 //   3. sitemap.xml、robots.txt：告訴 Google 網站有哪些頁面。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -69,10 +69,20 @@ for (const r of routes) {
   writeFileSync(file, pageHtml(path, routeTitle(r), routeDescription(r)));
 }
 
-// 打錯的網址：照樣打開網站，但叫 Google 不要收錄這一頁
+// 首頁：填入內頁主要程式的檔名，讓首頁閒下來時先下載，換頁才快
+const assets = [...template.matchAll(/(?:src|href)="(\/assets\/index-[^"]+)"/g)].map((m) => m[1]);
+const home = replaceOnce(
+  readFileSync(join(import.meta.dirname, '..', 'home', 'index.html'), 'utf-8'),
+  /window\.PRE=\[\]/,
+  `window.PRE=${JSON.stringify(assets)}`,
+  'window.PRE',
+);
+writeFileSync(join(DIST, 'index.html'), home);
+
+// 打錯的網址：照樣打開首頁，但叫 Google 不要收錄這一頁
 writeFileSync(
   join(DIST, '404.html'),
-  template.replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex" />'),
+  replaceOnce(home, /<meta charset="UTF-8">/, '<meta charset="UTF-8"><meta name="robots" content="noindex">', 'charset'),
 );
 
 const today = new Date().toISOString().slice(0, 10);
