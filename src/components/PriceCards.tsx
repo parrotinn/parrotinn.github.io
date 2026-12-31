@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { DrawCheck, SlideMark } from './MotionParts';
 import type { BirdPriceTier } from '../types/inn';
 import {
   MAX_DISCOUNT,
@@ -162,10 +163,11 @@ function RollingNumber({ value }: { value: number }) {
   );
 }
 
-const chipClass = (active: boolean) =>
-  `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] font-semibold transition-all duration-300 ${
+/** slide：底色由 SlideMark 畫，按鈕自己不上底色 */
+const chipClass = (active: boolean, slide = false) =>
+  `ui-pick shrink-0 transition-colors duration-200 ${
     active
-      ? 'bg-brown-warm text-white shadow-sm'
+      ? slide ? 'text-white' : 'bg-brown-warm text-white shadow-sm'
       : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
   }`;
 
@@ -199,15 +201,18 @@ function ScrollRow({
   }, [scrollToSelected]);
 
   return (
-    <div className="flex flex-col items-stretch gap-1.5 min-[380px]:flex-row min-[380px]:items-start min-[380px]:gap-2">
-      <span className="shrink-0 whitespace-nowrap py-1.5 text-xs font-bold text-ink">
-        {label}
+    <div className="flex items-start gap-2.5">
+      {/* 手機：標題分兩行（天數／優惠），和按鈕一樣高，省下寬度給按鈕；電腦一行 */}
+      <span className="shrink-0 whitespace-nowrap text-xs font-bold leading-[17px] text-ink sm:leading-[34px]">
+        {label.slice(0, 2)}
+        <br className="sm:hidden" />
+        {label.slice(2)}
       </span>
       <div className="relative min-w-0 flex-1">
         <div
           ref={rowRef}
           onScroll={update}
-          className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:gap-y-2 sm:overflow-visible"
+          className="relative flex items-center gap-2 overflow-x-auto overflow-y-hidden pb-1 max-sm:-my-1.5 max-sm:py-1.5 sm:flex-wrap sm:gap-y-2 sm:overflow-visible"
           style={{ scrollbarWidth: 'none' }}
           aria-label={label}
         >
@@ -230,6 +235,16 @@ function ScrollRow({
  */
 export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: string }) {
   const [open, setOpen] = useState(false);
+  // 展開收合時，瀏覽器會自動修正捲動位置，標題反而被推走；動畫期間先關掉
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('overflow-anchor', 'none');
+    const t = window.setTimeout(() => root.style.removeProperty('overflow-anchor'), 400);
+    return () => {
+      window.clearTimeout(t);
+      root.style.removeProperty('overflow-anchor');
+    };
+  }, [open]);
   // 預設：中小型鳥、6 天以下、官網活動＋地圖好評＋FB 分享＋FB 打卡（剛好折到 75 折）；純住宿不能與優惠合併，所以不預選
   const [tierId, setTierId] = useState(tiers.find((t) => t.id === 'tier-350')?.id ?? tiers[0]?.id);
   const [stayId, setStayId] = useState('1-6');
@@ -291,15 +306,18 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
           }`}
         />
       </button>
-      <div className="space-y-4 px-3 pb-5 sm:px-5">
-        {open && (
-          <>
+      <div className="px-3 pb-5 sm:px-5">
+        {/* 展開收合都有高度動畫；收合時加 inert，鍵盤不會跑進去 */}
+        <div className="fx-acc fx-acc-quick" data-open={open} inert={!open}>
+          <div>
+          <div className="space-y-4 pb-4 max-sm:space-y-6 max-sm:pb-5">
             {/* 第一層：鳥的價位（分頁標籤直接寫原價） */}
             <div
               role="tablist"
               aria-label="鳥的大小"
-              className="grid grid-cols-4 border-b border-line sm:flex sm:gap-6"
+              className="relative grid grid-cols-4 border-b border-line sm:flex sm:gap-6"
             >
+              <SlideMark dep={tier.id} line />
               {tiers.map((t) => {
                 const active = t.id === tier.id;
                 return (
@@ -308,16 +326,17 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    data-mark={active}
                     onClick={() => setTierId(t.id)}
-                    className={`-mb-px flex flex-col items-center whitespace-nowrap border-b-2 px-1 pb-2 pt-1 text-[14px] font-bold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:text-sm ${
+                    className={`ui-line flex-col leading-tight transition-colors sm:flex-row sm:gap-1.5 ${
                       active
-                        ? 'border-brown text-ink'
-                        : 'border-transparent text-ink-muted hover:text-ink'
+                        ? 'text-ink'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {tierName(t)}
                     <span
-                      className={`text-[14px] font-semibold ${active ? 'text-accent' : ''}`}
+                      className={`font-semibold ${active ? 'text-accent' : ''}`}
                     >
                       {t.nightlyRate}
                     </span>
@@ -328,6 +347,8 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
 
             {/* 第二層：住宿天數（和其他優惠一樣：手機左右滑動、電腦換行；一打開捲到選中的天數） */}
             <ScrollRow label="天數優惠" scrollToSelected>
+              {/* 天數只能選一個：底色塊滑過去；優惠可以複選，用勾勾 */}
+              <SlideMark dep={stay.id} />
               {STAY_OPTIONS.map((s) => {
                 const active = s.id === stay.id;
                 return (
@@ -335,10 +356,11 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                     key={s.id}
                     type="button"
                     aria-pressed={active}
+                    data-mark={active}
                     onClick={() => setStayId(s.id)}
-                    className={chipClass(active)}
+                    className={chipClass(active, true)}
                   >
-                    {s.label}
+                    <span className="fx-mark-text">{s.label}</span>
                   </button>
                 );
               })}
@@ -362,7 +384,7 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                         onClick={() => togglePromo(opt)}
                         className={chipClass(active)}
                       >
-                        {active && <Check className="h-3.5 w-3.5" />}
+                        <DrawCheck on={active} />
                         {opt.title}
                       </button>
                     );
@@ -370,8 +392,9 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
                 </div>
               ))}
             </ScrollRow>
-          </>
-        )}
+          </div>
+          </div>
+        </div>
 
         {/* 價格列（收合時就是預覽，點一下展開）：原價（斜線，和省多少錢同樣大小）→ 合計折數小卡 → 省多少錢 ……… （最低只要）折扣後金額 */}
         <div
@@ -395,7 +418,8 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
             )}
             {hasDiscount && (
               <span
-                className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold transition-colors duration-500"
+                key={`pct-${pct}-${off}`} // 折數改變時重新出現，彈一下
+                className="fx-pop whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold transition-colors duration-500"
                 style={{ color: tone, backgroundColor: toneBg }}
               >
                 {off > 0 ? '純住宿' : zhe(pct)}
@@ -403,7 +427,8 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
             )}
             {hasDiscount && (
               <span
-                className="whitespace-nowrap text-xs font-bold transition-colors duration-500"
+                key={`save-${rate - price}`}
+                className="fx-pop whitespace-nowrap text-xs font-bold transition-colors duration-500"
                 style={{ color: tone }}
               >
                 省 {rate - price} 元
@@ -425,8 +450,9 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
         </div>
 
         {/* 說明小字：全部集中在最下面（展開時才顯示） */}
-        {open && (
-          <ul className="space-y-1 text-xs leading-relaxed text-ink-muted">
+        <div className="fx-acc fx-acc-quick" data-open={open} inert={!open}>
+          <div>
+          <ul className="space-y-1 pt-4 text-xs leading-relaxed text-ink-muted">
             {selected.map((o) => (
               <li key={o.id}>
                 <span className="font-semibold text-ink-body">{o.noteTitle ?? o.title}：</span>
@@ -449,7 +475,8 @@ export function PriceCards({ tiers, title }: { tiers: BirdPriceTier[]; title: st
               （四捨五入到十位數、過年另計），以實際報價為準。
             </li>
           </ul>
-        )}
+          </div>
+        </div>
       </div>
     </div>
   );

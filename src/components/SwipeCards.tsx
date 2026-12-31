@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { reducedMotion } from '../utils/motion';
+import { SlideMark } from './MotionParts';
 
 export interface SwipeCardItem {
   id: string;
@@ -90,7 +91,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
     <div className="space-y-6">
       {/* 分類分頁標籤：選中的下方有底線 */}
       {groups && (
-        <div role="tablist" className="grid grid-cols-3 border-b border-line sm:flex sm:gap-6">
+        <div role="tablist" className="relative grid grid-cols-3 border-b border-line sm:flex sm:gap-6">
+          <SlideMark dep={groupIdx} line />
           {groups.map((grp, i) => {
             const isActive = i === groupIdx;
             return (
@@ -99,11 +101,12 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                data-mark={isActive}
                 onClick={() => scrollToItem(grp.start)}
-                className={`-mb-px whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[13px] font-bold transition-colors sm:text-sm ${
+                className={`ui-line transition-colors ${
                   isActive
-                    ? 'border-brown text-ink'
-                    : 'border-transparent text-ink-muted hover:text-ink'
+                    ? 'text-ink'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {grp.label}
@@ -114,7 +117,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
       )}
 
       {/* 快速切換按鈕（有分類時只顯示目前分類的卡片） */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="relative flex flex-wrap items-center gap-2">
+        <SlideMark key={groupIdx} dep={activeIndex} />
         {items.map((item, idx) => {
           if (idx < groupStart || idx >= groupEnd) return null;
           const isActive = idx === activeIndex;
@@ -122,14 +126,15 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
             <button
               key={item.id}
               type="button"
+              data-mark={isActive}
               onClick={() => scrollToItem(idx)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
+              className={`ui-pick transition-colors duration-200 ${
                 isActive
-                  ? 'scale-105 bg-brown-warm text-white shadow-sm'
+                  ? 'text-white'
                   : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
               }`}
             >
-              {item.label}
+              <span className="fx-mark-text">{item.label}</span>
             </button>
           );
         })}
@@ -147,7 +152,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
             scrollToItem(next);
             cardRefs.current[next]?.focus({ preventScroll: true });
           }}
-          className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto py-6"
+          className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto overflow-y-hidden py-6"
           style={{ scrollbarWidth: 'none' }}
         >
           <div
@@ -186,7 +191,8 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
                     {item.label}
                   </span>
                   <div
-                    className={`flex shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
+                    data-on={isActive}
+                    className={`fx-ico flex shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
                       isActive
                         ? 'h-12 w-12 bg-accent-soft text-brown'
                         : 'h-9 w-9 bg-accent-soft text-ink-muted'
@@ -233,7 +239,7 @@ export function SwipeCards({ items, groups, prevLabel = '上一張', nextLabel =
             onClick={() => scrollToItem(activeIndex + dir)}
             aria-label={label}
             tabIndex={hidden ? -1 : 0}
-            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white/25 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
+            className={`ui-hit absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white/25 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/45 ${pos} ${
               hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >

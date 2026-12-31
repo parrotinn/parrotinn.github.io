@@ -136,7 +136,7 @@ export function Tour3D({
             type="button"
             aria-pressed={mode === id}
             onClick={() => setMode(id)}
-            className={`min-h-9 whitespace-nowrap rounded-full px-[clamp(8px,2.6vw,16px)] text-sm font-semibold transition-colors ${
+            className={`ui-hit relative min-h-9 whitespace-nowrap rounded-full px-[clamp(8px,2.6vw,16px)] text-sm font-semibold transition-colors ${
               mode === id ? 'bg-brown-warm text-white' : 'text-ink hover:bg-ink/5'
             }`}
           >

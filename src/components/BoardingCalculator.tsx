@@ -87,7 +87,7 @@ function Stepper({
         type="button"
         aria-label={`減少${label}`}
         onClick={() => onChange(Math.max(min, value - 1))}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink disabled:opacity-30"
+        className="ui-hit ui-hit-step relative inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink disabled:opacity-30"
         disabled={value <= min}
       >
         <Minus className="h-3.5 w-3.5" />
@@ -97,7 +97,7 @@ function Stepper({
         type="button"
         aria-label={`增加${label}`}
         onClick={() => onChange(value + 1)}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink"
+        className="ui-hit ui-hit-step relative inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -1073,7 +1073,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={handleCopyAndBook}
               data-testid="copy-and-book-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-deep"
+              className="btn-p inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-sm hover:bg-accent-deep"
             >
               {copiedBook ? <Check className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
               {copiedBook ? '已複製，請在私訊貼上' : '複製並開啟私訊預約'}
@@ -1082,7 +1082,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={handleCopyQuote}
               data-testid="copy-quote-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:border-brown"
+              className="btn-s inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface max-sm:!px-3.5 text-sm font-semibold text-ink hover:border-brown"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? '已複製報價明細' : '複製報價明細'}
@@ -1091,7 +1091,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
               type="button"
               onClick={() => setShowQuote((v) => !v)}
               aria-expanded={showQuote}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:border-brown"
+              className="btn-s inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface max-sm:!px-3.5 text-sm font-semibold text-ink hover:border-brown"
             >
               預覽報價單
               {showQuote ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

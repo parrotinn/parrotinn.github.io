@@ -1,13 +1,4 @@
-import {
-  Clock,
-  Coffee,
-  Eye,
-  Moon,
-  Sparkles,
-  Sun,
-  Utensils,
-  Wind,
-} from 'lucide-react';
+import { Apple, Clock, Moon, Music, Sparkles, Sun } from 'lucide-react';
 import type { DailyScheduleSlot, MediaAsset } from '../types/inn';
 import { SwipeCards } from './SwipeCards';
 
@@ -27,6 +18,15 @@ interface DailyScheduleProps {
   media: MediaAsset[];
 }
 
+/** 月亮加音符（舒眠音樂）；線條粗細和 lucide 圖示相同 */
+const MoonMusic = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    <path d="M20.5 14.5A8.5 8.5 0 1 1 10 4a6.8 6.8 0 0 0 10.5 10.5z" />
+    <circle cx="15.5" cy="9" r="1.5" />
+    <path d="M17 9V2.5l4 1.200" />
+  </svg>
+);
+
 function ScheduleIcon({
   iconKey,
   className,
@@ -37,16 +37,14 @@ function ScheduleIcon({
   switch (iconKey) {
     case 'wake':
       return <Sun className={className} />;
-    case 'breakfast':
-      return <Coffee className={className} />;
     case 'clean':
       return <Sparkles className={className} />;
-    case 'freeflight':
-      return <Wind className={className} />;
-    case 'dinner':
-      return <Utensils className={className} />;
-    case 'check':
-      return <Eye className={className} />;
+    case 'fruit':
+      return <Apple className={className} />;
+    case 'music':
+      return <Music className={className} />;
+    case 'lullaby':
+      return <MoonMusic className={className} />;
     case 'sleep':
       return <Moon className={className} />;
     default:
@@ -67,7 +65,7 @@ export function DailySchedule({ slots }: DailyScheduleProps) {
         description: slot.description,
         tint: SLOT_TINT[slot.id],
         icon: (active) => (
-          <ScheduleIcon iconKey={slot.illustrationKey} className={active ? 'h-6 w-6' : 'h-4 w-4'} />
+          <ScheduleIcon iconKey={slot.illustrationKey} className={`fx-ico-${slot.illustrationKey} ${active ? 'h-6 w-6' : 'h-4 w-4'}`} />
         ),
       }))}
     />

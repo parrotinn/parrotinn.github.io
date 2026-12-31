@@ -127,11 +127,10 @@ export interface DailyScheduleSlot {
   description: string;
   illustrationKey:
     | 'wake'
-    | 'breakfast'
     | 'clean'
-    | 'freeflight'
-    | 'dinner'
-    | 'check'
+    | 'fruit'
+    | 'music'
+    | 'lullaby'
     | 'sleep';
   mediaId?: string;
 }

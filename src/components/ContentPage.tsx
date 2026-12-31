@@ -30,6 +30,7 @@ import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
 import { EquipmentCards } from './EquipmentCards';
 import { PriceCards } from './PriceCards';
+import { DropPrice, SlideMark } from './MotionParts';
 import { Promotions } from './Promotions';
 import { BOARDING_FLOW_STEPS } from '../data/boardingFlow';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
@@ -332,7 +333,7 @@ export function ContentPage({
           key={idx}
           className="whitespace-pre-line text-sm leading-7 text-ink-body sm:text-base"
         >
-          {p}
+          {renderRichText(p)}
         </p>
       ))}
     </div>
@@ -655,7 +656,7 @@ export function ContentPage({
               type="button"
               aria-current={p.to === activeTo ? 'page' : undefined}
               onClick={() => onSelectPage(p.parts[0] as NavCategoryId, p.parts[1], (p.parts[2] as FaqCategoryId) ?? null)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`ui-page transition-colors ${
                 p.to === activeTo
                   ? 'bg-brown-warm text-white shadow-sm'
                   : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
@@ -679,7 +680,7 @@ export function ContentPage({
               onClick={onPrevPage}
               aria-label="上一頁介紹"
               data-testid="prev-object-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
+              className="ui-hit relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -688,7 +689,7 @@ export function ContentPage({
               onClick={onNextPage}
               aria-label="下一頁介紹"
               data-testid="next-object-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
+              className="ui-hit relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-ink shadow-sm transition-colors hover:border-brown-warm hover:bg-brown-warm hover:text-white"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -855,6 +856,8 @@ export function ContentPage({
                           ? 'grid grid-cols-2 gap-3 sm:grid-cols-4'
                           : blockMedia.length === 2
                           ? 'grid items-center gap-4 sm:grid-cols-2'
+                          : block.id === 'cb-boarding-service'
+                          ? 'fx-swipe-photos grid items-center gap-4 sm:grid-cols-2 lg:grid-cols-3'
                           : 'grid items-center gap-4 sm:grid-cols-2 lg:grid-cols-3'
                   }
                 >
@@ -985,19 +988,19 @@ export function ContentPage({
               />
             )}
             <div className="grid gap-4 sm:grid-cols-2 lg:gap-3">
-              {dataStore.priceTiers.map((tier) => (
+              {dataStore.priceTiers.map((tier, i) => (
                 <div
                   key={tier.id}
                   className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 lg:p-4"
                 >
                   <div>
-                    <h3 className="text-base font-bold text-ink">{tier.label}</h3>
+                    <h3 className="text-base font-bold text-ink">{tier.label.split(' ')[0]}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-ink-body">
                       {tier.description}
                     </p>
                   </div>
                   <p className="mt-4 text-2xl font-extrabold text-accent">
-                    NT$ {tier.nightlyRate}
+                    NT$ <DropPrice value={tier.nightlyRate} order={i} />
                     <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
                   </p>
                 </div>
@@ -1211,7 +1214,7 @@ export function ContentPage({
                     setOpenFaqIds([]);
                     onSelectPage('tools', 'boarding-faq', null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-white px-3.5 py-2 text-xs font-semibold text-brown hover:bg-accent-soft"
+                  className="btn-s inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-white font-semibold text-brown hover:bg-accent-soft"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   返回常見問題分類
@@ -1232,7 +1235,7 @@ export function ContentPage({
                       setOpenFaqIds([]);
                       onSelectPage('tools', 'boarding-faq', cat.id);
                     }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`ui-page transition-colors ${
                       faqCategoryId === cat.id
                         ? 'bg-brown-warm text-white'
                         : 'border border-line bg-white text-ink-body hover:border-brown'
@@ -1245,22 +1248,24 @@ export function ContentPage({
 
               {/* Sub-topic tabs specifically inside 照顧鸚鵡的其他問題？ */}
               {faqCategoryId === 'care-reminders' && (
-                <div className="flex flex-wrap gap-1.5 rounded-xl bg-accent-soft p-2.5">
+                <div className="relative flex flex-wrap gap-2 rounded-xl bg-accent-soft p-2.5">
+                  <SlideMark dep={careSubTopic} />
                   {CARE_SUBTOPICS.map((topic) => (
                     <button
                       key={topic}
                       type="button"
+                      data-mark={careSubTopic === topic}
                       onClick={() => {
                         setCareSubTopic(topic);
                         setOpenFaqIds([]);
                       }}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`ui-pick transition-colors duration-200 ${
                         careSubTopic === topic
-                          ? 'bg-brown-warm text-white'
+                          ? 'text-white'
                           : 'bg-white text-ink-body hover:bg-surface-soft'
                       }`}
                     >
-                      {topic}
+                      <span className="fx-mark-text">{topic}</span>
                     </button>
                   ))}
                 </div>
@@ -1621,19 +1626,21 @@ export function ContentPage({
               <p className="text-xs font-bold text-ink">
                 請問要到哪個專區呢？（大籠 / 中籠 / 小籠專區、外出籠 / 站架）
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="relative flex flex-wrap gap-2">
+                <SlideMark dep={cageZoneFilter} />
                 {CAGE_SHOP_ZONES.map((zone) => (
                   <button
                     key={zone}
                     type="button"
+                    data-mark={cageZoneFilter === zone}
                     onClick={() => setCageZoneFilter(zone)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
+                    className={`ui-pick transition-colors duration-200 ${
                       cageZoneFilter === zone
-                        ? 'scale-105 bg-brown-warm text-white shadow-sm'
+                        ? 'text-white'
                         : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
                     }`}
                   >
-                    {zone}
+                    <span className="fx-mark-text">{zone}</span>
                   </button>
                 ))}
               </div>
@@ -1890,7 +1897,7 @@ function ScrollFadeX({ children }: { children: React.ReactNode }) {
       <div
         ref={update}
         onScroll={(e) => update(e.currentTarget)}
-        className="overflow-x-auto rounded-2xl border border-line bg-white"
+        className="overflow-x-auto overflow-y-hidden rounded-2xl border border-line bg-white"
       >
         {children}
       </div>

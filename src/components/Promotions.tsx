@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Mess
 import type { Promotion, PromotionImage } from '../data/promotions';
 import { promoAfter, promoStatus } from '../data/promotions';
 import { routeToPath, type PageRoute } from '../utils/routes';
+import { SlideMark } from './MotionParts';
 import { CopyCardBar } from './CopyCardBar';
 import { LightboxContext } from './Lightbox';
 
@@ -59,19 +60,21 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="relative flex flex-wrap items-center gap-2">
+        <SlideMark dep={activeIndex} />
         {images.map((im, idx) => (
           <button
             key={im.url}
             type="button"
+            data-mark={idx === activeIndex}
             onClick={() => scrollToIndex(idx)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${
+            className={`ui-pick transition-colors duration-200 ${
               idx === activeIndex
-                ? 'scale-105 bg-brown-warm text-white shadow-sm'
+                ? 'text-white'
                 : 'bg-accent-soft text-ink-muted ring-1 ring-inset ring-line hover:bg-brown/10 hover:text-brown'
             }`}
           >
-            {idx + 1}. {im.label}
+            <span className="fx-mark-text">{idx + 1}. {im.label}</span>
           </button>
         ))}
       </div>
@@ -80,7 +83,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
-          className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto py-6"
+          className="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto overflow-y-hidden py-6"
           style={{ scrollbarWidth: 'thin' }}
         >
           <div aria-hidden="true" className="pointer-events-none w-[calc(50%-128px-1rem)] shrink-0 sm:w-[calc(50%-144px-1rem)]" />
@@ -131,7 +134,7 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
             onClick={() => scrollToIndex(activeIndex + dir)}
             aria-label={label}
             tabIndex={hidden ? -1 : 0}
-            className={`absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white/70 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
+            className={`ui-hit absolute top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white/70 text-brown shadow-sm backdrop-blur-sm transition-opacity hover:bg-white/90 ${pos} ${
               hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >
@@ -271,7 +274,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
               e.preventDefault();
               onOpenPage(promo.page!.route);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
+            className="btn-s inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface font-semibold text-brown hover:bg-accent-soft"
           >
             {promo.page.label}
             <ArrowRight className="h-4 w-4" />
@@ -282,7 +285,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
             href={promo.link.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
+            className="btn-s inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface font-semibold text-brown hover:bg-accent-soft"
           >
             <ExternalLink className="h-4 w-4" />
             {promo.link.label}
@@ -293,7 +296,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-brown transition-colors hover:bg-accent-soft"
+            className="btn-s inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface font-semibold text-brown hover:bg-accent-soft"
           >
             <MessageCircle className="h-4 w-4" />
             {promo.messengerCta}

@@ -43,6 +43,8 @@ export function routeTitle(route: PageRoute | null): string {
   const cat = NAV_CATEGORIES.find((c) => c.id === route.categoryId);
   const sub = cat?.subItems.find((s) => s.id === route.subItemId);
   if (!cat || !sub) return home;
+  // 分類和頁名都是「住宿服務」，直接組合會重複
+  if (sub.id === 'boarding-service') return `服務與價格｜${SITE_NAME}`;
   const faq = route.faqCategoryId
     ? sub.children?.find((c) => c.id === route.faqCategoryId)
     : undefined;

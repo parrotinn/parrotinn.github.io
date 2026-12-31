@@ -22,7 +22,7 @@ const currentRoute = () => pathToRoute(window.location.pathname) ?? START;
 const BASE = import.meta.env.BASE_URL;
 const SITE_HTML = {
   __html: siteHtml({
-    base: BASE, home: HOME, isHome: false, img: BASE + 'home/', logo: BASE + 'assets/parrot-inn/logo_parrot_inn.png',
+    base: BASE, home: HOME, isHome: false, img: BASE + 'home/', logo: BASE + 'assets/optimized/logo_bar.webp',
     messenger: INITIAL_DATA_STORE.brand.messengerUrl,
   }),
 };

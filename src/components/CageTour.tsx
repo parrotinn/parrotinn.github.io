@@ -179,7 +179,7 @@ export function CageTour() {
             type="button"
             aria-pressed={c === cage}
             onClick={() => setCage(c)}
-            className={`pointer-events-auto min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
+            className={`ui-hit relative pointer-events-auto min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-semibold backdrop-blur-sm transition-colors ${
               c === cage ? 'bg-white text-ink shadow' : 'bg-black/45 text-white hover:bg-black/60'
             }`}
           >

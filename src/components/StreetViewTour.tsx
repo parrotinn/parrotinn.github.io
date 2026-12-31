@@ -532,7 +532,7 @@ export function StreetViewTour({ from }: { from?: 'balcony' } = {}) {
           type="button"
           aria-pressed={i.id === now}
           onClick={() => pickItem(i.id)}
-          className={`pointer-events-auto inline-flex min-h-9 items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold backdrop-blur-sm transition-colors ${
+          className={`ui-hit relative pointer-events-auto inline-flex min-h-9 items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold backdrop-blur-sm transition-colors ${
             i.id === now ? 'bg-white text-ink shadow' : 'bg-black/45 text-white hover:bg-black/60'
           }`}
         >

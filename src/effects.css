@@ -3,6 +3,7 @@
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-press: 120ms;
   --dur-fast: 180ms;
+  --dur-move: 220ms;
   --dur-base: 280ms;
   --dur-slow: 500ms;
   --shadow-lift: 0 2px 4px rgba(61, 43, 31, 0.06), 0 16px 28px -16px rgba(61, 43, 31, 0.32);
@@ -39,6 +40,19 @@
   /* 3D 標籤用 transform 定位，不能套縮放 */
   & :is(button, .btn-p, .btn-s):not(.hotspot-pin):not(:disabled):active { scale: 0.97; transition-duration: var(--dur-press); }
   & .btn-p:active { box-shadow: none; translate: 0 0; }
+}
+
+/* 選單按鈕標準尺寸（規格見 DESIGN.md「選單與按鈕尺寸」）；顏色仍寫在元件裡
+   ui-page 會換頁｜ui-pick 同一頁切換｜ui-line 底線分頁｜ui-hit 只加大手指可以按的範圍 */
+.ui-page, .ui-pick { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.ui-page { min-height: 36px; padding: 0 14px; border-radius: 12px; }
+.ui-pick { min-height: 34px; padding: 0 12px; border-radius: 8px; }
+.ui-line { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 639px) {
+  :is(.ui-page, .ui-pick, .ui-hit)::after { content: ''; position: absolute; inset: -5px -3px; }
+  .ui-page::after { inset-block: -4px; }
+  .ui-hit-step::after { inset: -8px -6px; }
+  :has(> .ui-page), :has(> .ui-pick) { row-gap: 10px; } /* 換行時上下兩排的可按範圍不重疊 */
 }
 
 /* faq：高度平滑展開 */
@@ -129,6 +143,45 @@
 .fx-progress { height: 3px; border-radius: 2px; background: var(--color-line); overflow: hidden; }
 .fx-progress > i { display: block; height: 100%; background: var(--color-accent); transform-origin: left; transition: transform var(--dur-base) var(--ease-soft); }
 
+/* 住宿服務頁的三張環境照片：手機左右滑動，露出下一張的邊；平板、電腦維持並排 */
+@media (max-width: 639px) {
+  .fx-swipe-photos {
+    display: flex; gap: 12px; margin-inline: -16px; padding-inline: 16px;
+    overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none;
+    & > * { flex: 0 0 76%; scroll-snap-align: start; }
+    & img { max-height: none; aspect-ratio: 900 / 1124; } /* 還沒載入時先留好高度 */
+  }
+}
+
+/* 住宿服務頁的小動畫（元件在 MotionParts.tsx） */
+.fx-mark-pill { position: absolute; z-index: 1; border-radius: 8px; background: var(--color-brown-warm); box-shadow: 0 1px 3px rgba(61, 43, 31, 0.25); pointer-events: none; }
+.fx-mark-line { position: absolute; background: var(--color-brown); pointer-events: none; }
+.fx-mark-text { position: relative; z-index: 2; }
+.fx-acc.fx-acc-quick { transition-duration: var(--dur-move); }
+.fx-check { display: inline-block; width: 0; height: 14px; margin-right: -4px; overflow: hidden; transition: width var(--dur-move) var(--ease-soft), margin var(--dur-move) var(--ease-soft); }
+.fx-check svg { width: 14px; height: 14px; }
+.fx-check path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.fx-check[data-on='true'] { width: 14px; margin-right: 0; }
+.fx-check[data-on='true'] path { stroke-dashoffset: 0; transition: stroke-dashoffset var(--dur-move) ease-out 100ms; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-pop { animation: fx-pop var(--dur-base) ease-out; }
+  /* 時段圖示：等卡片滑到中間（約 0.4 秒）才動，動一次就停 */
+  .fx-ico[data-on='true'] {
+    & .fx-ico-wake { animation: fx-ico-turn 1100ms ease-in-out 400ms; }
+    & .fx-ico-fruit { animation: fx-ico-tilt 1100ms ease-in-out 400ms; }
+    & .fx-ico-clean { animation: fx-ico-twinkle 1100ms ease-in-out 400ms; }
+    & .fx-ico-music { animation: fx-ico-blow 1100ms ease-in-out 400ms; }
+    & .fx-ico-sleep, & .fx-ico-lullaby { animation: fx-ico-rock 1100ms ease-in-out 400ms; }
+  }
+}
+@keyframes fx-pop { 40% { scale: 1.22; } }
+@keyframes fx-ico-turn { from { rotate: 0deg; } to { rotate: 180deg; } }
+@keyframes fx-ico-tilt { 25% { rotate: -22deg; } 55% { rotate: 18deg; } 80% { rotate: -8deg; } }
+@keyframes fx-ico-twinkle { 30% { scale: 0.5; opacity: 0.4; } 65% { scale: 1.3; opacity: 1; } }
+@keyframes fx-ico-blow { 25% { translate: -7px 0; } 55% { translate: 7px 0; } 80% { translate: -3px 0; } }
+@keyframes fx-ico-rock { 25% { rotate: -32deg; } 55% { rotate: 22deg; } 80% { rotate: -10deg; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .fx-acc-quick, .fx-check, .fx-check path { transition: none !important; }
   .fx-link, .fx-zoom img, .btn-p, .btn-s { translate: none !important; }
 }
