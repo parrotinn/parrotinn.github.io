@@ -975,20 +975,20 @@ export function ContentPage({
               </p>
             </div>
 
-            {/* 電腦版：價格圖在左、300–550 價格卡片在右，下面依序是純住宿與試算；手機版價格圖排在最下面 */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+            {/* 電腦版：價格圖在左、300–550 價格卡片在右，純住宿方案接在價格卡片下面，再下面是試算；價格圖完整顯示不裁切，右邊卡片撐到和圖一樣高；手機版價格圖排在最下面 */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             {pricingPoster?.url && (
               <MediaCard
                 asset={{ ...pricingPoster, url: pricingPoster.url }}
                 revealSelf
-                className="order-last mx-auto w-full max-w-xl lg:order-none"
+                className="order-last mx-auto w-full max-w-xl lg:order-none lg:max-w-none lg:self-start"
               />
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:gap-3">
               {dataStore.priceTiers.map((tier) => (
                 <div
                   key={tier.id}
-                  className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5"
+                  className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 lg:p-4"
                 >
                   <div>
                     <h3 className="text-base font-bold text-ink">{tier.label}</h3>
@@ -1002,20 +1002,19 @@ export function ContentPage({
                   </p>
                 </div>
               ))}
-            </div>
-
-            {/* 住宿方案：規則與 pricing.ts 的 simpleStayDiscount 一致 */}
-            <div className="flex flex-col gap-4 lg:col-span-2 rounded-2xl border border-line bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h3 className="text-base font-bold text-ink">{SIMPLE_STAY_NAME}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-body">
-                  住宿期間用訊息回報鳥寶狀況，不餵食水果、不拍照片和影片。不能與任何優惠合併使用，過年期間（2/5–2/9）不適用。
+              {/* 住宿方案：規則與 pricing.ts 的 simpleStayDiscount 一致；寬度和上面兩張卡片一樣 */}
+              <div className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 sm:col-span-2 lg:p-4 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-ink">{SIMPLE_STAY_NAME}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-body">
+                    住宿期間用訊息回報鳥寶狀況，不餵食水果、不拍照片和影片。不能與任何優惠合併使用，過年期間（2/5–2/9）不適用。
+                  </p>
+                </div>
+                <p className="shrink-0 text-2xl font-extrabold text-accent">
+                  減 {SIMPLE_STAY_OFF} 元
+                  <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
                 </p>
               </div>
-              <p className="shrink-0 text-2xl font-extrabold text-accent">
-                減 {SIMPLE_STAY_OFF} 元
-                <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
-              </p>
             </div>
 
             {/* 試算每晚價格：預設收合，只顯示價格列預覽；點標題或價格列展開 */}

@@ -67,16 +67,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
-    <style>
-      /* 從首頁進來：首頁往左、這頁從右邊進來（回首頁的動畫寫在首頁） */
-      @view-transition { navigation: auto }
-      ::view-transition-group(root) { animation-duration: .6s }
-      ::view-transition-old(root) { animation: vo .6s cubic-bezier(.65,0,.35,1) both; mix-blend-mode: normal }
-      ::view-transition-new(root) { animation: vn .6s cubic-bezier(.65,0,.35,1) both; mix-blend-mode: normal }
-      @keyframes vo { to { transform: translateX(-100%) } }
-      @keyframes vn { from { transform: translateX(100%) } }
-      @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none } }
-    </style>
   </head>
   <body class="bg-[color:var(--color-canvas)] text-ink antialiased">
     <div id="root"></div>
