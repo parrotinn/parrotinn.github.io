@@ -5,7 +5,6 @@ import { FLOOR_DIMS, INTERACTIVE_OBJECTS } from '../data/initialData';
 import type { InteractiveObjectId } from '../types/inn';
 import {
   createBalconyFloorTexture,
-  createBalconyWaveWallTexture,
   createBoardingFloorTexture,
   createContactShadowTexture,
   createGrassTurfTexture,
@@ -77,6 +76,8 @@ export interface BuiltParrotInnScene {
     wheels: THREE.Mesh[];
   };
   staffRigs: StaffRig[];
+  /** 參觀視角才顯示的南牆 */
+  southWall: THREE.Group;
   dogRigs: DogRig[];
   /** 電腦：target 設 1 會拿出鍵盤滑鼠並亮出畫面，設 0 收回 */
   computerState: { target: number; progress: number };
@@ -1944,7 +1945,6 @@ export function buildParrotInnScene(
   const boardingFloorTex = trackTex(createBoardingFloorTexture(maxAniso));
   const balconyFloorTex = trackTex(createBalconyFloorTexture(maxAniso));
   const brickTex = trackTex(createWhiteBrickTexture(maxAniso));
-  const waveWallTex = trackTex(createBalconyWaveWallTexture(maxAniso));
   const turfTex = trackTex(createGrassTurfTexture(maxAniso));
   const roadTex = trackTex(createRoadTexture(maxAniso));
   const wireTex = trackTex(createWireGridTexture(maxAniso));
@@ -1954,7 +1954,11 @@ export function buildParrotInnScene(
   // Shared PBR Materials
   const wallCreamMat = new THREE.MeshStandardMaterial({ color: 0xeae1b8, roughness: 0.88 });
   const wallBrickMat = new THREE.MeshStandardMaterial({ map: brickTex, color: 0xffffff, roughness: 0.82 });
-  const wallBalconyMat = new THREE.MeshStandardMaterial({ map: waveWallTex, color: 0xffffff, roughness: 0.8 });
+  // 東、西牆朝室內的那一面：背光，用稍亮的同色奶油，看起來才會和南牆一樣乾淨（顏色在 skinB.ts 的 RULES）
+  const wallCreamSideMat = new THREE.MeshStandardMaterial({ color: 0xeae1b9, roughness: 0.88 });
+  // 陽台北、東、南牆：冷白底＋深灰水滴狀波浪（addMural）；陽台西牆維持 wallWhiteMat
+  const wallBalconyMat = new THREE.MeshStandardMaterial({ color: 0xeaeef1, roughness: 0.78 });
+  const muralMat = new THREE.MeshStandardMaterial({ color: 0x646e77, roughness: 0.86 });
   const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xeaeef0, roughness: 0.78 });
   const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x3a2c24, roughness: 0.5, metalness: 0.2 });
   const whiteFrameMat = new THREE.MeshStandardMaterial({ color: 0xecedeb, roughness: 0.52, metalness: 0.12 });
@@ -2068,7 +2072,7 @@ export function buildParrotInnScene(
   };
 
   // Boarding North (Top) brick wall with real open window cutouts & consistent world-space brick UVs
-  const addNorthWallSeg = (xMin: number, xMax: number, yMin: number, yMax: number, mat: THREE.Material) => {
+  const addNorthWallSeg = (xMin: number, xMax: number, yMin: number, yMax: number, mat: THREE.Material | THREE.Material[]) => {
     const w = xMax - xMin;
     const h = yMax - yMin;
     const geo = new THREE.BoxGeometry(w, h, t);
@@ -2425,8 +2429,9 @@ export function buildParrotInnScene(
     });
   }
 
+  const westMats = [wallCreamSideMat, wallCreamMat, wallCreamMat, wallCreamMat, wallCreamMat, wallCreamMat]; // +x 是室內面
   // West (Left) boarding wall with 落地門 大門 (156cm at bottom)
-  const westUpperWall = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 3.04), wallCreamMat);
+  const westUpperWall = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 3.04), westMats);
   westUpperWall.position.set(-halfW - t / 2, wallHeight / 2, -halfD + 1.52);
   westUpperWall.castShadow = true;
   westUpperWall.receiveShadow = true;
@@ -2463,7 +2468,7 @@ export function buildParrotInnScene(
   // Missing wall header above main entrance door frame (closes gap up to wallHeight)
   const westDoorHeader = new THREE.Mesh(
     new THREE.BoxGeometry(t, 0.34, 1.56 - t / 2),
-    wallCreamMat,
+    westMats,
   );
   westDoorHeader.position.set(-halfW - t / 2, 2.38, halfD - 0.78 - t / 4);
   westDoorHeader.castShadow = true;
@@ -2495,11 +2500,59 @@ export function buildParrotInnScene(
   root.add(entryPlantGroup);
   staticGroups.push(entryPlantGroup);
 
-  // South (Front) wall completely removed for unobstructed cutaway viewing
+  // 陽台東牆只有朝裡面的那一面換成冷白（Box 面順序 +x, -x, +y, -y, +z, -z）
+  const balEastMats = [wallWhiteMat, wallBalconyMat, wallWhiteMat, wallWhiteMat, wallWhiteMat, wallWhiteMat];
+  // 陽台水滴狀波浪：貼在牆面前 2 公釐的平面；頭尾同高，轉角才接得起來。length＝牆長，rotY＝面向（0 朝 +z）
+  const WAVE: [number, number][] = [
+    [0, 0.34], [0.07, 0.36], [0.15, 0.12], [0.235, 0.3], [0.31, 0.2], [0.4, 0.66], [0.495, 0.14],
+    [0.58, 0.34], [0.66, 0.22], [0.735, 0.54], [0.82, 0.12], [0.905, 0.38], [1, 0.34],
+  ];
+  const addMural = (parent: THREE.Object3D, length: number, x: number, z: number, rotY: number) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-length / 2, 0);
+    WAVE.forEach(([u, y], i) => {
+      const px = (u - 0.5) * length;
+      const py = y * 1.05;
+      if (!i) return shape.lineTo(px, py);
+      const [u0, y0] = WAVE[i - 1];
+      const qx = (u0 - 0.5) * length;
+      const d = px - qx;
+      shape.bezierCurveTo(qx + d * 0.8, y0 * 1.05, qx + d * 0.2, py, px, py); // 圓頭圓底、側邊較直
+    });
+    shape.lineTo(length / 2, 0);
+    shape.closePath();
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 14), muralMat);
+    m.position.set(x, 0, z);
+    m.rotation.y = rotY;
+    m.receiveShadow = true;
+    parent.add(m);
+  };
+
+  // 南牆：鳥瞰時拿掉才看得到裡面；「參觀視角」走進室內時才補上（SceneViewport 控制 visible）
+  // 住宿區是素面奶油色牆（上緣咖啡色蓋板）；陽台是冷白牆＋水滴狀波浪，照現場沒有咖啡色上緣
+  const southWall = new THREE.Group();
+  const addSouth = (x0: number, x1: number, y0: number, y1: number, mat: THREE.Material | THREE.Material[], z0 = halfD, z1 = halfD + t) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.receiveShadow = true; // 不投影，室內亮度才會和鳥瞰時一樣
+    southWall.add(m);
+  };
+  addSouth(-halfW - t, dividerX, 0, wallHeight, wallCreamMat);
+  addSouth(dividerX, halfW + t, 0, wallHeight, [wallWhiteMat, wallWhiteMat, wallBalconyMat, wallWhiteMat, wallWhiteMat, wallBalconyMat]);
+  addSouth(-halfW - t, dividerX, wallHeight, wallHeight + 0.04, capMat);
+  // 鳥瞰時牆端是半圓，和南牆相接會留下凹槽：參觀時用方塊補滿
+  const e = 0.001;
+  addSouth(-halfW - t - e, -halfW + e, 2.21, wallHeight, westMats, halfD - t / 2, halfD); // 大門上方
+  addSouth(-halfW - t - e, -halfW + e, wallHeight, wallHeight + 0.04 + e, capMat, halfD - t / 2, halfD);
+  addSouth(dividerX - t / 2 - e, dividerX + t / 2 + e, 0, wallHeight, [wallWhiteMat, wallCreamSideMat, wallWhiteMat, wallWhiteMat, wallWhiteMat, wallWhiteMat], halfD - t / 2, halfD);
+  addSouth(halfW - e, halfW + t + e, 0, 1.05, balEastMats, halfD - t / 2, halfD);
+  addMural(southWall, halfW - dividerX - t / 2, (dividerX + t / 2 + halfW) / 2, halfD - 0.002, Math.PI);
+  southWall.visible = false;
+  root.add(southWall);
 
   // Divider wall between Boarding Room & Balcony with sliding glass side door (落地門側門)
   // 室內那一面（-X，朝住宿區）改用與西牆（資訊工具那面牆）相同的奶油色；Box 面順序 +x, -x, +y, -y, +z, -z
-  const dividerMats = [wallWhiteMat, wallCreamMat, wallWhiteMat, wallWhiteMat, wallWhiteMat, wallWhiteMat];
+  const dividerMats = [wallWhiteMat, wallCreamSideMat, wallWhiteMat, wallWhiteMat, wallWhiteMat, wallWhiteMat];
   const divUpper = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, 1.05), dividerMats);
   divUpper.position.set(dividerX, wallHeight / 2, -halfD + 0.525);
   divUpper.castShadow = true;
@@ -2535,9 +2588,12 @@ export function buildParrotInnScene(
   root.add(sideDoor);
 
   // Balcony North wall with real full-height cutout above sink (x: 3.28..4.70, y: 1.05..2.55)
-  addNorthWallSeg(dividerX, 3.28, 0, wallHeight, wallWhiteMat);
-  addNorthWallSeg(3.28, halfW, 0, 1.05, wallWhiteMat);
-  addNorthWallSeg(4.7, halfW, 1.05, wallHeight, wallWhiteMat);
+  // 只有朝陽台裡面的那一面換成冷白；室外維持原本的白色、沒有波浪（Box 面順序 +x, -x, +y, -y, +z, -z）
+  const balNorthMats = [wallWhiteMat, wallWhiteMat, wallWhiteMat, wallWhiteMat, wallBalconyMat, wallWhiteMat];
+  addNorthWallSeg(dividerX, 3.28, 0, wallHeight, balNorthMats);
+  addNorthWallSeg(3.28, halfW, 0, 1.05, balNorthMats);
+  addNorthWallSeg(4.7, halfW, 1.05, wallHeight, balNorthMats);
+  addMural(root, halfW - dividerX - t / 2, (dividerX + t / 2 + halfW) / 2, -halfD + 0.002, 0);
   // 東北外牆角：補滿缺角並做圓角
   addRoundPiece(root, halfW, -halfD, 0, wallHeight, t, Math.PI / 2, Math.PI / 2, wallWhiteMat);
 
@@ -2564,11 +2620,12 @@ export function buildParrotInnScene(
 
   // Balcony East (Right) wall with grey wavy baseboard mural + 3 sliding frosted windows (153cm each)
   const balconyGroup = new THREE.Group();
-  const eastBalWall = new THREE.Mesh(new THREE.BoxGeometry(t, 1.05, depth - t / 2), wallBalconyMat);
+  const eastBalWall = new THREE.Mesh(new THREE.BoxGeometry(t, 1.05, depth - t / 2), balEastMats);
   eastBalWall.position.set(halfW + t / 2, 0.525, -t / 4);
   eastBalWall.castShadow = true;
   eastBalWall.receiveShadow = true;
-  balconyGroup.add(eastBalWall);
+  root.add(eastBalWall); // 每面顏色不同，不能放進會合併零件的 balconyGroup
+  addMural(root, depth, halfW - 0.002, 0, -Math.PI / 2);
   // 前端（剖面側）半圓牆端
   addRoundPiece(balconyGroup, halfW + t / 2, halfD - t / 2, 0, 1.05, t / 2, -Math.PI / 2, Math.PI, wallWhiteMat);
 
@@ -3591,6 +3648,7 @@ export function buildParrotInnScene(
       wheels,
     },
     staffRigs: [maleRig, femaleRig, bobRig],
+    southWall,
     computerState,
     dogRigs: [blackDog, shibaDog],
     update: (dt: number, elapsedSec: number, cameraQuaternion?: THREE.Quaternion) => {

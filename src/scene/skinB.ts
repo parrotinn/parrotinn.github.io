@@ -329,7 +329,9 @@ const TURF_TINT: [number, number, number] = [1.39, 1.14, 1.02];
 /** key：PRD A 材質原色（sRGB hex） */
 const RULES: Record<number, MatRule> = {
   // 牆面 → 暖米白、高粗糙度、細微紋理
-  0xeae1b8: { color: 0xf1e6cf, roughness: 0.92, kind: 'plaster' }, // 奶油色牆（保留偏黃辨識）
+  0xeae1b8: { color: 0xf1e6cf, roughness: 0.92, kind: 'plasterWhite' }, // 奶油色牆：素面，不加深淺斑紋
+  0xeae1b9: { color: 0xf1e6cf, roughness: 0.92, emissive: 0x504530, kind: 'plasterWhite' }, // 東、西牆室內面（背光）：補一點亮度，和南牆同色
+  0xeaeef1: { color: 0xe9f2fb, roughness: 0.9, kind: 'plasterWhite' }, // 陽台牆：冷白
   0xeaeef0: { color: 0xeef0ee, roughness: 0.9, kind: 'plasterWhite' }, // 白牆：維持原本的白色，只加細微粗糙度
   0xebe8e0: { color: 0xf2ece2, roughness: 0.7 }, // 冷氣機身
   // 木作 → 往木質棕靠攏、0.6–0.8

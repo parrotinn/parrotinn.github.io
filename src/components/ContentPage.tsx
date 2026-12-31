@@ -1,7 +1,7 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Menu,
+  House,
   BadgeCheck,
   ChevronDown,
   ChevronLeft,
@@ -16,10 +16,12 @@ import {
   Star,
 } from 'lucide-react';
 import { NAV_CATEGORIES } from '../data/initialData';
+import { pagesOf } from '../site/siteMenu';
+import { backToSite, HOME } from '../utils/backToSite';
+import { menuGroupOf } from '../utils/routes';
 import type {
   FaqCategoryId,
   InnDataStore,
-  InteractiveObjectId,
   MediaAsset,
   NavCategoryId,
   ProductCategory,
@@ -29,6 +31,7 @@ import { DailySchedule } from './DailySchedule';
 import { EquipmentCards } from './EquipmentCards';
 import { PriceCards } from './PriceCards';
 import { Promotions } from './Promotions';
+import { BOARDING_FLOW_STEPS } from '../data/boardingFlow';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
 import { PROMOTIONS, promoStatus, WEB_PROMO_ID } from '../data/promotions';
 import { WebPromoDialog } from './WebPromoDialog';
@@ -59,11 +62,11 @@ interface ContentPageProps {
     faqCategoryId?: FaqCategoryId | null,
   ) => void;
   /** 點 3D 模型上的標籤（跟首頁一樣進到介紹頁） */
-  onSelectObject: (id: InteractiveObjectId) => void;
   onPrevPage: () => void;
   onNextPage: () => void;
-  /** 打開右上角的導覽選單 */
-  onOpenMenu: () => void;
+  /** 打開右上角的選單 */
+  /** 網址 # 後面的字：常見問題打開那一題、3D 導覽打開那一種 */
+  hash?: string;
 }
 
 // 評論者名稱遮蔽：每個字（以空白分開）保留頭尾，中間每個字元都換掉，數字拿掉。
@@ -102,15 +105,6 @@ const TEAM_MEMBERS = [
   { name: '捲毛', roles: '營運管理' },
 ];
 
-// 住宿流程步驟
-const BOARDING_FLOW_STEPS = [
-  { title: '預約參觀環境', optional: true, desc: '想先看看環境，可以私訊約時間來店參觀。' },
-  { title: '預約住宿', desc: '私訊提供聯絡資料、鳥寶品種與住宿日期，我們確認籠位。' },
-  { title: '接待鳥寶入住', desc: '依約定時間來店，我們協助鳥寶安頓。' },
-  { title: '影音傳訊，住宿安心', desc: '住宿期間透過粉專傳送鳥寶的照片與影片。' },
-  { title: '結帳付款', desc: '可使用現金或銀行轉帳付款。' },
-  { title: '鳥寶安心返家', desc: '依約定時間接回鳥寶。' },
-];
 
 // 電話顯示為 0955-199-588，連結用 tel:
 const formatPhone = (p: string) => p.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3');
@@ -255,14 +249,21 @@ export function ContentPage({
   faqCategoryId = null,
   dataStore,
   onSelectPage,
-  onSelectObject,
   onPrevPage,
   onNextPage,
-  onOpenMenu,
+  hash = '',
 }: ContentPageProps) {
   const [careSubTopic, setCareSubTopic] = useState<(typeof CARE_SUBTOPICS)[number]>('全部');
   const [cageZoneFilter, setCageZoneFilter] = useState<(typeof CAGE_SHOP_ZONES)[number]>('全部');
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
+  // 從搜尋點進來：直接展開那一題
+  useEffect(() => {
+    if (hash.startsWith('faq-')) setOpenFaqIds((o) => (o.includes(hash) ? o : [...o, hash]));
+  }, [hash]);
+  // 鳥籠尺寸說明：一進來答案就是展開的
+  useEffect(() => {
+    if (faqCategoryId === 'cage-sizes-faq') setOpenFaqIds(dataStore.faqs.filter((f) => f.categoryId === faqCategoryId).map((f) => f.id));
+  }, [faqCategoryId, dataStore.faqs]);
   const [showRegistration, setShowRegistration] = useState(false);
   const [expandedTransit, setExpandedTransit] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
@@ -299,6 +300,11 @@ export function ContentPage({
   };
 
   const category = NAV_CATEGORIES.find((c) => c.id === categoryId) ?? NAV_CATEGORIES[0];
+  // 上面的分頁和路徑照選單的分類（site/siteMenu.ts）
+  const menuGroup = menuGroupOf({ categoryId, subItemId, faqCategoryId });
+  const menuPages = pagesOf(menuGroup).map((i) => ({ ...i, parts: i.to.split('/').filter(Boolean) }));
+  const here = [categoryId, subItemId, faqCategoryId].filter(Boolean).join('/') + '/';
+  const activeTo = menuPages.find((i) => i.to === here)?.to ?? menuPages.find((i) => here.startsWith(i.to))?.to;
   const block =
     dataStore.contentBlocks.find((b) => b.subItemId === subItemId) ??
     dataStore.contentBlocks.find((b) => b.categoryId === category.id);
@@ -333,8 +339,29 @@ export function ContentPage({
   );
 
 
+  // 園區導覽：介紹 → 設備卡片 → 一樓、三樓（整排寬，段落橫著排）→ 圖片
+  const isParkTour = block.id === 'cb-park-tour';
+  const equipment = block.afterMediaSections && (
+    <EquipmentCards sections={block.afterMediaSections} renderText={(t) => t.replace(/\*\*/g, '')} />
+  );
   const renderCards = () =>
-    block.cards && block.cards.length > 0 ? (
+    isParkTour && block.cards ? (
+      <div className="space-y-4">
+        {block.cards.map((card) => {
+          const parts = (card.body ?? '').split('\n\n');
+          return (
+            <article key={card.title} className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+              <h3 className="text-base font-bold text-ink">{card.title}</h3>
+              <div className={`mt-2 grid gap-x-8 gap-y-3 ${parts.length > 1 ? 'md:grid-cols-3' : ''}`}>
+                {parts.map((t) => (
+                  <p key={t.slice(0, 12)} className="text-sm leading-7 text-ink-body">{t}</p>
+                ))}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    ) : block.cards && block.cards.length > 0 ? (
       <div className="grid gap-4 sm:grid-cols-2">
         {block.cards.map((card) => (
           <article
@@ -596,47 +623,49 @@ export function ContentPage({
       {/* Breadcrumb */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            aria-haspopup="dialog"
-            data-testid="breadcrumb-menu-btn"
+          <a
+            href={HOME}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              backToSite(true);
+            }}
             className="-my-3 inline-flex min-h-11 items-center gap-1 font-medium text-ink-body hover:text-brown"
           >
-            <Menu className="h-3.5 w-3.5" />
-            導覽選單
-          </button>
+            <House className="h-3.5 w-3.5" />
+            首頁
+          </a>
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-          <span>{category.label}</span>
-          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          {(menuPages.length > 1 || menuGroup.label !== block.title) && (
+            <>
+              <span>{menuGroup.label}</span>
+              <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+            </>
+          )}
           <span className="font-semibold text-brown">{block.title}</span>
         </div>
       </div>
 
-      {/* Sibling Sub-category Tabs */}
-      <div className="mb-5 flex flex-wrap gap-2 border-b border-line pb-3">
-        {category.subItems.map((sub) => {
-          const isActive = sub.id === subItemId;
-          return (
+      {/* 同一類的分頁（只有一頁的分類不用顯示） */}
+      {menuPages.length > 1 && (
+        <div className="mb-5 flex flex-wrap gap-2 border-b border-line pb-3">
+          {menuPages.map((p) => (
             <button
-              key={sub.id}
+              key={p.to}
               type="button"
-              disabled={sub.disabled}
-              onClick={() => onSelectPage(category.id, sub.id)}
+              aria-current={p.to === activeTo ? 'page' : undefined}
+              onClick={() => onSelectPage(p.parts[0] as NavCategoryId, p.parts[1], (p.parts[2] as FaqCategoryId) ?? null)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                sub.disabled
-                  ? 'cursor-not-allowed bg-accent-soft text-ink-muted'
-                  : isActive
-                    ? 'bg-brown-warm text-white shadow-sm'
-                    : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
+                p.to === activeTo
+                  ? 'bg-brown-warm text-white shadow-sm'
+                  : 'bg-white text-ink-body border border-line hover:border-brown hover:text-brown'
               }`}
             >
-              {sub.label}
-              {sub.disabled ? '（規劃中）' : ''}
+              {p.label}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Page Heading with Left/Right Object Navigation Arrows */}
       <header className="relative mb-5 space-y-2 rounded-2xl border border-transparent">
@@ -805,6 +834,7 @@ export function ContentPage({
           ) : (
             <>
               {hasParagraphs && renderParagraphList(block.paragraphs)}
+              {isParkTour && equipment}
               {renderCards()}
               {hasMedia && (
                 <div
@@ -891,9 +921,7 @@ export function ContentPage({
         </div>
       )}
 
-      {block.afterMediaSections && (
-        <EquipmentCards sections={block.afterMediaSections} renderText={(t) => t.replace(/\*\*/g, '')} />
-      )}
+      {!isParkTour && equipment}
 
       {block.warning && !warningBesideImage && <div className="mb-6">{renderWarning()}</div>}
 
@@ -933,13 +961,13 @@ export function ContentPage({
       {block.specialWidget === 'boarding-service-unified' && (
         <div className="space-y-8">
           {/* Merged Daily Schedule */}
-          <section className="space-y-4 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
+          <section id="daily" className="scroll-mt-20 space-y-4 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
             <h2 className="text-xl font-bold text-ink">每日住宿日程表</h2>
             <DailySchedule slots={dataStore.dailySchedule} media={dataStore.media} />
           </section>
 
           {/* Merged Boarding Pricing */}
-          <section className="space-y-5 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
+          <section id="price" className="scroll-mt-20 space-y-5 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6">
             <div className="space-y-2">
               <h2 className="text-xl font-bold text-ink">住宿價格</h2>
               <p className="text-sm leading-7 text-ink-body">
@@ -993,6 +1021,12 @@ export function ContentPage({
             {/* 試算每晚價格：預設收合，只顯示價格列預覽；點標題或價格列展開 */}
             <div className="min-w-0 lg:col-span-2">
               <PriceCards tiers={dataStore.priceTiers} title="試算每晚價格" />
+            </div>
+            <div className="lg:col-span-2">
+              <button type="button" onClick={() => onSelectPage('boarding', 'boarding-calculator')} className="btn-s inline-flex min-h-11 items-center gap-1 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold text-brown">
+                填日期和鳥寶，算實際金額
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
             </div>
           </section>
@@ -1090,7 +1124,20 @@ export function ContentPage({
       )}
 
       {block.specialWidget === 'calculator' && (
-        <BoardingCalculator dataStore={dataStore} />
+        <div className="space-y-5">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectPage('boarding', 'boarding-service');
+              window.setTimeout(() => document.getElementById('price')?.scrollIntoView({ block: 'start' }), 350);
+            }}
+            className="btn-s inline-flex min-h-11 items-center gap-1 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold text-brown"
+          >
+            看各種鳥寶的住宿價格
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          <BoardingCalculator dataStore={dataStore} />
+        </div>
       )}
 
       {block.specialWidget === 'boarding-notices' && (
@@ -1261,7 +1308,8 @@ export function ContentPage({
                     return (
                       <div
                         key={faq.id}
-                        className="overflow-hidden rounded-2xl border border-line bg-white"
+                        id={faq.id}
+                        className="scroll-mt-20 overflow-hidden rounded-2xl border border-line bg-white"
                       >
                         <button
                           type="button"
@@ -1838,7 +1886,12 @@ export function ContentPage({
 
       {block.specialWidget === 'env-disabled-tour' && (
         <Suspense fallback={<p className="text-sm text-ink-muted">正在載入 3D導覽...</p>}>
-          <Tour3D onSelectObject={onSelectObject} />
+          <Tour3D
+            key={hash}
+            start={hash}
+            onOpen={onSelectPage}
+            messengerUrl={dataStore.brand.messengerUrl}
+          />
         </Suspense>
       )}
     </section>

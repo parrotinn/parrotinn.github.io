@@ -5,7 +5,7 @@ import { levelOf } from '../utils/tourLevel';
 import { useTourFullscreen } from '../utils/useTourFullscreen';
 
 /**
- * 3D導覽（實景照片）：三樓住宿空間＋陽台的 360° 全景漫遊
+ * 3D導覽（實景導覽、陽台導覽）：三樓住宿空間＋陽台的 360° 全景漫遊
  * - 電腦：地面箭頭跟著滑鼠，按一下走到箭頭處；手機：按畫面下方箭頭前進一格；遠方點兩下跳到最遠點
  * - 全景檔案：public/tour/360/點位_燈光（陽台再加 _布簾）_4k|8k.webp，照片正中央＝西方
  * - 先顯示 4K，停下來後自動補上清楚版：電腦 8K、手機 6K（撐不住的手機自動維持 4K）
@@ -115,10 +115,11 @@ interface Aim {
   floor: boolean;
 }
 
-export function StreetViewTour() {
+/** from='balcony'：直接站在陽台（A7-3），朝 C8 牆角看 */
+export function StreetViewTour({ from }: { from?: 'balcony' } = {}) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const { rootRef, full, setFull } = useTourFullscreen();
-  const [view, setView] = useState<View>({ at: 'c2-1', time: 'morning', box: 'multi' });
+  const [view, setView] = useState<View>({ at: from === 'balcony' ? 'a7-3' : 'c2-1', time: 'morning', box: 'multi' });
   const [status, setStatus] = useState<Status>('loading');
   const [touch, setTouch] = useState(false);
   const [notice, setNotice] = useState<{ time: Time; inside: boolean; n: number } | null>(null);
@@ -227,7 +228,7 @@ export function StreetViewTour() {
 
     let current: View | null = null;
     let ways: { to: string; deg: number }[] = [];
-    let yaw = 90;
+    let yaw = from === 'balcony' ? 148 : 90;
     let pitch = -6;
     let fading = false;
     let fadeStart = 0;
@@ -532,8 +533,8 @@ export function StreetViewTour() {
           aria-pressed={i.id === now}
           onClick={() => pickItem(i.id)}
           className={`pointer-events-auto inline-flex min-h-9 items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold backdrop-blur-sm transition-colors ${
-            i.id === now ? `bg-white text-ink ${door?.(i.id) ? '' : 'shadow'}` : 'bg-black/45 text-white hover:bg-black/60'
-          } ${door?.(i.id) ? 'mx-[3px] shadow-[0_0_0_1.5px_rgba(42,38,34,.55),0_0_0_3.5px_#F2C14E,0_0_12px_rgba(242,193,78,.45)]' : ''}`}
+            i.id === now ? 'bg-white text-ink shadow' : 'bg-black/45 text-white hover:bg-black/60'
+          }`}
         >
           {door?.(i.id) && <DoorOpen aria-hidden className={`h-3.5 w-3.5 ${i.id === now ? 'text-[#A86A00]' : 'text-[#F2C14E]'}`} />}
           {i.label}

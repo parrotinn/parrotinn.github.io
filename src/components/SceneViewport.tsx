@@ -31,18 +31,22 @@ import {
   SKIN_B_BACKDROP_ORIGINAL,
   type SkinBPipeline,
 } from '../scene/skinB';
+import { createWalkTour } from '../scene/walkTour';
 import { VISUAL_SKIN } from '../visualSkin';
 import type { InteractiveObjectId } from '../types/inn';
 
 interface SceneViewportProps {
   selectedObjectId: InteractiveObjectId | null;
-  onSelectObject: (id: InteractiveObjectId) => void;
+  /** 沒有給就只顯示模型：不放物件標籤，點模型也不會換頁 */
+  onSelectObject?: (id: InteractiveObjectId) => void;
   onSceneReady?: () => void;
   onWebglError?: (msg: string) => void;
   /** 每次數字改變就把鏡頭平滑重置回初始視角（左上角 Logo 觸發） */
   resetViewSignal?: number;
   /** 展示模式：隱藏物件按鈕，以首頁初始俯角逆時針環繞 */
   showcase?: boolean;
+  /** 參觀視角：第一人稱從大門走進去，陽台看一圈再繞回來 */
+  walk?: boolean;
 }
 
 const _proj = new THREE.Vector3();
@@ -92,6 +96,7 @@ export function SceneViewport({
   onWebglError,
   resetViewSignal = 0,
   showcase = false,
+  walk = false,
 }: SceneViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hotspotRefs = useRef<Map<InteractiveObjectId, HTMLButtonElement>>(new Map());
@@ -103,6 +108,8 @@ export function SceneViewport({
   const resetViewRef = useRef<() => void>(() => {});
   const showcaseRef = useRef(showcase);
   showcaseRef.current = showcase;
+  const walkRef = useRef(walk);
+  walkRef.current = walk;
   const [hoveredId, setHoveredId] = useState<InteractiveObjectId | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -360,6 +367,10 @@ export function SceneViewport({
     let downX = 0;
     let downY = 0;
     let isPointerDown = false;
+    // 參觀視角：拖曳可以多看左右上下，放開後慢慢轉回前進方向
+    let lookX = 0;
+    let lookY = 0;
+    const look = { x: 0, y: 0 };
     let lastHoverRayMs = 0;
     let lastW = initW;
     let lensShift = LENS_SHIFT_NDC; // 開場就是主視覺構圖，不從 0 漸變
@@ -367,6 +378,9 @@ export function SceneViewport({
 
     const handlePointerDown = (e: PointerEvent) => {
       isPointerDown = true;
+      lookX = e.clientX;
+      lookY = e.clientY;
+      if (walkRef.current) renderer.domElement.setPointerCapture(e.pointerId);
       downX = e.clientX;
       downY = e.clientY;
     };
@@ -377,6 +391,7 @@ export function SceneViewport({
 
     const handlePointerUp = (e: PointerEvent) => {
       isPointerDown = false;
+      if (!onSelectRef.current || walkRef.current) return;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -386,7 +401,7 @@ export function SceneViewport({
       if (hits.length > 0) {
         const hitId = hits[0].object.userData.interactiveObjectId as InteractiveObjectId | undefined;
         if (hitId) {
-          onSelectRef.current(hitId);
+          onSelectRef.current?.(hitId);
         }
       }
     };
@@ -398,6 +413,17 @@ export function SceneViewport({
       }
       if (isPointerDown) {
         renderer.domElement.style.cursor = 'grabbing';
+        if (walkRef.current) {
+          const k = THREE.MathUtils.degToRad(camera.fov) / Math.max(1, lastH);
+          look.x += (e.clientX - lookX) * k;
+          look.y = THREE.MathUtils.clamp(look.y + (e.clientY - lookY) * k, -1.1, 1.1);
+          lookX = e.clientX;
+          lookY = e.clientY;
+        }
+        return;
+      }
+      if (!onSelectRef.current || walkRef.current) {
+        renderer.domElement.style.cursor = 'grab';
         return;
       }
       const now = performance.now();
@@ -536,6 +562,9 @@ export function SceneViewport({
 
     let showcaseAngle = 0;
     let wasShowcase = false;
+    const walkTour = createWalkTour();
+    let wasWalk = false;
+    const BASE_FOV = camera.fov;
 
     // 動態解析度：畫面跟不上螢幕更新率時降低解析度倍率，讓更新率不掉下來。
     // - 剛開始渲染的前 4 秒（載入貼圖、編譯著色器，本來就會頓）不判斷，避免一開場就被降到最低。
@@ -555,7 +584,7 @@ export function SceneViewport({
     let frameSum = 0;
     let frameCount = 0;
     const dbgQ = new URLSearchParams(window.location.search);
-    const useImpostors = !isSoftwareGl && (dbgQ.get('impostor') === '1' || (isMobileDevice && dbgQ.get('impostor') !== '0'));
+    const useImpostors = !isSoftwareGl && dbgQ.get('impostor') !== '0';
     let impostorTick = 0;
     const debugEl = dbgQ.has('debug')
       ? Object.assign(document.createElement('div'), {
@@ -922,8 +951,39 @@ export function SceneViewport({
       const dampLambda = isSoftwareGl ? 10 : 5.5;
       const alpha = 1 - Math.exp(-dampLambda * dt);
 
-      const inShowcase = showcaseRef.current && !activeId;
-      if (inShowcase) {
+      const inWalk = walkRef.current && !activeId;
+      const inShowcase = showcaseRef.current && !activeId && !inWalk;
+      if (inWalk !== wasWalk) {
+        // 走道不寬：參觀時先請走動的人和狗離開，才不會穿過去
+        for (const r of [...built.staffRigs, ...built.dogRigs]) r.group.visible = !inWalk;
+        built.southWall.visible = inWalk;
+        look.x = look.y = 0;
+        if (inWalk) walkTour.start(camera);
+        else {
+          // 停止參觀：從現在看的方向接回鳥瞰視角
+          camera.getWorldDirection(_lensDir);
+          controls.target.copy(camera.position).addScaledVector(_lensDir, 5);
+          controls.target.y = Math.min(controls.target.y, camera.position.y - 0.05);
+          transitionActiveRef.current = true;
+        }
+        wasWalk = inWalk;
+      }
+      const wantFov = inWalk ? (lastW < lastH ? 76 : 66) : BASE_FOV;
+      if (Math.abs(camera.fov - wantFov) > 0.01) {
+        camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-2.2 * dt));
+        if (Math.abs(camera.fov - wantFov) < 0.05) camera.fov = wantFov;
+        camera.updateProjectionMatrix();
+      }
+      if (inWalk) {
+        controls.enabled = false;
+        renderer.domElement.style.touchAction = 'none';
+        if (!isPointerDown) {
+          const back = Math.exp(-0.9 * dt);
+          look.x *= back;
+          look.y *= back;
+        }
+        walkTour.step(dt, camera, look);
+      } else if (inShowcase) {
         // 展示模式：從目前方位開始，以首頁初始俯角，鏡頭繞模型順時針（俯視）旋轉
         controls.enabled = false;
         const [stx, sty, stz] = SHOWCASE.target;
@@ -982,7 +1042,9 @@ export function SceneViewport({
       }
 
       // 仰拍時鏡頭低於注視點（超出 OrbitControls 的俯角限制），回到上方之前先不交給 controls，避免畫面跳動
-      if (!inShowcase && camera.position.y >= controls.target.y) {
+      if (inWalk) {
+        // 參觀視角自己控制鏡頭
+      } else if (!inShowcase && camera.position.y >= controls.target.y) {
         controls.update();
         if (!activeId) clampPan();
       } else if (!inShowcase) {
@@ -998,7 +1060,9 @@ export function SceneViewport({
         // 0°～12° 平視時移軸逐漸歸零（地平線回到畫面中央，模型不會被推到畫面下緣）
         // 對焦物件時（內頁橫幅）：頂部固定按鈕列約佔 64px，把成像往下移半個按鈕列高度，
         // 讓物件落在按鈕下方可見區域的正中間
-        const want = activeId
+        const want = inWalk
+          ? 0
+          : activeId
           ? FOCUS_HEADER_PX / Math.max(1, lastH)
           : LENS_SHIFT_NDC *
             THREE.MathUtils.clamp((35 - pitchDeg) / 20, 0, 1) *
@@ -1014,7 +1078,7 @@ export function SceneViewport({
       }
       built.update(dt, elapsedSec, camera.quaternion);
       backdrop.update(camera, dt);
-      // 手機：樹木、河岸草叢換成照片替身（植物是陸續載入的，每 30 格檢查一次）；網址 ?impostor=0 關閉、=1 在電腦上也開
+      // 手機和電腦：樹木、河岸草叢換成照片替身（植物是陸續載入的，每 30 格檢查一次）；網址 ?impostor=0 關閉
       if (useImpostors && ++impostorTick % 30 === 0) upgradeToImpostors(renderer, scene);
       if (debugEl) {
         // 除錯開關（只在 ?debug=1 時有效）：&noveg 隱藏樹、&noriver 隱藏河岸草叢、&noshadow 關影子、&nofx 關後製
@@ -1035,7 +1099,7 @@ export function SceneViewport({
       }
       const cw = container?.clientWidth || initW;
       const ch = container?.clientHeight || initH;
-      updateHotspots(cw, ch);
+      if (onSelectRef.current) updateHotspots(cw, ch);
 
       // 第一格模型畫好就收起載入畫面，不等外圍的樹木
       if (!readySent) {
@@ -1149,7 +1213,7 @@ export function SceneViewport({
 
 
       {/* Crisp DOM Hotspot Pins projected from exact 3D anchors（展示模式時隱藏） */}
-      <div className={`pointer-events-none absolute inset-0 overflow-hidden ${showcase ? 'hidden' : ''}`}>
+      {onSelectObject && <div className={`pointer-events-none absolute inset-0 overflow-hidden ${showcase ? 'hidden' : ''}`}>
         {INTERACTIVE_OBJECTS.map((obj) => {
           const isSelected = selectedObjectId === obj.id;
           const isHovered = hoveredId === obj.id;
@@ -1179,7 +1243,7 @@ export function SceneViewport({
             </button>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 }

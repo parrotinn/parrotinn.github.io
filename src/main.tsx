@@ -3,6 +3,7 @@ import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import './site/site.css';
 import './effects.css';
 import { initAnalytics } from './analytics';
 

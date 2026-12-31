@@ -1,26 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ContentPage } from './components/ContentPage';
-import { NavMenu } from './components/NavMenu';
-import { isWebPromoActive } from './utils/promoBadge';
 import {
   INITIAL_DATA_STORE,
-  INTERACTIVE_OBJECTS,
   NAV_CATEGORIES,
 } from './data/initialData';
 import type {
   FaqCategoryId,
-  InteractiveObjectId,
   NavCategoryId,
 } from './types/inn';
 import { stepRoute } from './utils/stepRoute';
-import { pathToRoute, routeTitle, routeToPath, type PageRoute } from './utils/routes';
+import { menuGroupOf, pathToRoute, routeTitle, routeToPath, type PageRoute } from './utils/routes';
 import { trackPageView } from './analytics';
-import { backToSite } from './utils/backToSite';
+import { backToSite, HOME } from './utils/backToSite';
+import { heroHtml, siteHtml } from './site/siteHtml';
+import { initHero, initSite } from './site/site.js';
 
-// 沒有指定內頁（例如只打 /model/）時，打開住宿服務；3D 模型移到「3D導覽 → 模型導覽」，按全螢幕才載入
+// 沒有指定內頁（例如只打 /model/）時，打開住宿服務；3D 模型移到「3D導覽 → 模型導覽」，切到那個分頁才載入
 const START: PageRoute = { categoryId: 'boarding', subItemId: 'boarding-service' };
 const currentRoute = () => pathToRoute(window.location.pathname) ?? START;
+
+const BASE = import.meta.env.BASE_URL;
+const SITE_HTML = {
+  __html: siteHtml({
+    base: BASE, home: HOME, isHome: false, img: BASE + 'home/', logo: BASE + 'assets/parrot-inn/logo_parrot_inn.png',
+    messenger: INITIAL_DATA_STORE.brand.messengerUrl,
+  }),
+};
+const HERO_HTML = { __html: heroHtml(BASE + 'home/') };
+const Hero = memo(function Hero() {
+  useEffect(() => initHero(), []);
+  return <div dangerouslySetInnerHTML={HERO_HTML} />;
+});
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -31,14 +41,12 @@ export default function App() {
   // 打開網站時看網址：直接打開某個內頁的網址（例如 /boarding/boarding-calculator/）就進那一頁
   const [activeRoute, setActiveRoute] = useState<PageRoute>(currentRoute);
   // 網址帶 #：例如新首頁的 🎁 直接停在那張優惠卡片
+  const [hash, setHash] = useState(() => ({ id: window.location.hash.slice(1), n: 0 }));
   useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (!id) return;
-    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 300);
+    if (!hash.id) return;
+    const timer = window.setTimeout(() => document.getElementById(hash.id)?.scrollIntoView({ block: 'start' }), 300);
     return () => window.clearTimeout(timer);
-  }, []);
-  // 🎁 官網預約優惠提醒：活動期間常駐顯示在選單的「資訊工具」「優惠活動介紹」
-  const [showPromoBadge] = useState(isWebPromoActive);
+  }, [hash]);
 
   // 頁面 → 網址：切換內頁時更新網址列（可以上一頁／下一頁）、分頁標題，並記一次頁面瀏覽
   const firstRef = useRef(true);
@@ -56,31 +64,42 @@ export default function App() {
 
   // 網址 → 頁面：按瀏覽器的上一頁／下一頁
   useEffect(() => {
-    const onPopState = () => setActiveRoute(currentRoute());
+    const onPopState = () => {
+      setHash((h) => ({ id: window.location.hash.slice(1), n: h.n + 1 }));
+      setActiveRoute(currentRoute());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-  // 內頁最上面的「導覽選單」：每點一次加一，通知 NavMenu 打開
-  const [menuSignal, setMenuSignal] = useState(0);
 
-  const handleSelectObject = (id: InteractiveObjectId) => {
-    const obj = INTERACTIVE_OBJECTS.find((o) => o.id === id);
-    if (!obj) return;
-    const cat = NAV_CATEGORIES.find((c) => c.id === obj.defaultCategoryId);
-    const preferredSub = obj.defaultSubItemId
-      ? cat?.subItems.find((s) => s.id === obj.defaultSubItemId && !s.disabled)
-      : undefined;
-    const targetSub = preferredSub ?? cat?.subItems.find((s) => !s.disabled);
-    if (cat && targetSub) {
-      setActiveRoute({ categoryId: cat.id, subItemId: targetSub.id });
-    }
+  // 選單和搜尋裡的連結：直接換頁，不重新載入；帶 # 的停在那一段
+  const siteRef = useRef<ReturnType<typeof initSite> | null>(null);
+  const goHref = (href: string) => {
+    const u = new URL(href, window.location.href);
+    const route = pathToRoute(u.pathname);
+    if (!route) return window.location.assign(href);
+    window.history.pushState(null, '', u.pathname + u.hash);
+    setHash((h) => ({ id: u.hash.slice(1), n: h.n + 1 }));
+    setActiveRoute(route);
+    if (!u.hash) window.scrollTo({ top: 0, behavior: 'instant' });
   };
+  useEffect(() => {
+    siteRef.current = initSite({ base: import.meta.env.BASE_URL, home: HOME, go: goHref, back: backToSite });
+    return () => siteRef.current?.stop();
+  }, []);
+  useEffect(() => {
+    siteRef.current?.active(menuGroupOf(activeRoute).id, routeToPath(activeRoute).slice(import.meta.env.BASE_URL.length));
+    // 3D 線上參觀：導覽按鈕在右下角，私訊按鈕改放在導覽下面
+    document.documentElement.classList.toggle('no-fab', activeRoute.subItemId === 'env-3d-tour');
+  }, [activeRoute]);
+  const withHero = activeRoute.subItemId === 'boarding-service';
 
   const handleSelectPage = (
     categoryId: NavCategoryId,
     subItemId: string,
     faqCategoryId?: FaqCategoryId | null,
   ) => {
+    setHash((h) => (h.id ? { id: '', n: h.n + 1 } : h));
     setActiveRoute({
       categoryId,
       subItemId,
@@ -97,88 +116,24 @@ export default function App() {
 
   return (
     <div data-mode="page" className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-canvas">
-      {/* 左上：Logo（到住宿服務）、下方半透明 ←（回新首頁上次看的位置）；右上：選單、私訊預約，樣式同新首頁 */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start justify-between gap-2 p-4 md:p-5">
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleSelectPage(START.categoryId, START.subItemId)}
-            aria-label="鸚鵡客棧，到住宿服務"
-            data-testid="home-logo-btn"
-            className="pointer-events-auto grid h-12 w-12 touch-manipulation select-none place-items-center overflow-hidden rounded-full border border-line-strong bg-[#FEE3B9] shadow-md transition-colors hover:border-accent"
-          >
-            <img
-              src={import.meta.env.BASE_URL + 'assets/optimized/logo_160.png'}
-              width={36}
-              height={36}
-              decoding="async"
-              alt=""
-              className="h-9 w-9 object-contain"
-              referrerPolicy="no-referrer"
-            />
-          </button>
-          <button
-            type="button"
-            onClick={backToSite}
-            aria-label="回到首頁上次看的位置"
-            title="回到首頁上次看的位置"
-            data-testid="back-site-btn"
-            className="pointer-events-auto inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/60 bg-white/55 text-brown shadow-md backdrop-blur-md transition-colors hover:bg-white/90"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <NavMenu
-            activeCategoryId={activeRoute.categoryId}
-            activeSubItemId={activeRoute.subItemId}
-            activeFaqCategoryId={activeRoute.faqCategoryId ?? null}
-            onSelectPage={handleSelectPage}
-            promoBadge={showPromoBadge}
-            openSignal={menuSignal}
-          />
-          <a
-            href={dataStore.brand.messengerUrl}
-            target="_blank"
-            rel="noreferrer"
-            data-testid="header-booking-btn"
-            className="btn-p pointer-events-auto inline-flex h-11 items-center rounded-full bg-[#A9531A] px-[18px] text-sm font-bold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[#8A4213]"
-          >
-            私訊預約
-          </a>
-        </div>
-      </header>
-
-      {/* 最上面的橫幅：三樓早上的實景（同新首頁大圖），不再載入 3D 模型 */}
-      <main className="h-[25vh] max-h-[380px] min-h-[160px] w-full shrink-0 bg-[#DCC19A] md:h-[38vh] md:min-h-[240px]">
-        <img
-          src={import.meta.env.BASE_URL + 'home/hero_day.webp'}
-          alt="早上的三樓住宿區"
-          width={2000}
-          height={1000}
-          fetchPriority="high"
-          className="h-full w-full object-cover"
-        />
-      </main>
+      {/* 選單列、選單、搜尋、私訊按鈕：和首頁同一份（src/site/），改一次兩邊都會變 */}
+      <div className="contents" dangerouslySetInnerHTML={SITE_HTML} />
 
       {/* Independent PRD V3.0 Content Page */}
-        <div className="flex-1 bg-canvas">
+        <main className="flex-1 bg-canvas">
+          {/* 住宿服務：上半部和首頁一樣，同一組四個時段的大圖 */}
+          {withHero && <Hero />}
           <ContentPage
             categoryId={activeRoute.categoryId}
             subItemId={activeRoute.subItemId}
             faqCategoryId={activeRoute.faqCategoryId ?? null}
             dataStore={dataStore}
             onSelectPage={handleSelectPage}
-            onSelectObject={(id) => {
-              handleSelectObject(id);
-              window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-            }}
             onPrevPage={() => handleStepPage(-1)}
             onNextPage={() => handleStepPage(1)}
-            onOpenMenu={() => setMenuSignal((n) => n + 1)}
+            hash={hash.id}
           />
-        </div>
+        </main>
     </div>
   );
 }

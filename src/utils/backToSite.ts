@@ -1,19 +1,13 @@
-// 每一頁左上的 ←：回到新首頁，停在上次看的位置（位置由新首頁自己記在 localStorage）
-const HOME = '/';
+// 每一頁上方：Logo 回到新首頁上次看的位置（位置由首頁自己記在 localStorage）；選單裡的「回到首頁」回最上面
+// 正式網站的首頁是 /；npm run dev 的 / 是內頁，首頁要開 /home/index.html；區域網預覽由 SITE_HOME 指定
+declare const __HOME__: string;
+export const HOME = (typeof __HOME__ === 'string' && __HOME__) || (import.meta.env.DEV ? '/home/index.html' : '/');
 
-export function backToSite() {
+export function backToSite(top = false) {
   try {
-    localStorage.setItem('home-back', String(Date.now()));
+    localStorage.setItem('home-back', top ? 'top' : String(Date.now()));
   } catch {
     /* 無痕模式等不能存的情況：回到新首頁最上面 */
   }
-  const go = () => window.location.assign(HOME);
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (calm || 'onpagereveal' in (window as object)) return go();
-  // 不支援換頁動畫的瀏覽器：先把這頁往右推出去再換頁
-  const root = document.getElementById('root')!;
-  root.style.transition = 'transform .5s cubic-bezier(.65,0,.35,1)';
-  root.style.transform = 'translateX(100vw)';
-  window.setTimeout(go, 520);
-  window.addEventListener('pageshow', () => (root.style.transform = ''), { once: true });
+  window.location.assign(HOME); // 直接回首頁，不做左右滑動
 }

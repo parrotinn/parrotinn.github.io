@@ -1864,7 +1864,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       id: 'cb-env-3d-tour',
       categoryId: 'environment',
       subItemId: 'env-3d-tour',
-      title: '3D導覽',
+      title: '3D 線上參觀',
       paragraphs: [],
       specialWidget: 'env-disabled-tour',
     },
