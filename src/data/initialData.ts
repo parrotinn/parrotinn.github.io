@@ -165,7 +165,7 @@ export const EQUIPMENT_SECTIONS: EquipmentSection[] = [
     heading: '軟裝設計特色',
     items: [
       { id: 'eq-toys', label: '站棍與玩具', icon: 'toys', tint: '230, 140, 90', text: '提供**多種站棍與玩具**，增加鳥寶探索能力及活動範圍。' },
-      { id: 'eq-freeflight', label: '放風區', icon: 'bird', tint: '111, 168, 98', text: '備有**棲木放風區和藤編放風區**，滿足鳥寶放風活動需求。' },
+      { id: 'eq-freeflight', label: '放風區', icon: 'bird', tint: '111, 168, 98', text: '備有**棲木放風區**，滿足鳥寶放風活動需求。' },
       { id: 'eq-water', label: '飲食與濾水', icon: 'water', tint: '108, 172, 210', text: '定期更換飼料廠牌，並使用**德國BRITA X9濾水器**過濾飲用水，加強飲食健康防護。' },
       { id: 'eq-clean', label: '空氣與清潔', icon: 'clean', tint: '150, 140, 175', text: '定期**檢測空氣品質**及深度清理環境，使用**清潔工具**清理羽、絨毛及毛屑，降低病菌感染風險。' },
     ],

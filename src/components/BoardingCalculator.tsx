@@ -111,12 +111,14 @@ function FoldSection({
   title,
   hint,
   summary,
+  pop = false,
   children,
 }: {
   id: string;
   title: string;
   hint?: string;
   summary?: string;
+  pop?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -135,7 +137,8 @@ function FoldSection({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {summary && (
-            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-brown">
+            // 只有優惠的標籤：選的優惠改變時彈一下（key 跟著內容變）
+            <span key={pop ? summary : undefined} className={`${pop ? 'fx-pop ' : ''}inline-block rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-brown`}>
               {summary}
             </span>
           )}
@@ -689,6 +692,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       {/* 4. 任務 */}
       <FoldSection
         id="tasks"
+        pop
         title="活動任務"
         hint="每完成一項折 5%，過年中不適用"
         summary={taskIds.length > 0 ? `已選 ${taskIds.length} 項・${100 - 5 * taskIds.length}折` : undefined}
@@ -720,6 +724,7 @@ export function BoardingCalculator({ dataStore }: BoardingCalculatorProps) {
       {/* 4-1. 其他優惠：過年早鳥、官網新客、純住宿方案、其他自選 */}
       <FoldSection
         id="other-discounts"
+        pop
         title="其他優惠"
         hint="純住宿不能與其他優惠合併"
         summary={
