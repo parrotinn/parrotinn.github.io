@@ -22,15 +22,21 @@ export interface Promotion {
   /** 進行中時的標籤文字（預設「進行中」） */
   activeLabel?: string;
   body: string;
+  /** 過了 date（台灣時間，含當天仍算有效）之後：內文換成 body，下面用括號寫已經結束的內容 */
+  after?: { date: string; body: string; note: string };
   /** 活動辦法（條列） */
   terms?: string[];
-  /** 卡片底部顯示「📸 截圖這張卡片，預約時傳給我們」提示 */
+  /** 要客人截圖的活動：細框框住整個活動，底部顯示「截圖這張卡片，預約時傳給我們」 */
   screenshot?: boolean;
+  /** 截圖卡片右上角的折數，例如 9 → 住宿 9 折 */
+  discount?: number;
   link?: { url: string; label: string };
   /** 連到站內頁面的按鈕 */
   page?: { route: PageRoute; label: string };
   /** 改成「私訊粉專」按鈕（沒有固定貼文連結時使用） */
   messengerCta?: string;
+  /** 有這張圖時，截圖卡片最下面的橫條可以按：先複製圖片再打開對話；圖片用 scripts/capture-promo-card.ts 產生，活動內容有改要重拍 */
+  cardImage?: string;
   images?: PromotionImage[];
 }
 
@@ -58,7 +64,9 @@ export const PROMOTIONS: Promotion[] = [
       '可以和條件優惠、任務優惠並用，所有優惠合計最低 75 折。',
     ],
     screenshot: true,
-    messengerCta: '私訊預約',
+    discount: 9,
+    messengerCta: '按這裡直接傳送到私訊上',
+    cardImage: import.meta.env.BASE_URL + 'assets/promotions/web_booking_card.png',
   },
   {
     id: 'cny-2027-early-bird',
@@ -68,6 +76,11 @@ export const PROMOTIONS: Promotion[] = [
     end: '2027-02-10',
     status: 'active',
     body: '過年住宿早鳥預約，優惠可疊加，最高享 75 折。自備鳥籠、過年營運調整與注意事項，請一併參考下方圖片與「過年住宿公告」。',
+    after: {
+      date: '2027-01-04',
+      body: '過年住宿優惠可疊加，最高享 75 折。自備鳥籠、過年營運調整與注意事項，請一併參考下方圖片與「過年住宿公告」。',
+      note: '（早鳥優惠已於 2027/01/04 結束，原內容：01/04 前預訂並付清享 95 折，限 02/04 前入住、02/10 後離宿，過年適用。）',
+    },
     page: { route: { categoryId: 'custom', subItemId: 'cny-adjustment' }, label: '過年住宿公告' },
     images: [
       { url: img(1), label: '過年住宿攻略', alt: '鸚鵡客棧 2027 過年住宿攻略：最高享 75 折優惠，早鳥預約、天數優惠、同籠第二隻半價、多鳥優惠、任務優惠' },
@@ -88,9 +101,9 @@ export const PROMOTIONS: Promotion[] = [
     link: { url: 'https://www.facebook.com/share/p/1CXdgx4zwE/', label: '查看粉專公告' },
     images: [
       {
-        url: import.meta.env.BASE_URL + 'assets/promotions/promo2026_conditions_missions.jpg',
+        url: import.meta.env.BASE_URL + 'assets/promotions/promo_conditions_missions.jpg',
         label: '條件與任務',
-        alt: '2026 優惠：連續住宿滿 7 天 95 折、滿 14 天 9 折、滿 28 天 85 折；同籠每偶數隻半價；非同籠每住滿三隻 95 折；完成 Google 五星好評、FB 分享指定貼文、FB 或 IG 公開貼文打卡、成功推薦好友入住等任務再打 95 折',
+        alt: '不限期優惠：連續住宿滿 7 天 95 折、滿 14 天 9 折、滿 28 天 85 折；同籠每偶數隻半價；非同籠每住滿三隻 95 折；完成 Google 地圖好評、FB 分享指定貼文、FB 或 IG 公開貼文打卡、成功推薦好友入住等任務再打 95 折',
         width: 1440,
         height: 1017,
       },
@@ -109,6 +122,11 @@ export const PROMOTIONS: Promotion[] = [
 /** 今天（台灣時間）的 YYYY-MM-DD */
 function todayTaipei(): string {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** 有設定 after 的活動，過了那天就回傳 after，還沒過回傳 undefined */
+export function promoAfter(p: Promotion, today = todayTaipei()) {
+  return p.after && today > p.after.date ? p.after : undefined;
 }
 
 /** 依活動的開始／結束日自動判斷狀態；沒填日期的活動用手動的 status */

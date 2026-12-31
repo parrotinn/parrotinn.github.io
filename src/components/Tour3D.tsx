@@ -108,7 +108,7 @@ function ModelTour() {
   );
 }
 
-/** 3D導覽：鳥籠／陽台／實景／模型導覽切換 */
+/** 3D導覽：陽台／實景／鳥籠／模型導覽切換；順序和首頁卡片、選單一致 */
 export function Tour3D({
   start,
   onOpen,
@@ -125,9 +125,9 @@ export function Tour3D({
       <div className="inline-flex max-w-full rounded-full border border-line bg-white p-1">
         {(
           [
-            ['cage', '鳥籠導覽'],
             ['balcony', '陽台導覽'],
             ['photo', '實景導覽'],
+            ['cage', '鳥籠導覽'],
             ['model', '模型導覽'],
           ] as const
         ).map(([id, label]) => (

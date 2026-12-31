@@ -260,7 +260,6 @@ export interface BrandInfo {
   /** 私訊預約：FB Messenger 聊天室連結 */
   messengerUrl: string;
   instagramUrl: string;
-  lineId: string;
   registrationNumber: string;
   registrationName: string;
   receptionInfo: string[];

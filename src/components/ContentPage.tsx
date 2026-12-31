@@ -72,7 +72,7 @@ interface ContentPageProps {
 // 評論者名稱遮蔽：每個字（以空白分開）保留頭尾，中間每個字元都換掉，數字拿掉。
 // 英文用小寫 o、中文用 O，例如 Justin Tsai → Joooon Tooi、circle64 → cooooe、黃思銘 → 黃O銘
 function maskName(name: string): string {
-  const maskChar = (ch: string) => (/[A-Za-z]/.test(ch) ? 'o' : 'O');
+  const maskChar = (ch: string) => (ch !== 'O' && /[A-Za-z]/.test(ch) ? 'o' : 'O') /* 已經遮成 O 的中文名維持 O */;
   return name
     .trim()
     .split(/\s+/)
@@ -1020,12 +1020,6 @@ export function ContentPage({
             <div className="min-w-0 lg:col-span-2">
               <PriceCards tiers={dataStore.priceTiers} title="試算每晚價格" />
             </div>
-            <div className="lg:col-span-2">
-              <button type="button" onClick={() => onSelectPage('boarding', 'boarding-calculator')} className="btn-s inline-flex min-h-11 items-center gap-1 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold text-brown">
-                填日期和鳥寶，算實際金額
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
             </div>
           </section>
         </div>
@@ -1122,20 +1116,7 @@ export function ContentPage({
       )}
 
       {block.specialWidget === 'calculator' && (
-        <div className="space-y-5">
-          <button
-            type="button"
-            onClick={() => {
-              onSelectPage('boarding', 'boarding-service');
-              window.setTimeout(() => document.getElementById('price')?.scrollIntoView({ block: 'start' }), 350);
-            }}
-            className="btn-s inline-flex min-h-11 items-center gap-1 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold text-brown"
-          >
-            看各種鳥寶的住宿價格
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <BoardingCalculator dataStore={dataStore} />
-        </div>
+        <BoardingCalculator dataStore={dataStore} />
       )}
 
       {block.specialWidget === 'boarding-notices' && (
@@ -1401,7 +1382,7 @@ export function ContentPage({
           <div className="rounded-2xl border border-accent/30 bg-notice p-5">
             <h3 className="text-base font-bold text-ink">加價服務備註與預約提醒</h3>
             <p className="mt-2 text-sm leading-7 text-ink-body">
-              第三至第六點部分需要自備備品。以上列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與我們確認您的住宿需求，以提供更符合您需求的服務項目。
+              第三至第六點需要自備備品。以上列舉之加價服務項目，將視情況接待安排，如遇特殊狀況將調漲金額或拒絕住宿！因此建議您在住宿之前與我們確認您的住宿需求，以提供更符合您需求的服務項目。
             </p>
           </div>
 

@@ -1,8 +1,9 @@
 import { useContext, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react';
 import type { Promotion, PromotionImage } from '../data/promotions';
-import { promoStatus } from '../data/promotions';
+import { promoAfter, promoStatus } from '../data/promotions';
 import { routeToPath, type PageRoute } from '../utils/routes';
+import { CopyCardBar } from './CopyCardBar';
 import { LightboxContext } from './Lightbox';
 
 type OpenPage = (route: PageRoute) => void;
@@ -143,17 +144,65 @@ function ImageCarousel({ images }: { images: PromotionImage[] }) {
   );
 }
 
+/** 要客人截圖的活動內容：框住的整張就是截圖範圍；外框 #ddd2c4 是底部橫條上方分隔線實際看到的顏色（line 疊在 accent-soft 上） */
+function ScreenshotCard({ promo, label, messengerUrl }: { promo: Promotion; label: string; messengerUrl: string }) {
+  return (
+    <div data-screenshot-card className="overflow-hidden rounded-2xl border border-[#ddd2c4] bg-surface-soft">
+        <div className="grid gap-2.5 px-[17px] pt-4 pb-3.5 sm:gap-3 sm:px-7 sm:pt-6 sm:pb-5">
+          <div className="flex items-end justify-between gap-2 sm:gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="rounded-full bg-accent px-[11px] py-0.5 text-xs font-bold text-white">{label}</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-ink-muted">
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  {promo.period}
+                </span>
+              </div>
+              {/* 標題前面的表情符號只留在彈窗，截圖卡片不放 */}
+              <h3 className="mt-2 text-lg leading-snug font-bold text-ink sm:text-xl">{promo.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')}</h3>
+            </div>
+            {promo.discount && (
+              <p className="text-[17px] leading-none font-bold whitespace-nowrap text-ink sm:text-xl">
+                住宿 <b className="text-[32px] font-extrabold sm:text-[38px]">{promo.discount}</b> 折
+              </p>
+            )}
+          </div>
+          <p className="text-sm leading-relaxed text-pretty text-ink">{promo.body}</p>
+          {promo.terms && (
+            <ul className="list-disc space-y-0.5 pl-4 text-[14px] leading-relaxed text-pretty text-ink-body marker:text-ink-muted/70 sm:text-sm">
+              {promo.terms.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {promo.cardImage && promo.messengerCta ? (
+          <CopyCardBar image={promo.cardImage} alt={`${promo.title}活動卡片`} label={promo.messengerCta} messengerUrl={messengerUrl} />
+        ) : (
+          <p className="border-t border-line bg-accent-soft px-3 py-2.5 text-center text-sm font-bold text-ink">截圖這張卡片，預約時傳給我們</p>
+        )}
+    </div>
+  );
+}
+
 function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; messengerUrl: string; onOpenPage: OpenPage }) {
   const openLightbox = useContext(LightboxContext);
   const status = promoStatus(promo);
   const ended = status === 'ended';
+  const after = promoAfter(promo);
   const upcoming = status === 'upcoming';
+  const statusLabel = ended ? (promo.start || promo.end ? '已結束' : '已結束・不定期') : upcoming ? '尚未開始' : (promo.activeLabel ?? '進行中');
   return (
     <article
       id={promo.id}
       // 卡片底色：跟「每日住宿日程表」區塊同一組
-      className="min-w-0 scroll-mt-24 rounded-2xl border border-line bg-surface-soft p-5 sm:p-6"
+      // 要客人截圖的活動：細框框住整個活動內容，一看就知道要截哪個範圍
+      className={`min-w-0 scroll-mt-24 ${promo.screenshot ? '' : 'rounded-2xl border border-line bg-surface-soft p-5 sm:p-6'}`}
     >
+      {promo.screenshot ? (
+        <ScreenshotCard promo={promo} label={statusLabel} messengerUrl={messengerUrl} />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -164,7 +213,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
                 : 'bg-accent text-white'
           }`}
         >
-          {ended ? (promo.start || promo.end ? '已結束' : '已結束・不定期') : upcoming ? '尚未開始' : (promo.activeLabel ?? '進行中')}
+          {statusLabel}
         </span>
         <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
           <CalendarDays className="h-3.5 w-3.5" />
@@ -172,7 +221,8 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
         </span>
       </div>
       <h3 className={`mt-3 text-lg font-bold ${ended || upcoming ? 'text-ink-body' : 'text-ink'}`}>{promo.title}</h3>
-      <p className="mt-2 text-sm leading-7 text-ink-body">{promo.body}</p>
+      <p className="mt-2 text-sm leading-7 text-ink-body">{after?.body ?? promo.body}</p>
+      {after && <p className="text-sm leading-7 text-ink-body">{after.note}</p>}
       {promo.terms && (
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-7 text-ink-body marker:text-ink-body">
           {promo.terms.map((t) => (
@@ -180,10 +230,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
           ))}
         </ul>
       )}
-      {promo.screenshot && (
-        <p className="mt-3 rounded-xl border-2 border-dashed border-accent/60 bg-notice px-3 py-3 text-center text-sm font-bold text-accent-deep">
-          📸 截圖這張卡片，預約時傳給我們
-        </p>
+      </>
       )}
 
       {promo.images && promo.images.length > 1 && (
@@ -215,7 +262,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
         </button>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
         {promo.page && (
           <a
             href={routeToPath(promo.page.route)}
@@ -241,7 +288,7 @@ function PromotionCard({ promo, messengerUrl, onOpenPage }: { promo: Promotion; 
             {promo.link.label}
           </a>
         )}
-        {promo.messengerCta && (
+        {promo.messengerCta && !promo.cardImage && (
           <a
             href={messengerUrl}
             target="_blank"
