@@ -126,7 +126,7 @@ export const INTERACTIVE_OBJECTS: InteractiveObjectConfig[] = [
     order: 8,
     code: '08',
     name: '住宿環境與園區導覽',
-    subtitle: '一樓與三樓園區空間導覽',
+    subtitle: '一樓與客棧園區空間導覽',
     shortLabel: '環境設備',
     defaultCategoryId: 'environment',
     scenePosition: [-3.62, 2.96, 1.52],
@@ -1196,10 +1196,10 @@ export const INITIAL_DATA_STORE: InnDataStore = {
     },
     {
       id: 'tour-pano-room',
-      title: '三樓住宿區全景',
+      title: '客棧住宿區全景',
       category: '環境設備',
       url: import.meta.env.BASE_URL + 'assets/photos/tour_pano_room.jpg',
-      alt: '三樓住宿區全景：整排不鏽鋼鳥籠與綠植',
+      alt: '客棧住宿區全景：整排不鏽鋼鳥籠與綠植',
     },
     {
       id: 'flight-day-cockatoo1',
@@ -1231,10 +1231,10 @@ export const INITIAL_DATA_STORE: InnDataStore = {
     },
     {
       id: 'tour-day-balcony',
-      title: '三樓多功能陽台全景',
+      title: '客棧多功能陽台全景',
       category: '環境設備',
       url: import.meta.env.BASE_URL + 'assets/photos/tour_day_balcony.jpg',
-      alt: '白天明亮的三樓多功能陽台',
+      alt: '白天明亮的客棧多功能陽台',
     },
     {
       id: 'tour-day-corridor',
@@ -1321,10 +1321,10 @@ export const INITIAL_DATA_STORE: InnDataStore = {
     },
     {
       id: 'boarding-3f-room',
-      title: '三樓住宿區實景',
+      title: '客棧住宿區實景',
       category: '環境設備',
       url: import.meta.env.BASE_URL + 'assets/photos/tour_3f_room.jpg',
-      alt: '鸚鵡客棧三樓住宿空間實景',
+      alt: '鸚鵡客棧住宿空間實景',
     },
     {
       id: 'features-banner',
@@ -1724,7 +1724,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       id: 'cb-team-members',
       categoryId: 'team',
       subItemId: 'team-members',
-      title: '團隊成員',
+      title: '照顧團隊',
       paragraphs: [
         '我們是由鳥媽（老闆娘）與服務人員組成的大家庭，致力於提供顧客優質的寵物住宿服務，擁有豐富的行業經驗和鳥類的相關知識，秉持著專業、熱情和創意的精神，讓每位客人的鳥寶在鸚鵡客棧度過愉快的時光。',
       ],
@@ -1837,7 +1837,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       id: 'cb-park-tour',
       categoryId: 'environment',
       subItemId: 'park-tour',
-      title: '園區導覽',
+      title: '環境與設備',
       paragraphs: [
         '住宿區域分為一樓及三樓住宿區，如果有住宿需求，我們將安排至三樓住宿區，可以提供更為明亮、通風的空間進行住宿，一樓住宿區僅為老闆娘飼養鸚鵡區域。',
       ],

@@ -32,7 +32,7 @@ export function siteHtml(o: SiteOpts): string {
 <button type="button" class="mbtn" id="open" aria-haspopup="dialog">選單</button><button type="button" class="rb" id="find" aria-haspopup="dialog" aria-label="搜尋網站內容" title="搜尋">${icon('search')}</button></header>
 <div class="dock"><button type="button" class="up" aria-label="回到最上面" title="回到最上面">${UP}</button><a class="fab" href="${o.messenger}" target="_blank" rel="noreferrer">${icon('msg')}私訊預約</a></div>
 <dialog id="menu" class="sd" aria-label="選單"><div class="mh"><b>選單</b><button type="button" class="rb" data-x aria-label="關閉選單">${icon('x')}</button></div>
-<div class="tc"><a class="tb" href="${o.base + TOUR}" data-in><img src="${o.img}hero_day.webp" alt="" width="2000" height="1000" loading="lazy"><b>${icon('tour')}3D 線上參觀</b><span>不用出門，先走進三樓看看</span></a><div class="ts">${tour.items.slice(1).map((i) => a(o, i)).join('')}</div></div>
+<div class="tc"><a class="tb" href="${o.base + TOUR}" data-in><img src="${o.img}hero_day.webp" alt="" width="2000" height="1000" loading="lazy"><b>${icon('tour')}3D 線上參觀</b><span>不用出門，先走進客棧看看</span></a><div class="ts">${tour.items.slice(1).map((i) => a(o, i)).join('')}</div></div>
 <div class="gs">${rest.map((g) => `<details data-g="${g.id}"><summary>${g.label}</summary><div>${g.items.map((i) => a(o, i)).join('')}</div></details>`).join('')}</div>${
     o.onPage ? `<div class="op"><b>首頁段落</b><div>${o.onPage.map(([h, l]) => `<a href="#${h}">${l}</a>`).join('')}</div></div>` : ''
   }${o.isHome ? '' : `<div class="op"><div><a href="${o.home}" data-home>回到首頁</a></div></div>`}</dialog>
@@ -41,12 +41,12 @@ export function siteHtml(o: SiteOpts): string {
 }
 
 export const HERO: [string, string, string][] = [
-  ['hero_day', '早上', '早上的三樓住宿區，窗外有光，左邊的鳥籠上有陽光'],
-  ['hero_nap', '午睡時間', '午睡時間的三樓住宿區，頂燈調暗'],
-  ['hero_eve', '晚上', '晚上的三樓住宿區，窗外天黑，室內照明打開'],
-  ['hero_solo', '獨立夜燈', '開著獨立夜燈的三樓住宿區，燈光偏暖'],
+  ['hero_day', '早上', '早上的客棧住宿區，窗外有光，左邊的鳥籠上有陽光'],
+  ['hero_nap', '午睡時間', '午睡時間的客棧住宿區，頂燈調暗'],
+  ['hero_eve', '晚上', '晚上的客棧住宿區，窗外天黑，室內照明打開'],
+  ['hero_solo', '獨立夜燈', '開著獨立夜燈的客棧住宿區，燈光偏暖'],
 ];
-export const heroHtml = (img: string) => `<div class="car" role="region" aria-roledescription="輪播" aria-label="三樓住宿區，同一個角度的四個時段">
+export const heroHtml = (img: string) => `<div class="car" role="region" aria-roledescription="輪播" aria-label="客棧住宿區，同一個角度的四個時段">
 <div class="tk">${HERO.map(([n, l, t], i) => `<div class="sl${i ? '' : ' on'}" ${i ? 'aria-hidden="true"' : ''}><img ${i ? 'data-src' : 'src'}="${img}${n}.webp" alt="${t}" width="2000" height="1000" ${i ? '' : 'fetchpriority="high"'}></div>`).join('')}</div>
 <button type="button" class="zm" aria-label="放大看照片" aria-haspopup="dialog"></button><div class="dots">${HERO.map(([, l], i) => `<button type="button" class="dt" aria-label="看${l}" aria-current="${!i}"><i>${l}</i></button>`).join('')}</div></div>
 <dialog id="zoom" aria-label="放大看照片"><div class="zs"><img alt="" width="2000" height="1000"></div><div class="zb"><div class="sw" role="group" aria-label="切換時段">${HERO.map(([, l]) => `<button type="button">${l}</button>`).join('')}</div><button type="button" class="zx" aria-label="關閉">${icon('x')}</button></div></dialog>`;

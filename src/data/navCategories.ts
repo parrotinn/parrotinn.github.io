@@ -47,7 +47,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     label: '照顧團隊',
     objectId: 'obj-04-staff',
     description: '用心守護每一隻入住鳥寶的專業照顧團隊。',
-    subItems: [{ id: 'team-members', label: '團隊成員' }],
+    subItems: [{ id: 'team-members', label: '照顧團隊' }],
   },
   {
     id: 'transport',
@@ -96,9 +96,9 @@ export const NAV_CATEGORIES: NavCategory[] = [
     id: 'environment',
     label: '環境設備',
     objectId: 'obj-08-ac',
-    description: '園區一樓與三樓住宿空間導覽，以及鳥籠內視角與三樓的 3D 實景導覽。',
+    description: '園區一樓與客棧住宿空間導覽，以及鳥籠內視角與客棧的 3D 實景導覽。',
     subItems: [
-      { id: 'park-tour', label: '園區導覽' },
+      { id: 'park-tour', label: '環境與設備' },
       { id: 'env-3d-tour', label: '3D 線上參觀' },
     ],
   },

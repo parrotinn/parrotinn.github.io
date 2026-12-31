@@ -339,7 +339,7 @@ export function ContentPage({
   );
 
 
-  // 園區導覽：介紹 → 設備卡片 → 一樓、三樓（整排寬，段落橫著排）→ 圖片
+  // 園區導覽：介紹 → 設備卡片 → 一樓、三樓（整排寬，段落由上往下）→ 圖片
   const isParkTour = block.id === 'cb-park-tour';
   const equipment = block.afterMediaSections && (
     <EquipmentCards sections={block.afterMediaSections} renderText={(t) => t.replace(/\*\*/g, '')} />
@@ -352,7 +352,7 @@ export function ContentPage({
           return (
             <article key={card.title} className="rounded-2xl border border-line bg-white p-5 sm:p-6">
               <h3 className="text-base font-bold text-ink">{card.title}</h3>
-              <div className={`mt-2 grid gap-x-8 gap-y-3 ${parts.length > 1 ? 'md:grid-cols-3' : ''}`}>
+              <div className="mt-2 space-y-3">
                 {parts.map((t) => (
                   <p key={t.slice(0, 12)} className="text-sm leading-7 text-ink-body">{t}</p>
                 ))}
@@ -1003,14 +1003,13 @@ export function ContentPage({
                 </div>
               ))}
               {/* 住宿方案：規則與 pricing.ts 的 simpleStayDiscount 一致；寬度和上面兩張卡片一樣 */}
-              <div className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 sm:col-span-2 lg:p-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h3 className="text-base font-bold text-ink">{SIMPLE_STAY_NAME}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-body">
-                    住宿期間用訊息回報鳥寶狀況，不餵食水果、不拍照片和影片。不能與任何優惠合併使用，過年期間（2/5–2/9）不適用。
-                  </p>
-                </div>
-                <p className="shrink-0 text-2xl font-extrabold text-accent">
+              <div className="rounded-2xl border border-line bg-white p-5 sm:col-span-2 lg:p-4">
+                <h3 className="text-base font-bold text-ink">{SIMPLE_STAY_NAME}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-body">
+                  住宿期間用訊息回報鳥寶狀況，不餵食水果、不拍照片和影片。不能與任何優惠合併使用，過年期間（2/5–2/9）不適用。
+                </p>
+                {/* 價格在小字下面靠右，小字用滿整張卡片的寬度 */}
+                <p className="mt-1 text-right text-2xl font-extrabold text-accent">
                   減 {SIMPLE_STAY_OFF} 元
                   <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
                 </p>

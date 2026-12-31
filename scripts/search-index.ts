@@ -18,7 +18,7 @@ const text = (v: unknown): string => (typeof v === 'string' ? (/^(https?:|\/|#)|
 const add = (t: string, u: string, x: string, w = 0, g = groupOf(u).label, k = '') => rows.push({ t: clean(t), g, u, x: clean(x), ...(w ? { w } : {}), ...(k ? { k } : {}) });
 
 const extra: Record<string, string> = {
-  'environment/env-3d-tour/': '線上走進三樓住宿區，看早上、午睡、晚上、小夜燈和獨立夜燈的樣子；也可以看鳥籠裡面、陽台放風包廂和 3D 模型。陽台導覽、實景導覽、實景照片 360 度',
+  'environment/env-3d-tour/': '線上走進客棧住宿區，看早上、午睡、晚上、小夜燈和獨立夜燈的樣子；也可以看鳥籠裡面、陽台放風包廂和 3D 模型。陽台導覽、實景導覽、實景照片 360 度',
   'boarding/boarding-calculator/': '試算住宿費用 報價 晚數 優惠 任務',
   'store-info/business-info/': [D.brand.address, ...D.brand.phones, D.brand.businessHours, '營業時間 聯絡 電話 地圖 Facebook Instagram 統一編號', text(TRANSIT_GUIDE)].join(' '),
   'tools/google-reviews/': 'Google 五星評價 顧客評論 心得',

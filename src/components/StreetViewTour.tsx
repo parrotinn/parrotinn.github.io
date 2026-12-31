@@ -5,7 +5,7 @@ import { levelOf } from '../utils/tourLevel';
 import { useTourFullscreen } from '../utils/useTourFullscreen';
 
 /**
- * 3D導覽（實景導覽、陽台導覽）：三樓住宿空間＋陽台的 360° 全景漫遊
+ * 3D導覽（實景導覽、陽台導覽）：客棧住宿空間＋陽台的 360° 全景漫遊
  * - 電腦：地面箭頭跟著滑鼠，按一下走到箭頭處；手機：按畫面下方箭頭前進一格；遠方點兩下跳到最遠點
  * - 全景檔案：public/tour/360/點位_燈光（陽台再加 _布簾）_4k|8k.webp，照片正中央＝西方
  * - 先顯示 4K，停下來後自動補上清楚版：電腦 8K、手機 6K（撐不住的手機自動維持 4K）
