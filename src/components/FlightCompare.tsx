@@ -2,7 +2,7 @@ import { CompareTable, type CompareRow } from './CompareTable';
 
 // 收費／免費放風比較表。價格要跟 initialData 的「7. 收費放風」、quoteData 的 paid-flight 一致
 const ROWS: CompareRow[] = [
-  { label: '安排方式', main: { mark: 'yes', text: '一定會安排', note: '依鳥寶狀況參酌安排' }, other: { text: '有空才安排', note: '工作人員空閒時才會放風' } },
+  { label: '安排方式', main: { mark: 'yes', text: '優先安排專屬時段', note: '依鳥寶當天狀況評估' }, other: { text: '有空才安排', note: '工作人員空閒時才會放風' } },
   { label: '放風時間', main: { mark: 'yes', text: '15 分鐘' }, other: { mark: 'no', text: '不固定' } },
   {
     label: '水霧洗澡',
