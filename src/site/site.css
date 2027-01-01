@@ -23,7 +23,9 @@
 .fab{display:flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 17px;border-radius:99px;background:var(--clay);color:#fff;font-weight:700;font-size:var(--f3);text-decoration:none;box-shadow:0 1px 5px rgba(61,43,31,.3);transition:background .3s}.fab:hover{background:var(--deep)}
 .up{display:block;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:none;color:var(--deep);cursor:pointer;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .45s,transform .55s cubic-bezier(.22,1,.36,1),visibility .45s}.up.on{opacity:1;visibility:visible;transform:none}.up svg{display:block;width:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}.up .h{stroke:rgba(255,250,240,.88);stroke-width:7}.up .l{stroke:currentColor;stroke-width:3}.up path{transition:transform .35s cubic-bezier(.22,1,.36,1)}.up:hover path{transform:translateY(-3px)}.up:active{transform:scale(.94)}
 /* 私訊按鈕的動畫：出現時搖一下，滑鼠移上去一縮一放 */
-.wig{animation:tada 1.3s .2s both}.wig:hover{animation:pulse 1.4s linear infinite}
+.wig{animation:tada 1.3s .2s both}.fab.wig{animation:tada8 8s .2s infinite}.wig:hover{animation:pulse 1.4s linear infinite}
+/* 右下角私訊按鈕：每 8 秒晃一次，每次約 1.3 秒 */
+@keyframes tada8{0%,16.3%,100%{transform:none}1.6%,3.3%{transform:scale(.92) rotate(-3deg)}4.9%,8.1%,11.4%{transform:scale(1.08) rotate(3deg)}6.5%,9.8%,13%{transform:scale(1.08) rotate(-3deg)}}
 @keyframes tada{0%,100%{transform:none}10%,20%{transform:scale(.92) rotate(-3deg)}30%,50%,70%{transform:scale(1.08) rotate(3deg)}40%,60%,80%{transform:scale(1.08) rotate(-3deg)}}@keyframes pulse{0%,50%,100%{transform:none}25%{transform:scale(1.07)}75%{transform:scale(.95)}}
 html.no-fab .dock{display:none}
 @media(min-width:900px){:root{--g:max(40px,calc((100vw - 1360px)/2));--hd:70px;--f2:22px}.dock{right:28px;bottom:28px}}
@@ -45,4 +47,4 @@ html.no-fab .dock{display:none}
 #zoom{border:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;background:#2A1F17;overflow:hidden}#zoom[open]{display:flex;flex-direction:column}.zs{flex:1;min-height:0;overflow:auto hidden;display:flex;align-items:center}.zs img{display:block;flex:none;margin:auto;width:auto;max-width:none;height:min(100%,72dvh)}.zb{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px max(14px,env(safe-area-inset-bottom))}.zb .sw{display:flex;flex-wrap:wrap;gap:6px}.zb .sw button{min-height:46px;padding:0 13px;border-radius:99px;border:1px solid transparent;background:var(--cream);color:var(--ink);font:inherit;font-size:var(--f4);cursor:pointer}.zb .sw button[aria-pressed=true]{background:var(--clay);color:#fff;font-weight:700}.zx{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;cursor:pointer}
 @media(orientation:landscape){.zs{overflow:hidden}.zs img{width:100%;height:100%;object-fit:contain}}
 @media(min-width:900px){.car{height:min(50vw,calc(100svh - var(--hd) - 176px))}.dots{right:calc(var(--g) - 8px);bottom:10px}}
-@media(prefers-reduced-motion:reduce){.bar,.dd,.sd[open],.sd[open]::backdrop,.fab,.wig,.wig:hover,.up,.up path,.tb img{transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.bar,.dd,.sd[open],.sd[open]::backdrop,.fab,.fab.wig,.wig,.wig:hover,.up,.up path,.tb img{transition:none;animation:none}}
