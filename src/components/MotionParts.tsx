@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isPrerender, reducedMotion } from '../utils/motion';
+import { useLayoutEffect, useRef } from 'react';
+import { reducedMotion } from '../utils/motion';
 
 const MOVE = { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' };
 
@@ -46,36 +46,3 @@ export const DrawCheck = ({ on }: { on: boolean }) => (
     </svg>
   </span>
 );
-
-/** 滑到時從 +200 往下降，慢慢停在正確的價格；和首頁的住宿價格同一種（約 1 秒，每張晚 0.18 秒），只播一次 */
-export function DropPrice({ value, order }: { value: number; order: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    setShown(value);
-    if (!ref.current || isPrerender || reducedMotion()) return;
-    let raf = 0;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      const start = performance.now() + order * 180;
-      const tick = (now: number) => {
-        const p = Math.min(1, Math.max(0, (now - start) / 1000));
-        setShown(Math.round(value + 200 * (1 - p) ** 3));
-        if (p < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    });
-    io.observe(ref.current);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [value, order]);
-  return (
-    <>
-      <span ref={ref} aria-hidden="true" className="tabular-nums">{shown}</span>
-      <span className="sr-only">{value}</span>
-    </>
-  );
-}

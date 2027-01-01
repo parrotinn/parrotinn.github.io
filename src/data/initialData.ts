@@ -1437,7 +1437,7 @@ export const INITIAL_DATA_STORE: InnDataStore = {
       id: 'boarding-corn-monk',
       title: '吃玉米的和尚鸚鵡',
       category: '住宿服務',
-      url: import.meta.env.BASE_URL + 'assets/photos/boarding_corn_monk.jpg',
+      url: import.meta.env.BASE_URL + 'assets/photos/boarding_corn_monk_2.jpg',
       alt: '站在棲木上啃玉米的綠色和尚鸚鵡',
     },
     {

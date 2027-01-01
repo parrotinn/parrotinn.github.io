@@ -30,7 +30,7 @@ import { BoardingCalculator } from './BoardingCalculator';
 import { DailySchedule } from './DailySchedule';
 import { EquipmentCards } from './EquipmentCards';
 import { PriceCards } from './PriceCards';
-import { DropPrice, SlideMark } from './MotionParts';
+import { SlideMark } from './MotionParts';
 import { Promotions } from './Promotions';
 import { BOARDING_FLOW_STEPS } from '../data/boardingFlow';
 import { STORE_MAP_EMBED_URL, TRANSIT_GUIDE } from '../data/transitGuide';
@@ -1000,7 +1000,7 @@ export function ContentPage({
                     </p>
                   </div>
                   <p className="mt-4 text-2xl font-extrabold text-accent">
-                    NT$ <DropPrice value={tier.nightlyRate} order={i} />
+                    NT$ {tier.nightlyRate}
                     <span className="ml-1 text-xs font-medium text-ink-muted">／隻／晚</span>
                   </p>
                 </div>
